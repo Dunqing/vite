@@ -1,0 +1,17 @@
+diff --git a/vitest.config.ts b/vitest.config.ts
+index e3a993af..b2f9ec15 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -2,10 +2,12 @@ import { resolve } from 'node:path'
+ import vue from '@vitejs/plugin-vue'
+ import { playwright } from '@vitest/browser-playwright'
+ import { defineConfig } from 'vitest/config'
++import benchPlugin from '/home/user/w/scripts/bench-plugin.mjs'
+ 
+ export default defineConfig({
+   plugins: [
+     vue(),
++    benchPlugin(),
+   ],
+   resolve: {
+     alias: {

@@ -1,0 +1,2955 @@
+{
+  "total": {
+    "transform": 40380.137204999955,
+    "setup": 8400.716293999996,
+    "import": 23202.895174999983,
+    "tests": 292550.85030999995,
+    "env": 1529.2887400000004,
+    "load": 71983.748674
+  },
+  "files": [
+    {
+      "file": "/home/user/cand/nuxt_nuxt/scripts/check-diagnostics-drift.test.ts",
+      "transform": 55.452062999999995,
+      "setup": 39.727506999999974,
+      "import": 4.640051,
+      "tests": 116.67141899999999,
+      "env": 0.13522499999999127,
+      "load": 99.81962099999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/scripts/merge-queue-gate.test.ts",
+      "transform": 42.90721700000002,
+      "setup": 18.261528,
+      "import": 5.147034999999988,
+      "tests": 31.022605999999996,
+      "env": 0.10273999999999717,
+      "load": 66.31578
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/allowed-hosts.test.ts",
+      "transform": 43.31150699999998,
+      "setup": 21.94932500000003,
+      "import": 7.886002000000019,
+      "tests": 3.5211330000000203,
+      "env": 0.137991999999997,
+      "load": 73.14683400000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/app-config.test.ts",
+      "transform": 16.763505999999964,
+      "setup": 17.253789000000012,
+      "import": 4.919689000000034,
+      "tests": 3.0860780000000148,
+      "env": 0.14446500000001095,
+      "load": 38.93698400000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/async-nuxt-storage.test.ts",
+      "transform": 38.117739000000014,
+      "setup": 26.656349000000006,
+      "import": 62.43883799999999,
+      "tests": 102.24338399999999,
+      "env": 0.14318099999999845,
+      "load": 127.21292600000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/build-report.test.ts",
+      "transform": 20.744199000000066,
+      "setup": 24.160225999999994,
+      "import": 18.560131999999925,
+      "tests": 15.463567000000012,
+      "env": 0.13531900000000974,
+      "load": 63.464556999999985
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/build.test.ts",
+      "transform": 201.99868000000006,
+      "setup": 49.193087999999975,
+      "import": 60.80715399999994,
+      "tests": 140.01582100000002,
+      "env": 0.18128500000000258,
+      "load": 311.998922
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/components.test.ts",
+      "transform": 30.338357000000002,
+      "setup": 22.115762000000004,
+      "import": 30.320390000000003,
+      "tests": 38.464079,
+      "env": 0.13154999999999006,
+      "load": 82.77450900000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/constants.test.ts",
+      "transform": 18.802480999999958,
+      "setup": 22.763724999999994,
+      "import": 3.0191010000000347,
+      "tests": 3.051577000000009,
+      "env": 0.15309299999999837,
+      "load": 44.585306999999986
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/dependency.test.ts",
+      "transform": 34.886562000000055,
+      "setup": 17.823132999999984,
+      "import": 17.386964999999975,
+      "tests": 37.953666,
+      "env": 0.09876800000000685,
+      "load": 70.09666000000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/diagnostics-reporter.test.ts",
+      "transform": 16.738483000000002,
+      "setup": 21.371606999999983,
+      "import": 2.6431160000000204,
+      "tests": 12.724410999999975,
+      "env": 0.12880900000000395,
+      "load": 40.753206000000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/diagnostics.test.ts",
+      "transform": 8.13668300000002,
+      "setup": 22.117290999999994,
+      "import": 2.3015339999999753,
+      "tests": 13.883023999999978,
+      "env": 0.13022300000000087,
+      "load": 32.55550799999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/generate-types.test.ts",
+      "transform": 86.13385300000009,
+      "setup": 19.54150300000002,
+      "import": 46.59339299999988,
+      "tests": 932.056086,
+      "env": 0.09512700000000507,
+      "load": 152.26874899999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/ignore.test.ts",
+      "transform": 68.68246299999997,
+      "setup": 24.47244400000001,
+      "import": 6.099815000000007,
+      "tests": 12.996139,
+      "env": 0.11915299999999718,
+      "load": 99.25472199999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/internal-esm.test.ts",
+      "transform": 53.838239000000016,
+      "setup": 25.110118999999997,
+      "import": 28.448977999999997,
+      "tests": 121.33427900000001,
+      "env": 0.10170099999999138,
+      "load": 107.39733600000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/jiti.test.ts",
+      "transform": 1124.63962,
+      "setup": 661.33399,
+      "import": 75.54133300000001,
+      "tests": 17747.351512,
+      "env": 0.10681999999999903,
+      "load": 1861.514943
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/load-nuxt-config.test.ts",
+      "transform": 47.52054700000001,
+      "setup": 16.441828,
+      "import": 41.64954500000002,
+      "tests": 1117.919077,
+      "env": 0.09725899999999399,
+      "load": 105.61192000000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/load-nuxt.test.ts",
+      "transform": 35.08640499999993,
+      "setup": 33.01330700000001,
+      "import": 58.69427100000004,
+      "tests": 317.147191,
+      "env": 0.10359199999999191,
+      "load": 126.79398299999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/logger.test.ts",
+      "transform": 25.496783000000022,
+      "setup": 28.38959899999999,
+      "import": 8.982303000000002,
+      "tests": 5.496019000000018,
+      "env": 0.1059190000000001,
+      "load": 62.86868500000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/module.test.ts",
+      "transform": 68.342014,
+      "setup": 32.49504000000002,
+      "import": 68.240035,
+      "tests": 5482.56428,
+      "env": 0.11869799999999486,
+      "load": 169.07708900000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/nitro-types.test.ts",
+      "transform": 78.193454,
+      "setup": 17.694356,
+      "import": 9.175903999999989,
+      "tests": 5.488659000000013,
+      "env": 0.1089589999999987,
+      "load": 105.06371399999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/nitro.test.ts",
+      "transform": 97.07704699999991,
+      "setup": 16.851900999999998,
+      "import": 14.15058900000011,
+      "tests": 72.659277,
+      "env": 0.09393899999999178,
+      "load": 128.07953700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/package-json.test.ts",
+      "transform": 17.218425999999965,
+      "setup": 17.826482000000013,
+      "import": 11.802337000000023,
+      "tests": 10.104041999999993,
+      "env": 0.10324899999999104,
+      "load": 46.847245
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/paths.test.ts",
+      "transform": 31.944822000000016,
+      "setup": 22.440072000000015,
+      "import": 5.462856999999985,
+      "tests": 8.55696500000002,
+      "env": 0.12303199999999492,
+      "load": 59.84775100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/pending-templates.test.ts",
+      "transform": 13.394819000000012,
+      "setup": 22.760605999999996,
+      "import": 4.880423999999991,
+      "tests": 6.141876999999994,
+      "env": 0.1033079999999984,
+      "load": 41.035849
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/plugin.test.ts",
+      "transform": 80.48525199999999,
+      "setup": 18.324642999999995,
+      "import": 9.88237100000002,
+      "tests": 5.145627999999988,
+      "env": 0.15822500000000161,
+      "load": 108.692266
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/postcss.test.ts",
+      "transform": 27.134498000000008,
+      "setup": 19.209126000000012,
+      "import": 27.58764699999999,
+      "tests": 123.31135599999999,
+      "env": 0.09871900000000267,
+      "load": 73.93127100000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/public-types.test.ts",
+      "transform": 6.087340999999995,
+      "setup": 23.957352999999998,
+      "import": 3.118218000000013,
+      "tests": 2.9674950000000138,
+      "env": 0.1390350000000069,
+      "load": 33.162912000000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/renderer.test.ts",
+      "transform": 31.370751,
+      "setup": 23.51690400000001,
+      "import": 34.455163999999996,
+      "tests": 18.913536000000022,
+      "env": 0.1272950000000037,
+      "load": 89.342819
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/resolve.test.ts",
+      "transform": 242.71475699999993,
+      "setup": 34.323058,
+      "import": 685.31577,
+      "tests": 17.426183000000037,
+      "env": 0.14166600000000074,
+      "load": 962.353585
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/route-rules.test.ts",
+      "transform": 143.58995400000003,
+      "setup": 25.313030000000012,
+      "import": 27.98852299999993,
+      "tests": 2030.597691,
+      "env": 0.12234300000000076,
+      "load": 196.891507
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/runtime-config-schema.test.ts",
+      "transform": 310.45600200000007,
+      "setup": 28.93225199999999,
+      "import": 12.077478999999926,
+      "tests": 69.18563899999998,
+      "env": 0.1762379999999979,
+      "load": 351.465733
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/runtime-config.test.ts",
+      "transform": 79.88361400000004,
+      "setup": 24.126216,
+      "import": 70.63606699999994,
+      "tests": 183.97112300000003,
+      "env": 0.21185800000000654,
+      "load": 174.645897
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/server-build.test.ts",
+      "transform": 34.002005,
+      "setup": 28.24513300000001,
+      "import": 5.772307999999981,
+      "tests": 5.504580000000004,
+      "env": 0.13577300000000037,
+      "load": 68.01944599999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/spa-loading-template.test.ts",
+      "transform": 24.459074,
+      "setup": 24.255103000000005,
+      "import": 20.419432999999998,
+      "tests": 53.613585,
+      "env": 0.11075099999999338,
+      "load": 69.13361
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/templates.test.ts",
+      "transform": 75.57304799999996,
+      "setup": 17.93252600000001,
+      "import": 30.071555000000032,
+      "tests": 22.068125999999978,
+      "env": 0.10826300000000799,
+      "load": 123.577129
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/terminal.test.ts",
+      "transform": 16.37299999999999,
+      "setup": 27.566610000000026,
+      "import": 4.290834999999987,
+      "tests": 20.384950000000003,
+      "env": 0.19798899999999264,
+      "load": 48.230445
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/types.test.ts",
+      "transform": 35.139600999999956,
+      "setup": 17.98796399999999,
+      "import": 18.30574100000004,
+      "tests": 23.789950000000005,
+      "env": 0.10108200000000522,
+      "load": 71.43330599999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/url-pattern.test.ts",
+      "transform": 493.16921300000007,
+      "setup": 27.116687999999982,
+      "import": 35.50663199999997,
+      "tests": 11.367597000000046,
+      "env": 0.16360699999999895,
+      "load": 555.792533
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/utils.test.ts",
+      "transform": 38.316278999999994,
+      "setup": 29.82585400000002,
+      "import": 14.004413,
+      "tests": 95.68686,
+      "env": 0.1297440000000023,
+      "load": 82.14654600000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/watch.fs.test.ts",
+      "transform": 21.28445400000001,
+      "setup": 20.19587399999999,
+      "import": 9.676395999999997,
+      "tests": 499.51159599999994,
+      "env": 0.11018900000000542,
+      "load": 51.156724
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/kit/test/watch.test.ts",
+      "transform": 20.163044999999997,
+      "setup": 19.226703,
+      "import": 39.18029799999999,
+      "tests": 21.319715000000002,
+      "env": 0.10201899999999853,
+      "load": 78.57004599999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/auto-imports.test.ts",
+      "transform": 69.235518,
+      "setup": 24.070957000000007,
+      "import": 144.28998,
+      "tests": 626.468763,
+      "env": 0.09951699999999164,
+      "load": 237.59645500000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/base-url.test.ts",
+      "transform": 37.668544999999995,
+      "setup": 17.448852000000016,
+      "import": 13.818864999999988,
+      "tests": 5.403589000000011,
+      "env": 0.11432700000000295,
+      "load": 68.936262
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/cache-compat.test.ts",
+      "transform": 45.720477999999986,
+      "setup": 21.672041000000007,
+      "import": 46.270822000000024,
+      "tests": 12.81302199999999,
+      "env": 0.19395099999999843,
+      "load": 113.66334100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/cache-driver.test.ts",
+      "transform": 56.80101100000006,
+      "setup": 32.63081399999999,
+      "import": 7.157984999999954,
+      "tests": 26.72052400000001,
+      "env": 0.09393099999999777,
+      "load": 96.58981
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/cache.test.ts",
+      "transform": 14.028235000000024,
+      "setup": 29.282279999999986,
+      "import": 7.3222459999999785,
+      "tests": 7.463619999999992,
+      "env": 0.1367219999999918,
+      "load": 50.63276099999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/cached-handler-cache-control.test.ts",
+      "transform": 63.827049999999986,
+      "setup": 24.315389999999994,
+      "import": 37.07014500000001,
+      "tests": 112.85313499999998,
+      "env": 0.10454199999999503,
+      "load": 125.21258499999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/cached-handler-integrity.test.ts",
+      "transform": 23.234371000000024,
+      "setup": 18.477717999999996,
+      "import": 35.808807999999985,
+      "tests": 40.01404099999999,
+      "env": 0.11952100000000598,
+      "load": 77.520897
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/compat.test.ts",
+      "transform": 155.70038500000004,
+      "setup": 47.71210000000002,
+      "import": 184.7244829999999,
+      "tests": 654.2244,
+      "env": 0.1298670000000044,
+      "load": 388.13696799999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/dev-errors-plugin.test.ts",
+      "transform": 13.252254000000008,
+      "setup": 27.055373000000003,
+      "import": 6.244718999999975,
+      "tests": 14.976515000000006,
+      "env": 0.15243599999999446,
+      "load": 46.552345999999986
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/dev-hooks-plugin.test.ts",
+      "transform": 17.208808999999988,
+      "setup": 30.525159999999985,
+      "import": 30.002387000000027,
+      "tests": 231.51460899999998,
+      "env": 0.09394899999999495,
+      "load": 77.736356
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/dev-request.test.ts",
+      "transform": 24.77370500000002,
+      "setup": 20.330007999999992,
+      "import": 5.155342999999974,
+      "tests": 24.870843000000008,
+      "env": 0.10718099999999708,
+      "load": 50.25905599999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/dev-server-logs.test.ts",
+      "transform": 9.629302999999993,
+      "setup": 15.977044000000006,
+      "import": 8.010304000000005,
+      "tests": 256.944264,
+      "env": 0.09592499999999404,
+      "load": 33.616651000000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/dev-ssr-sourcemap.test.ts",
+      "transform": 35.41373600000006,
+      "setup": 19.776999999999987,
+      "import": 16.396470999999963,
+      "tests": 5.82607999999999,
+      "env": 0.10349800000000187,
+      "load": 71.587207
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/error-cache-control-plugin.test.ts",
+      "transform": 33.77704899999996,
+      "setup": 17.842980999999995,
+      "import": 41.86111900000003,
+      "tests": 29.656155000000012,
+      "env": 0.11960000000000548,
+      "load": 93.48114899999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/error-channel-handler.test.ts",
+      "transform": 21.917574999999957,
+      "setup": 23.455405,
+      "import": 7.387426000000019,
+      "tests": 41.062276999999995,
+      "env": 0.10382099999999639,
+      "load": 52.760405999999975
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/error-channel.test.ts",
+      "transform": 99.2372530000001,
+      "setup": 37.70185999999998,
+      "import": 74.39762299999995,
+      "tests": 393.80959399999995,
+      "env": 0.16298000000000457,
+      "load": 211.33673600000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/error-handler.test.ts",
+      "transform": 107.90666199999983,
+      "setup": 20.791815999999983,
+      "import": 229.78321200000025,
+      "tests": 89.55085900000006,
+      "env": 0.1465830000000068,
+      "load": 358.48169000000007
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/event-body.test.ts",
+      "transform": 212.22549000000004,
+      "setup": 21.363407999999993,
+      "import": 27.17520499999995,
+      "tests": 195.42620700000003,
+      "env": 0.09390499999999236,
+      "load": 260.764103
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/event-compat.test.ts",
+      "transform": 318.63776499999983,
+      "setup": 22.412219000000007,
+      "import": 43.86211800000012,
+      "tests": 55.91609899999992,
+      "env": 3.4255139999999926,
+      "load": 384.912102
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/h3-compat.test.ts",
+      "transform": 110.08528900000002,
+      "setup": 24.856443,
+      "import": 12.599994999999979,
+      "tests": 76.67141699999996,
+      "env": 0.09421499999999128,
+      "load": 147.54172699999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/hooks-compat.test.ts",
+      "transform": 170.101927,
+      "setup": 19.14875400000001,
+      "import": 20.344594,
+      "tests": 310.594406,
+      "env": 0.13197599999999454,
+      "load": 209.59527500000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/host-parity.test.ts",
+      "transform": 90.31073100000003,
+      "setup": 17.361751999999996,
+      "import": 190.72319899999997,
+      "tests": 9.415070000000014,
+      "env": 0.1215440000000001,
+      "load": 298.395682
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/host.test.ts",
+      "transform": 67.55209300000001,
+      "setup": 20.137119999999996,
+      "import": 5.986067999999989,
+      "tests": 18.640434,
+      "env": 0.1756899999999888,
+      "load": 93.675281
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/island-head.test.ts",
+      "transform": 25.57860100000002,
+      "setup": 22.415558000000004,
+      "import": 131.15839999999997,
+      "tests": 12.742038999999977,
+      "env": 0.0978980000000007,
+      "load": 179.152559
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/island-prerender.test.ts",
+      "transform": 5.079615999999987,
+      "setup": 15.914679000000007,
+      "import": 6.609015000000014,
+      "tests": 169.627742,
+      "env": 0.10012899999999547,
+      "load": 27.603310000000008
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/island-props.test.ts",
+      "transform": 9.538826000000014,
+      "setup": 23.60927199999999,
+      "import": 2.9943799999999783,
+      "tests": 209.05269499999997,
+      "env": 0.19518999999999664,
+      "load": 36.14247799999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/legacy-storage.test.ts",
+      "transform": 116.09211299999994,
+      "setup": 27.359009000000043,
+      "import": 44.20378100000002,
+      "tests": 77.46529599999997,
+      "env": 0.1492110000000082,
+      "load": 187.654903
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/legacy.test.ts",
+      "transform": 143.660151,
+      "setup": 18.594205000000017,
+      "import": 122.76450299999999,
+      "tests": 26.196710999999993,
+      "env": 0.10771199999999226,
+      "load": 285.018859
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/nitro-config.test.ts",
+      "transform": 2451.2197380000002,
+      "setup": 30.68526099999997,
+      "import": 232.67166999999972,
+      "tests": 12497.840006999999,
+      "env": 0.194831999999991,
+      "load": 2714.576669
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/nitro-types.spec.ts",
+      "transform": 14.005616999999972,
+      "setup": 20.06896300000001,
+      "import": 6.547391000000005,
+      "tests": 4.861920999999995,
+      "env": 0.10270400000000279,
+      "load": 40.62197099999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/nitro-v2-compat.test.ts",
+      "transform": 204.84314399999997,
+      "setup": 23.768792000000005,
+      "import": 63.90936500000004,
+      "tests": 11.838382000000024,
+      "env": 0.1569939999999974,
+      "load": 292.521301
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/nitro-v2-types.test.ts",
+      "transform": 245.94845599999996,
+      "setup": 16.13811200000002,
+      "import": 384.679326,
+      "tests": 3422.803203,
+      "env": 0.10911299999999358,
+      "load": 646.765894
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/prerender.test.ts",
+      "transform": 75.256153,
+      "setup": 16.683515,
+      "import": 28.55064,
+      "tests": 7.003355999999997,
+      "env": 0.1334319999999991,
+      "load": 120.490308
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/public-assets.test.ts",
+      "transform": 94.64922600000031,
+      "setup": 17.763507000000004,
+      "import": 120.08176299999965,
+      "tests": 1277.992541,
+      "env": 0.10820499999999811,
+      "load": 232.49449599999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/registrations.test.ts",
+      "transform": 56.258031000000045,
+      "setup": 17.983272999999997,
+      "import": 76.56457299999997,
+      "tests": 5.934973000000014,
+      "env": 0.15030900000000713,
+      "load": 150.805877
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/render-response.test.ts",
+      "transform": 54.83036399999996,
+      "setup": 20.787424000000016,
+      "import": 3.5938600000000207,
+      "tests": 14.724345999999997,
+      "env": 0.10278900000000135,
+      "load": 79.211648
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/renderer-options.test.ts",
+      "transform": 10.506754999999998,
+      "setup": 16.501445000000018,
+      "import": 4.136513999999991,
+      "tests": 285.378291,
+      "env": 0.14146100000000672,
+      "load": 31.144714000000008
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/request-url.test.ts",
+      "transform": 69.719081,
+      "setup": 23.52846000000001,
+      "import": 52.45733999999999,
+      "tests": 10.171759999999978,
+      "env": 0.1423690000000022,
+      "load": 145.704881
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/route-rules-compiler.test.ts",
+      "transform": 95.88105500000002,
+      "setup": 18.139949999999985,
+      "import": 27.835228,
+      "tests": 11.727925999999968,
+      "env": 0.1361169999999987,
+      "load": 141.856233
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/route-rules-encoded-slash.test.ts",
+      "transform": 27.69946400000002,
+      "setup": 17.035275,
+      "import": 62.34564999999998,
+      "tests": 28.293408,
+      "env": 0.27056399999999314,
+      "load": 107.080389
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/route-rules.test.ts",
+      "transform": 106.99376100000038,
+      "setup": 17.630888999999996,
+      "import": 150.65193899999963,
+      "tests": 247.69479,
+      "env": 0.1191209999999927,
+      "load": 275.276589
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/runtime-config.test.ts",
+      "transform": 76.27761699999999,
+      "setup": 30.118730999999997,
+      "import": 103.042552,
+      "tests": 69.90847600000001,
+      "env": 0.13376900000000091,
+      "load": 209.4389
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/scan-suffixes.test.ts",
+      "transform": 35.23809,
+      "setup": 17.90522999999999,
+      "import": 83.238886,
+      "tests": 101.21442400000001,
+      "env": 0.20358400000000643,
+      "load": 136.382206
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/server.test.ts",
+      "transform": 164.83220499999993,
+      "setup": 42.27688900000001,
+      "import": 17.28685200000004,
+      "tests": 198.17030300000005,
+      "env": 0.14535100000000511,
+      "load": 224.39594599999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/sourcemap.test.ts",
+      "transform": 21.121128000000027,
+      "setup": 31.626211999999995,
+      "import": 3.148385999999988,
+      "tests": 14.278947000000016,
+      "env": 0.1093089999999961,
+      "load": 55.89572600000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/ssr-reuse.test.ts",
+      "transform": 43.64823200000002,
+      "setup": 19.368910999999997,
+      "import": 174.816984,
+      "tests": 21.804768999999965,
+      "env": 0.13098499999999547,
+      "load": 237.83412700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/unhead.test.ts",
+      "transform": 18.162510999999952,
+      "setup": 26.322467000000003,
+      "import": 4.941539000000034,
+      "tests": 7.216705999999988,
+      "env": 0.10835199999999645,
+      "load": 49.42651699999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nitro-server/test/utils.test.ts",
+      "transform": 20.7295,
+      "setup": 29.371410999999995,
+      "import": 6.7198190000000295,
+      "tests": 30.472713,
+      "env": 0.10220700000000704,
+      "load": 56.820730000000026
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-component-head.test.ts",
+      "transform": 147.75449399999997,
+      "setup": 21.01645599999999,
+      "import": 147.77403400000003,
+      "tests": 1060.175902,
+      "env": 0.16762400000000355,
+      "load": 316.544984
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-config.test.ts",
+      "transform": 95.66037999999995,
+      "setup": 43.20661200000001,
+      "import": 9.140787000000046,
+      "tests": 5.2687649999999735,
+      "env": 0.2086309999999969,
+      "load": 148.007779
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-context.test.ts",
+      "transform": 22.59318399999998,
+      "setup": 28.65274000000001,
+      "import": 11.097359000000012,
+      "tests": 5.22014200000001,
+      "env": 0.10852300000000525,
+      "load": 62.343283
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-secret.test.ts",
+      "transform": 185.01953,
+      "setup": 34.46880999999996,
+      "import": 259.81468900000004,
+      "tests": 127.09257100000002,
+      "env": 0.10235499999998865,
+      "load": 479.303029
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-url-safety.test.ts",
+      "transform": 21.508254000000008,
+      "setup": 20.44617599999998,
+      "import": 7.697615000000013,
+      "tests": 13.096698000000004,
+      "env": 0.09633999999999787,
+      "load": 49.652045
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app-utils.test.ts",
+      "transform": 13.837575000000001,
+      "setup": 26.901581000000007,
+      "import": 4.197299000000001,
+      "tests": 9.574410999999998,
+      "env": 0.09685100000000091,
+      "load": 44.93645500000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/app.test.ts",
+      "transform": 405.554107,
+      "setup": 19.995827000000006,
+      "import": 73.13812999999999,
+      "tests": 4701.713382,
+      "env": 0.093553,
+      "load": 498.688064
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/auto-imports.test.ts",
+      "transform": 284.74318900000003,
+      "setup": 19.816580000000002,
+      "import": 94.76376999999997,
+      "tests": 1205.732211,
+      "env": 0.14840399999999931,
+      "load": 399.323539
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/builder-load.test.ts",
+      "transform": 62.621910000000014,
+      "setup": 22.593717999999996,
+      "import": 139.40022399999998,
+      "tests": 110.35346799999996,
+      "env": 0.1961300000000108,
+      "load": 224.61585199999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/builder.test.ts",
+      "transform": 2707.266689,
+      "setup": 32.23173099999998,
+      "import": 287.69816500000024,
+      "tests": 40059.352968,
+      "env": 0.13496299999999906,
+      "load": 3027.196585
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/builtin-module-options.test.ts",
+      "transform": 158.49799,
+      "setup": 16.16579,
+      "import": 207.308693,
+      "tests": 1260.9988859999999,
+      "env": 0.10071700000000305,
+      "load": 381.972473
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/bundled-vue.test.ts",
+      "transform": 97.91378699999994,
+      "setup": 22.352626,
+      "import": 47.03385000000006,
+      "tests": 149.74825299999998,
+      "env": 0.2187589999999915,
+      "load": 167.300263
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/cache.test.ts",
+      "transform": 2607.013754,
+      "setup": 35.839798,
+      "import": 257.69697700000006,
+      "tests": 39393.045964,
+      "env": 0.10403400000001284,
+      "load": 2900.550529
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/chunk-reload-crawler.test.ts",
+      "transform": 94.55185600000004,
+      "setup": 21.927745999999956,
+      "import": 12.697851999999955,
+      "tests": 5.651560000000018,
+      "env": 235.60164099999997,
+      "load": 129.17745399999995
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/client-head.test.ts",
+      "transform": 226.61787100000004,
+      "setup": 21.28730299999995,
+      "import": 7.436042999999984,
+      "tests": 32.38207699999998,
+      "env": 248.884678,
+      "load": 255.34121699999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/close-retention.test.ts",
+      "transform": 64.25442800000002,
+      "setup": 15.95113600000002,
+      "import": 274.47013799999996,
+      "tests": 1416.67685,
+      "env": 0.09428300000000434,
+      "load": 354.675702
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/compiler-resolver.test.ts",
+      "transform": 239.31872700000014,
+      "setup": 27.042772,
+      "import": 93.18420399999985,
+      "tests": 198.858317,
+      "env": 0.10914400000000057,
+      "load": 359.545703
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/compiler.test.ts",
+      "transform": 57.16325199999996,
+      "setup": 34.76149500000001,
+      "import": 101.81654700000001,
+      "tests": 29.86944900000003,
+      "env": 0.10489300000000412,
+      "load": 193.74129399999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/component-client-stub.test.ts",
+      "transform": 32.24707299999994,
+      "setup": 17.974020999999993,
+      "import": 63.970603000000054,
+      "tests": 7.328800000000001,
+      "env": 0.10776599999999803,
+      "load": 114.19169699999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/component-layer-priority.test.ts",
+      "transform": 59.973298000000014,
+      "setup": 23.792435999999995,
+      "import": 274.95373099999995,
+      "tests": 1028.9170219999999,
+      "env": 0.0938420000000093,
+      "load": 358.719465
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/component-loader.test.ts",
+      "transform": 562.9246200000001,
+      "setup": 18.40412000000002,
+      "import": 49.515421999999944,
+      "tests": 276.164544,
+      "env": 0.1035529999999909,
+      "load": 630.8441620000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/component-names.test.ts",
+      "transform": 238.6871680000001,
+      "setup": 23.137820000000005,
+      "import": 94.52748299999993,
+      "tests": 33.620862999999986,
+      "env": 0.12999100000000396,
+      "load": 356.35247100000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/component-utils.test.ts",
+      "transform": 418.3630629999999,
+      "setup": 18.515521000000035,
+      "import": 15.819911000000104,
+      "tests": 428.6151510000001,
+      "env": 220.91794199999998,
+      "load": 452.69849500000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/components-islands-template.test.ts",
+      "transform": 38.187113999999994,
+      "setup": 31.025439000000006,
+      "import": 6.915628999999996,
+      "tests": 9.49392499999999,
+      "env": 0.10156499999999369,
+      "load": 76.128182
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/components-templates.test.ts",
+      "transform": 30.801235999999946,
+      "setup": 19.910413000000005,
+      "import": 6.7502320000000395,
+      "tests": 7.569644000000011,
+      "env": 0.11016600000000665,
+      "load": 57.46188099999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/components-transform.test.ts",
+      "transform": 55.26458600000001,
+      "setup": 20.112237000000007,
+      "import": 104.58908699999999,
+      "tests": 55.83606100000003,
+      "env": 0.10535299999999381,
+      "load": 179.96591
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/components-tree-shake.test.ts",
+      "transform": 367.307363,
+      "setup": 19.979112000000015,
+      "import": 106.04262799999992,
+      "tests": 116.64866299999994,
+      "env": 0.10045699999999158,
+      "load": 493.3291029999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/components-watch-dirs.test.ts",
+      "transform": 33.18209900000002,
+      "setup": 17.712559999999996,
+      "import": 242.06275499999998,
+      "tests": 994.2617319999999,
+      "env": 0.11030999999999835,
+      "load": 292.95741399999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/cookie-attributes.test.ts",
+      "transform": 21.17947700000002,
+      "setup": 17.79230099999998,
+      "import": 2.8304010000000233,
+      "tests": 8.05155499999998,
+      "env": 0.14725500000000125,
+      "load": 41.802179000000024
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/debounce-tick.test.ts",
+      "transform": 124.75638099999999,
+      "setup": 17.960363,
+      "import": 32.16720700000003,
+      "tests": 24.965741999999977,
+      "env": 0.11319599999998786,
+      "load": 174.88395100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-error-broadcast.test.ts",
+      "transform": 22.068618999999956,
+      "setup": 25.183063000000033,
+      "import": 5.00300500000003,
+      "tests": 607.011714,
+      "env": 0.14373500000002082,
+      "load": 52.25468700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-error-cause.test.ts",
+      "transform": 12.518700999999979,
+      "setup": 30.146511000000004,
+      "import": 6.1720290000000375,
+      "tests": 6.2071770000000015,
+      "env": 0.10234800000000632,
+      "load": 48.83724100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-error-fs.test.ts",
+      "transform": 12.47559000000004,
+      "setup": 24.731550999999982,
+      "import": 4.813001999999983,
+      "tests": 30.300026000000003,
+      "env": 0.147909999999996,
+      "load": 42.020143000000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-error-reporter.test.ts",
+      "transform": 12.394433000000035,
+      "setup": 28.112863999999988,
+      "import": 8.702860999999956,
+      "tests": 141.799079,
+      "env": 0.21362700000000245,
+      "load": 49.21015799999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-error-sourcemap.test.ts",
+      "transform": 8.01269000000002,
+      "setup": 18.04729899999998,
+      "import": 11.031958999999986,
+      "tests": 5.332074000000006,
+      "env": 0.11090499999998826,
+      "load": 37.09194799999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/dev-peer.test.ts",
+      "transform": 37.800551999999996,
+      "setup": 16.089805999999996,
+      "import": 4.509302000000005,
+      "tests": 8.514847000000003,
+      "env": 0.09957299999999236,
+      "load": 58.39966
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/devonly.test.ts",
+      "transform": 30.31253600000001,
+      "setup": 25.393988999999976,
+      "import": 7.00206399999999,
+      "tests": 11.874790999999988,
+      "env": 0.20197000000000287,
+      "load": 62.708588999999975
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/diagnostics-catalog.test.ts",
+      "transform": 75.95783000000003,
+      "setup": 18.037270000000007,
+      "import": 105.27622999999994,
+      "tests": 37.41406400000005,
+      "env": 0.14364499999999225,
+      "load": 199.27132999999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/diagnostics-reporters.test.ts",
+      "transform": 17.69019899999998,
+      "setup": 34.613721,
+      "import": 2.7106830000000173,
+      "tests": 16.206983999999977,
+      "env": 0.14990000000000236,
+      "load": 55.014602999999994
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/emitted-imports.test.ts",
+      "transform": 9.488303999999985,
+      "setup": 19.980176999999983,
+      "import": 10.047140000000013,
+      "tests": 7.86322899999999,
+      "env": 0.1468629999999962,
+      "load": 39.51562099999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/encode-document.test.ts",
+      "transform": 15.386465000000015,
+      "setup": 15.817239999999998,
+      "import": 13.379275000000007,
+      "tests": 150.866583,
+      "env": 0.099938999999992,
+      "load": 44.58298000000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/external-config-files.test.ts",
+      "transform": 120.683713,
+      "setup": 16.44584499999999,
+      "import": 183.71849400000002,
+      "tests": 1380.822966,
+      "env": 0.152237999999997,
+      "load": 320.84805200000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/extract-async-data-handlers.test.ts",
+      "transform": 58.595338999999896,
+      "setup": 18.917023000000015,
+      "import": 98.70565500000006,
+      "tests": 44.996965000000046,
+      "env": 0.1075479999999942,
+      "load": 176.21801699999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/generate-app-timing.test.ts",
+      "transform": 297.48249,
+      "setup": 17.127960000000016,
+      "import": 24.22925699999996,
+      "tests": 654.042216,
+      "env": 0.177180000000007,
+      "load": 338.839707
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/hash.test.ts",
+      "transform": 92.10851000000004,
+      "setup": 19.966103999999987,
+      "import": 4.3882299999999645,
+      "tests": 6.439310000000006,
+      "env": 0.1177019999999942,
+      "load": 116.46284399999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/import-protection.test.ts",
+      "transform": 49.820779999999985,
+      "setup": 16.86661199999999,
+      "import": 77.86168500000001,
+      "tests": 10.127808999999985,
+      "env": 0.17026500000000055,
+      "load": 144.54907699999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/imports-preset-resolution.test.ts",
+      "transform": 61.36873200000002,
+      "setup": 25.31711,
+      "import": 418.155291,
+      "tests": 1561.758863,
+      "env": 0.1318899999999985,
+      "load": 504.841133
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/inline-route-rules.test.ts",
+      "transform": 288.10200799999996,
+      "setup": 33.81639700000001,
+      "import": 400.57693000000006,
+      "tests": 1221.637053,
+      "env": 0.16807799999999418,
+      "load": 722.4953350000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/is-changing-page.test.ts",
+      "transform": 97.471546,
+      "setup": 27.336955999999986,
+      "import": 16.894885000000016,
+      "tests": 4.024381000000005,
+      "env": 0.20594899999998972,
+      "load": 141.70338700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/is-serializable.test.ts",
+      "transform": 83.866819,
+      "setup": 23.91894099999999,
+      "import": 121.46547800000002,
+      "tests": 129.9726,
+      "env": 0.1501130000000046,
+      "load": 229.251238
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/island-hash.test.ts",
+      "transform": 12.045442999999992,
+      "setup": 21.543152000000006,
+      "import": 8.167406999999997,
+      "tests": 11.378951999999998,
+      "env": 0.11800099999999247,
+      "load": 41.756001999999995
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/island-head.test.ts",
+      "transform": 109.997397,
+      "setup": 23.70342000000001,
+      "import": 2.490647999999979,
+      "tests": 5.700308999999976,
+      "env": 0.1405820000000091,
+      "load": 136.191465
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/island-transform.test.ts",
+      "transform": 38.25397400000003,
+      "setup": 34.09892199999999,
+      "import": 84.52756899999994,
+      "tests": 39.616772000000026,
+      "env": 0.1998219999999975,
+      "load": 156.88046499999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/keyed-function-factories.test.ts",
+      "transform": 62.962582000000054,
+      "setup": 25.999149999999986,
+      "import": 145.41082999999998,
+      "tests": 69.183131,
+      "env": 0.13519099999999185,
+      "load": 234.37256200000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/keyed-functions.test.ts",
+      "transform": 53.035098999999946,
+      "setup": 22.58527000000001,
+      "import": 126.87814100000006,
+      "tests": 55.056903000000034,
+      "env": 0.13511599999999646,
+      "load": 202.49851
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/layer-aliasing.test.ts",
+      "transform": 177.777037,
+      "setup": 23.519614999999988,
+      "import": 113.48392100000001,
+      "tests": 194.68192799999997,
+      "env": 0.1328850000000017,
+      "load": 314.780573
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/lazy-hydrated-component.test.ts",
+      "transform": 75.12052399999999,
+      "setup": 21.77650299999999,
+      "import": 116.14966800000008,
+      "tests": 97.26678000000004,
+      "env": 232.88445,
+      "load": 213.04669500000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/lazy-hydration-macro-transform.test.ts",
+      "transform": 477.962721,
+      "setup": 22.940027000000015,
+      "import": 67.193307,
+      "tests": 206.835325,
+      "env": 0.10327399999999898,
+      "load": 568.096055
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/load-nuxt.test.ts",
+      "transform": 135.0800410000001,
+      "setup": 25.059331000000014,
+      "import": 350.5499589999999,
+      "tests": 5911.367977,
+      "env": 0.11159299999999917,
+      "load": 510.68933100000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/manifest.test.ts",
+      "transform": 19.057032999999976,
+      "setup": 43.595990000000015,
+      "import": 7.68819000000002,
+      "tests": 77.991532,
+      "env": 0.13079599999998948,
+      "load": 70.34121300000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/module-id-utils.test.ts",
+      "transform": 34.820623,
+      "setup": 21.682520999999994,
+      "import": 5.436702999999994,
+      "tests": 118.47863600000002,
+      "env": 0.139679000000001,
+      "load": 61.939846999999986
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/modules.test.ts",
+      "transform": 114.944667,
+      "setup": 18.017121000000003,
+      "import": 176.36145999999997,
+      "tests": 1059.606363,
+      "env": 0.11325799999998765,
+      "load": 309.323248
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/naming.test.ts",
+      "transform": 26.888345999999984,
+      "setup": 16.70215800000001,
+      "import": 21.711093000000005,
+      "tests": 154.802495,
+      "env": 0.100553000000005,
+      "load": 65.301597
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/navigate-to-early-return.test.ts",
+      "transform": 197.28550799999994,
+      "setup": 25.17858000000001,
+      "import": 56.09010500000008,
+      "tests": 52.15966700000001,
+      "env": 0.14914000000000271,
+      "load": 278.55419300000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/navigate-to-server.test.ts",
+      "transform": 95.55688500000001,
+      "setup": 18.446288999999993,
+      "import": 18.934174,
+      "tests": 27.95519300000001,
+      "env": 0.1041230000000013,
+      "load": 132.937348
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/normalize-routes.test.ts",
+      "transform": 158.9162949999997,
+      "setup": 47.67171799999997,
+      "import": 270.4778440000003,
+      "tests": 247.4535289999999,
+      "env": 0.10201899999999853,
+      "load": 477.06585699999994
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-error.test.ts",
+      "transform": 185.0621149999999,
+      "setup": 18.430338000000006,
+      "import": 8.626521000000082,
+      "tests": 12.466724999999997,
+      "env": 0.13907099999998707,
+      "load": 212.11897399999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-link-route-match.test.ts",
+      "transform": 9.580720999999997,
+      "setup": 22.57329299999998,
+      "import": 7.195000000000022,
+      "tests": 5.678660000000008,
+      "env": 0.10181599999999946,
+      "load": 39.349014
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-link-ssr-plugin.test.ts",
+      "transform": 25.209707999999978,
+      "setup": 24.382483000000008,
+      "import": 4.795868000000013,
+      "tests": 14.755815000000013,
+      "env": 0.13015699999999697,
+      "load": 54.388059
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-link-ssr.test.ts",
+      "transform": 135.898237,
+      "setup": 22.240866999999994,
+      "import": 114.447665,
+      "tests": 125.23755599999998,
+      "env": 0.09753499999999349,
+      "load": 272.586769
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-link.test.ts",
+      "transform": 50.038840000000036,
+      "setup": 22.74069199999998,
+      "import": 144.33682899999994,
+      "tests": 30.34567500000003,
+      "env": 0.21993000000000507,
+      "load": 217.11636099999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/nuxt-schema.test.ts",
+      "transform": 33.88494199999998,
+      "setup": 35.514077999999984,
+      "import": 11.443234000000047,
+      "tests": 18549.709202,
+      "env": 0.1885159999999928,
+      "load": 80.84225400000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/options-resolution.test.ts",
+      "transform": 25.943066,
+      "setup": 17.076802999999998,
+      "import": 32.83408300000001,
+      "tests": 127.19019799999998,
+      "env": 0.10373799999999278,
+      "load": 75.853952
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/page-metadata.test.ts",
+      "transform": 168.74555800000002,
+      "setup": 14.933441999999985,
+      "import": 240.685286,
+      "tests": 192.26907400000005,
+      "env": 0.09595399999999188,
+      "load": 424.364286
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/pages-module-workflow.test.ts",
+      "transform": 148.139849,
+      "setup": 21.457325999999995,
+      "import": 108.64162499999998,
+      "tests": 17.498774000000026,
+      "env": 0.10878499999999747,
+      "load": 278.23879999999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/pages-validate.test.ts",
+      "transform": 123.44389500000001,
+      "setup": 26.098681999999997,
+      "import": 18.935429999999982,
+      "tests": 5.620381000000009,
+      "env": 0.1389520000000033,
+      "load": 168.478007
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/pages-watch.test.ts",
+      "transform": 139.9008869999999,
+      "setup": 33.196144000000004,
+      "import": 245.12539700000008,
+      "tests": 2761.9399120000003,
+      "env": 0.09167100000000517,
+      "load": 418.222428
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/pages.test.ts",
+      "transform": 175.3853909999997,
+      "setup": 32.29241600000002,
+      "import": 382.0636550000003,
+      "tests": 288.029218,
+      "env": 0.11523000000001105,
+      "load": 589.7414620000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/payload-route-rules.test.ts",
+      "transform": 99.42628900000004,
+      "setup": 22.809796000000006,
+      "import": 371.217889,
+      "tests": 1089.510663,
+      "env": 0.10351399999998989,
+      "load": 493.4539740000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/peer-version.test.ts",
+      "transform": 88.41673500000003,
+      "setup": 23.32454699999998,
+      "import": 81.33871400000001,
+      "tests": 67.09542899999997,
+      "env": 0.12388599999999883,
+      "load": 193.07999600000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/perf.test.ts",
+      "transform": 109.66198899999996,
+      "setup": 36.00665800000003,
+      "import": 24.720197999999982,
+      "tests": 447.693781,
+      "env": 0.09744799999999998,
+      "load": 170.38884499999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/plugin-island-dependencies.test.ts",
+      "transform": 100.50099699999997,
+      "setup": 19.200906000000003,
+      "import": 20.537766000000033,
+      "tests": 4.793101000000007,
+      "env": 0.16210900000000095,
+      "load": 140.239669
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/plugin-metadata.test.ts",
+      "transform": 74.60181499999993,
+      "setup": 39.494552999999996,
+      "import": 123.2086670000001,
+      "tests": 104.74553100000003,
+      "env": 0.14139699999999777,
+      "load": 237.30503500000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/plugin-utils.test.ts",
+      "transform": 30.01795300000002,
+      "setup": 26.254012999999986,
+      "import": 7.34417599999999,
+      "tests": 4.178440999999992,
+      "env": 0.11264199999999391,
+      "load": 63.616141999999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/prefetch-scheduler.test.ts",
+      "transform": 17.973561999999987,
+      "setup": 19.88160900000001,
+      "import": 6.705831999999987,
+      "tests": 88.59446100000002,
+      "env": 0.24779699999999139,
+      "load": 44.561002999999985
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/prefetch-util.test.ts",
+      "transform": 9.795576000000011,
+      "setup": 28.91050700000001,
+      "import": 3.703209999999956,
+      "tests": 4.408995000000004,
+      "env": 0.10560700000000622,
+      "load": 42.40929299999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/prehydrate.test.ts",
+      "transform": 67.76612799999997,
+      "setup": 23.71811799999999,
+      "import": 74.90274100000002,
+      "tests": 19.429990999999973,
+      "env": 0.10326299999999833,
+      "load": 166.38698699999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/prerender-plugin.test.ts",
+      "transform": 12.997132000000008,
+      "setup": 24.33157899999999,
+      "import": 3.6594849999999894,
+      "tests": 173.42233599999997,
+      "env": 0.10062899999999786,
+      "load": 40.98819599999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/proxy.test.ts",
+      "transform": 167.082358,
+      "setup": 17.385187000000002,
+      "import": 42.96574699999999,
+      "tests": 40.19802099999998,
+      "env": 0.0977890000000059,
+      "load": 227.433292
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/public-assets.test.ts",
+      "transform": 28.098020000000005,
+      "setup": 16.664597000000015,
+      "import": 8.657534999999996,
+      "tests": 9.485745000000009,
+      "env": 0.13747599999999238,
+      "load": 53.420152000000016
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/remove-server-head-composables.test.ts",
+      "transform": 64.27703900000003,
+      "setup": 23.198261999999986,
+      "import": 13.781742999999992,
+      "tests": 14.788916999999998,
+      "env": 0.12952699999999595,
+      "load": 101.25704400000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/render-list-runtime.test.ts",
+      "transform": 69.37752300000002,
+      "setup": 23.540344000000005,
+      "import": 97.55728599999998,
+      "tests": 153.735564,
+      "env": 0.0974599999999981,
+      "load": 190.475153
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/render-list.test.ts",
+      "transform": 205.88713499999983,
+      "setup": 18.689460999999994,
+      "import": 53.63919000000013,
+      "tests": 25.977344000000016,
+      "env": 0.10267799999999738,
+      "load": 278.215786
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-announcer-server.test.ts",
+      "transform": 32.880240999999955,
+      "setup": 23.42741000000001,
+      "import": 112.94158300000007,
+      "tests": 3.82404200000002,
+      "env": 0.19320000000000448,
+      "load": 169.24923400000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-coverage.test.ts",
+      "transform": 63.57656100000003,
+      "setup": 22.282230999999996,
+      "import": 293.033228,
+      "tests": 1161.6573950000002,
+      "env": 0.10075499999999238,
+      "load": 378.89202
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-injection.test.ts",
+      "transform": 153.15194300000007,
+      "setup": 17.426962000000003,
+      "import": 5.224958999999956,
+      "tests": 28.385111999999992,
+      "env": 0.09800700000000973,
+      "load": 175.80386400000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-patterns.test.ts",
+      "transform": 171.83508600000005,
+      "setup": 17.99988300000001,
+      "import": 311.1670179999999,
+      "tests": 940.504642,
+      "env": 0.10757099999999298,
+      "load": 501.001987
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-rules-template.test.ts",
+      "transform": 267.02566899999994,
+      "setup": 17.588166,
+      "import": 160.38134600000012,
+      "tests": 5234.2028980000005,
+      "env": 0.1177550000000025,
+      "load": 444.99518100000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/route-rules.test.ts",
+      "transform": 64.30897499999999,
+      "setup": 18.804434999999998,
+      "import": 33.90331599999999,
+      "tests": 10.30427800000001,
+      "env": 0.09787699999999688,
+      "load": 117.01672599999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/runtime-config-guard.test.ts",
+      "transform": 34.559275000000014,
+      "setup": 21.62639399999999,
+      "import": 84.87658799999998,
+      "tests": 18.960061999999994,
+      "env": 0.13999899999998888,
+      "load": 141.062257
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/runtime-config-schema.test.ts",
+      "transform": 46.58146400000001,
+      "setup": 29.195435000000018,
+      "import": 10.664997999999969,
+      "tests": 124.38972299999998,
+      "env": 0.13561200000000895,
+      "load": 86.441897
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/scan-components.test.ts",
+      "transform": 67.58387100000007,
+      "setup": 18.19060900000001,
+      "import": 56.15727199999992,
+      "tests": 18.814393999999993,
+      "env": 0.0996939999999995,
+      "load": 141.93175200000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/scan-problems.test.ts",
+      "transform": 93.21659800000008,
+      "setup": 34.97642600000002,
+      "import": 87.9560669999999,
+      "tests": 712.9965319999999,
+      "env": 0.10579799999999295,
+      "load": 216.149091
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/schema-annotations.test.ts",
+      "transform": 200.64543100000003,
+      "setup": 17.604086999999993,
+      "import": 81.13115699999997,
+      "tests": 2177.223393,
+      "env": 0.10943699999999978,
+      "load": 299.380675
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/schema-watch.test.ts",
+      "transform": 154.42398599999999,
+      "setup": 30.773779000000005,
+      "import": 288.3368750000001,
+      "tests": 3188.838317,
+      "env": 0.13661900000001026,
+      "load": 473.53464
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/serialize-types.spec.ts",
+      "transform": 25.691340999999994,
+      "setup": 17.569241000000005,
+      "import": 17.68146400000002,
+      "tests": 4.419123999999982,
+      "env": 0.11546299999999121,
+      "load": 60.94204600000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-app-config.test.ts",
+      "transform": 19.74199999999999,
+      "setup": 32.65781599999997,
+      "import": 22.672316000000023,
+      "tests": 22.357448000000005,
+      "env": 0.16489599999999882,
+      "load": 75.07213199999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-cors.test.ts",
+      "transform": 56.43396299999999,
+      "setup": 21.691166999999993,
+      "import": 9.113449000000003,
+      "tests": 33.007735999999994,
+      "env": 0.10817600000000027,
+      "load": 87.23857899999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-fetch.test.ts",
+      "transform": 28.809350000000023,
+      "setup": 27.4572,
+      "import": 9.088921999999968,
+      "tests": 21.33692099999999,
+      "env": 0.11453600000000108,
+      "load": 65.35547199999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-hooks.test.ts",
+      "transform": 17.691176999999996,
+      "setup": 19.056275,
+      "import": 10.393537999999992,
+      "tests": 4.306196,
+      "env": 0.3139460000000014,
+      "load": 47.14098999999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-parity.test.ts",
+      "transform": 42.30616699999996,
+      "setup": 17.462002,
+      "import": 39.38948900000004,
+      "tests": 44.28699399999999,
+      "env": 0.12687799999999072,
+      "load": 99.157658
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-routes.test.ts",
+      "transform": 28.050406000000024,
+      "setup": 17.616580999999982,
+      "import": 12.50589399999997,
+      "tests": 17.446983000000017,
+      "env": 0.09931600000000174,
+      "load": 58.172880999999975
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-secret.test.ts",
+      "transform": 32.06303800000005,
+      "setup": 25.109109999999987,
+      "import": 18.556071999999972,
+      "tests": 18.827271999999994,
+      "env": 0.144401000000002,
+      "load": 75.72822000000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-session.test.ts",
+      "transform": 45.61470099999997,
+      "setup": 22.102811000000003,
+      "import": 22.10414500000003,
+      "tests": 103.403726,
+      "env": 0.17183299999999235,
+      "load": 89.821657
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-surface.test.ts",
+      "transform": 90.8277349999999,
+      "setup": 60.883962,
+      "import": 41.84398200000007,
+      "tests": 56.66746699999999,
+      "env": 0.13372100000000842,
+      "load": 193.55567899999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-templates.test.ts",
+      "transform": 182.28484600000002,
+      "setup": 21.406295999999998,
+      "import": 230.15707599999996,
+      "tests": 39.50921400000004,
+      "env": 0.1176850000000087,
+      "load": 433.848218
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/server-validate.test.ts",
+      "transform": 25.078799999999973,
+      "setup": 19.314500999999993,
+      "import": 9.531662000000054,
+      "tests": 38.06038800000002,
+      "env": 0.11281300000000272,
+      "load": 53.92496300000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/shared-dir-config.test.ts",
+      "transform": 66.296713,
+      "setup": 19.350797999999998,
+      "import": 290.521216,
+      "tests": 1807.402291,
+      "env": 0.10975099999998861,
+      "load": 376.168727
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/static-imports.test.ts",
+      "transform": 36.40564599999999,
+      "setup": 15.922732999999994,
+      "import": 77.09318900000001,
+      "tests": 214.48393599999997,
+      "env": 0.09924200000000383,
+      "load": 129.42156799999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/template-dependencies.test.ts",
+      "transform": 9.953618999999946,
+      "setup": 32.93567500000003,
+      "import": 4.962560000000025,
+      "tests": 9.745865000000009,
+      "env": 0.14931900000000553,
+      "load": 47.851854
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/template-diagnostics.test.ts",
+      "transform": 2073.32266,
+      "setup": 55.70890100000001,
+      "import": 173.89128900000037,
+      "tests": 3213.0176480000005,
+      "env": 0.093356,
+      "load": 2302.9228500000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/templates.test.ts",
+      "transform": 452.72350600000004,
+      "setup": 33.952899,
+      "import": 126.90555599999993,
+      "tests": 61.73103200000003,
+      "env": 0.19025299999999845,
+      "load": 613.581961
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/tracing-channel.test.ts",
+      "transform": 36.26674200000001,
+      "setup": 19.60119299999998,
+      "import": 89.44832,
+      "tests": 23.360047000000037,
+      "env": 0.11831700000000467,
+      "load": 145.31625499999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/tree-shake.test.ts",
+      "transform": 133.68338300000002,
+      "setup": 18.544561,
+      "import": 106.54161699999997,
+      "tests": 33.87905999999998,
+      "env": 0.12094199999999944,
+      "load": 258.769561
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/typed-pages.test.ts",
+      "transform": 141.0164759999999,
+      "setup": 25.04036800000003,
+      "import": 248.710985,
+      "tests": 716.180025,
+      "env": 0.14121900000000664,
+      "load": 414.7678289999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/unctx-transform.test.ts",
+      "transform": 37.167230000000075,
+      "setup": 25.293901000000005,
+      "import": 7.226029999999923,
+      "tests": 17.576386999999983,
+      "env": 0.09272699999999645,
+      "load": 69.687161
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/unhead-client-eager.test.ts",
+      "transform": 191.78746000000012,
+      "setup": 19.568050000000014,
+      "import": 33.05058499999984,
+      "tests": 23.673348000000033,
+      "env": 0.13563400000001025,
+      "load": 244.406095
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/unhead-imports.test.ts",
+      "transform": 243.9815220000001,
+      "setup": 16.14383099999999,
+      "import": 48.721957999999944,
+      "tests": 86.53269999999998,
+      "env": 0.11897399999999436,
+      "load": 308.84731100000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/unique-by.test.ts",
+      "transform": 20.514910000000043,
+      "setup": 23.387957999999998,
+      "import": 14.654937999999959,
+      "tests": 139.86082100000002,
+      "env": 0.10322700000000395,
+      "load": 58.557806
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/update-runtime-config.test.ts",
+      "transform": 173.7859499999999,
+      "setup": 17.039924,
+      "import": 161.89597400000008,
+      "tests": 948.8419570000001,
+      "env": 0.1001409999999936,
+      "load": 352.72184799999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/use-cookie-streaming.test.ts",
+      "transform": 33.53692600000002,
+      "setup": 22.886819000000003,
+      "import": 9.537761999999972,
+      "tests": 168.545068,
+      "env": 0.1414400000000029,
+      "load": 65.961507
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/utils.test.ts",
+      "transform": 60.80333299999998,
+      "setup": 16.963423000000006,
+      "import": 73.61811800000001,
+      "tests": 25.64962700000001,
+      "env": 0.10636700000000587,
+      "load": 151.384874
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/vapor-slot.test.ts",
+      "transform": 6.397293999999988,
+      "setup": 14.923572999999976,
+      "import": 58.040902000000074,
+      "tests": 0,
+      "env": 209.14664,
+      "load": 79.36176900000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/vfor.test.ts",
+      "transform": 24.809314999999984,
+      "setup": 19.722387000000026,
+      "import": 6.4012810000000115,
+      "tests": 8.675134000000014,
+      "env": 0.10379700000000014,
+      "load": 50.93298300000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/virtual.test.ts",
+      "transform": 55.34579599999995,
+      "setup": 24.131620000000026,
+      "import": 97.09763400000003,
+      "tests": 79.45868999999999,
+      "env": 0.13822799999999802,
+      "load": 176.57505
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/vitest-cache-key.test.ts",
+      "transform": 148.647064,
+      "setup": 16.056138000000004,
+      "import": 262.484952,
+      "tests": 3120.1986380000003,
+      "env": 0.09441599999999539,
+      "load": 427.18815400000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/vue-packages.test.ts",
+      "transform": 226.91616500000003,
+      "setup": 20.008129999999994,
+      "import": 84.68488799999994,
+      "tests": 288.65735,
+      "env": 0.10863000000000511,
+      "load": 331.609183
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/vue-version.test.ts",
+      "transform": 55.29188499999998,
+      "setup": 17.257879000000017,
+      "import": 65.17436900000001,
+      "tests": 72.69106699999998,
+      "env": 0.10184599999999477,
+      "load": 137.724133
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/webmcp-directive.test.ts",
+      "transform": 152.2368239999999,
+      "setup": 26.26903600000003,
+      "import": 10.966536000000133,
+      "tests": 348.427909,
+      "env": 337.10080300000004,
+      "load": 189.47239600000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/webmcp-registry.test.ts",
+      "transform": 55.693922999999984,
+      "setup": 38.897651999999994,
+      "import": 122.17488900000001,
+      "tests": 52.11415599999998,
+      "env": 0.11511199999999633,
+      "load": 216.76646399999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/webmcp-transform.test.ts",
+      "transform": 186.741103,
+      "setup": 24.15201400000001,
+      "import": 73.07633000000001,
+      "tests": 164.38518400000004,
+      "env": 0.10085200000000327,
+      "load": 283.96944700000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/yield.test.ts",
+      "transform": 18.732158,
+      "setup": 17.346153,
+      "import": 6.934689000000006,
+      "tests": 11.425351000000006,
+      "env": 0.2940320000000014,
+      "load": 43.013000000000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/rsbuild/test/build-report.test.ts",
+      "transform": 119.65148500000001,
+      "setup": 23.086326000000014,
+      "import": 234.89445199999994,
+      "tests": 398.7388370000001,
+      "env": 0.10447599999999113,
+      "load": 377.63226299999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/rsbuild/test/dev-server.test.ts",
+      "transform": 22.576416999999978,
+      "setup": 23.152948999999992,
+      "import": 91.01323800000002,
+      "tests": 6.573649000000017,
+      "env": 0.10350599999999588,
+      "load": 136.74260399999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/rsbuild/test/postcss.test.ts",
+      "transform": 23.834994999999992,
+      "setup": 21.52548300000001,
+      "import": 77.765835,
+      "tests": 4.067684000000014,
+      "env": 0.1028660000000059,
+      "load": 123.126313
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/rsbuild/test/preprocessors.test.ts",
+      "transform": 97.70315299999992,
+      "setup": 21.643546,
+      "import": 109.48009100000007,
+      "tests": 36.645460999999955,
+      "env": 0.10982699999999568,
+      "load": 228.82679
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/rsbuild/test/typecheck.test.ts",
+      "transform": 293.71283600000004,
+      "setup": 20.50645399999999,
+      "import": 207.36673799999994,
+      "tests": 305.95482300000003,
+      "env": 0.15823699999999974,
+      "load": 521.5860279999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/ui-templates/test/templates.test.ts",
+      "transform": 20.72586800000002,
+      "setup": 15.293490999999989,
+      "import": 168.325566,
+      "tests": 2516.269883,
+      "env": 0.09983800000000542,
+      "load": 204.34492500000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/allowed-hosts.test.ts",
+      "transform": 68.04384799999998,
+      "setup": 18.860979,
+      "import": 92.40244700000004,
+      "tests": 6645.4322919999995,
+      "env": 0.15197600000000477,
+      "load": 179.307274
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/build-report.test.ts",
+      "transform": 26.795526999999993,
+      "setup": 18.021974,
+      "import": 89.00153300000002,
+      "tests": 4812.801942,
+      "env": 0.10065500000000327,
+      "load": 133.81903400000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/checker-bridge.test.ts",
+      "transform": 142.217715,
+      "setup": 24.390681999999998,
+      "import": 45.89671499999997,
+      "tests": 116.089472,
+      "env": 0.09560000000000457,
+      "load": 212.505112
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/client-chunks.test.ts",
+      "transform": 41.767089000000055,
+      "setup": 24.000655999999992,
+      "import": 60.22514399999996,
+      "tests": 10876.539078,
+      "env": 0.10330399999999429,
+      "load": 125.992889
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/client-entry-import.test.ts",
+      "transform": 222.3337130000001,
+      "setup": 22.67371,
+      "import": 63.50300299999992,
+      "tests": 84.12499500000001,
+      "env": 0.09780000000000655,
+      "load": 308.510426
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/client-manifest.test.ts",
+      "transform": 38.80453899999998,
+      "setup": 19.092035999999993,
+      "import": 81.98596900000003,
+      "tests": 8436.732662999999,
+      "env": 0.10805099999998902,
+      "load": 139.882544
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/compile-hints.test.ts",
+      "transform": 60.82043599999997,
+      "setup": 25.299417000000005,
+      "import": 47.47157500000006,
+      "tests": 7981.760968,
+      "env": 0.1030630000000059,
+      "load": 133.59142800000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/css.test.ts",
+      "transform": 64.729538,
+      "setup": 30.624022000000025,
+      "import": 70.70717699999999,
+      "tests": 6.579433999999992,
+      "env": 0.10914099999999394,
+      "load": 166.06073700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/decorators.test.ts",
+      "transform": 29.928225999999995,
+      "setup": 19.227458,
+      "import": 109.08425700000001,
+      "tests": 16.60186299999998,
+      "env": 0.0920019999999937,
+      "load": 158.239941
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/dev-errors.test.ts",
+      "transform": 158.61423200000004,
+      "setup": 22.412827000000007,
+      "import": 54.43903899999998,
+      "tests": 3663.6206509999997,
+      "env": 0.0964259999999939,
+      "load": 235.46609800000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/dev-style-ssr.test.ts",
+      "transform": 48.561719000000025,
+      "setup": 16.308403999999996,
+      "import": 33.074606999999986,
+      "tests": 3.8092060000000174,
+      "env": 0.09500200000000802,
+      "load": 97.94473
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/environments.test.ts",
+      "transform": 32.807520999999994,
+      "setup": 16.452494000000016,
+      "import": 79.131857,
+      "tests": 6462.3188040000005,
+      "env": 0.0966760000000022,
+      "load": 128.391872
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/fs.test.ts",
+      "transform": 37.823919000000046,
+      "setup": 15.914277999999996,
+      "import": 56.167852999999965,
+      "tests": 2717.2089899999996,
+      "env": 0.09380000000000166,
+      "load": 109.90605000000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/inline-styles.test.ts",
+      "transform": 5.766017000000019,
+      "setup": 26.56028099999999,
+      "import": 9.89114699999999,
+      "tests": 4.431525999999991,
+      "env": 0.15005700000000388,
+      "load": 42.217445
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/inlined-vue.test.ts",
+      "transform": 131.24401099999994,
+      "setup": 20.14828899999999,
+      "import": 91.42340900000005,
+      "tests": 102.154628,
+      "env": 0.11260599999999954,
+      "load": 242.815709
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/ipc.test.ts",
+      "transform": 7.4217020000000105,
+      "setup": 17.52688599999999,
+      "import": 2.9222699999999833,
+      "tests": 10.38467700000001,
+      "env": 0.10664699999999527,
+      "load": 27.870857999999984
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/logger.test.ts",
+      "transform": 111.24482600000003,
+      "setup": 31.537885999999986,
+      "import": 48.07521499999994,
+      "tests": 4.891941000000031,
+      "env": 0.7620550000000037,
+      "load": 190.85792699999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/optimize-deps-hint.test.ts",
+      "transform": 55.029726999999994,
+      "setup": 18.307513999999998,
+      "import": 35.813508,
+      "tests": 25.662192000000005,
+      "env": 0.1059630000000027,
+      "load": 109.15074899999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/optimize-deps.test.ts",
+      "transform": 165.92636299999998,
+      "setup": 26.840086000000014,
+      "import": 195.43942800000002,
+      "tests": 1153.68051,
+      "env": 0.1513920000000013,
+      "load": 388.205877
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/options.test.ts",
+      "transform": 104.41666699999999,
+      "setup": 30.239152000000004,
+      "import": 62.613958,
+      "tests": 32.97833200000002,
+      "env": 0.13546700000000556,
+      "load": 197.26977699999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/parallel-build.test.ts",
+      "transform": 22.807759000000004,
+      "setup": 18.47134700000001,
+      "import": 87.90463700000001,
+      "tests": 4081.183385,
+      "env": 0.09347599999999545,
+      "load": 129.18374300000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/perf.test.ts",
+      "transform": 7.118605999999971,
+      "setup": 15.994008000000008,
+      "import": 3.1422210000000206,
+      "tests": 8.092422999999997,
+      "env": 0.09450900000000217,
+      "load": 26.254835
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/public-dirs.test.ts",
+      "transform": 73.33815200000016,
+      "setup": 16.264618999999996,
+      "import": 113.03386399999985,
+      "tests": 11.738748000000044,
+      "env": 0.09937700000000405,
+      "load": 202.636635
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/remove-nested-dirs.test.ts",
+      "transform": 67.34871699999995,
+      "setup": 18.51664000000001,
+      "import": 32.61482900000004,
+      "tests": 3.432301999999993,
+      "env": 0.10247400000000084,
+      "load": 118.480186
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/replace.test.ts",
+      "transform": 117.69918500000003,
+      "setup": 18.19753800000001,
+      "import": 43.209626999999955,
+      "tests": 69.68724500000002,
+      "env": 0.09733300000000611,
+      "load": 179.10635
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/resolve-deep-imports.test.ts",
+      "transform": 127.84297200000006,
+      "setup": 21.052904999999996,
+      "import": 51.841198999999946,
+      "tests": 13.66970600000002,
+      "env": 0.09704200000000185,
+      "load": 200.737076
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/resolved-externals.test.ts",
+      "transform": 64.54816,
+      "setup": 16.147310999999988,
+      "import": 46.289559000000025,
+      "tests": 48.21354100000002,
+      "env": 0.1291869999999875,
+      "load": 126.98503000000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/runtime-paths.test.ts",
+      "transform": 15.061195000000012,
+      "setup": 27.69622100000001,
+      "import": 12.91972399999996,
+      "tests": 3.670642999999984,
+      "env": 0.10128600000000176,
+      "load": 55.67713999999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/sourcemap-ignore-list.test.ts",
+      "transform": 89.21248000000001,
+      "setup": 33.67626299999999,
+      "import": 50.85993499999998,
+      "tests": 19.679101000000003,
+      "env": 0.10932300000000339,
+      "load": 173.74867799999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/sourcemap-options.test.ts",
+      "transform": 17.929133999999976,
+      "setup": 22.107743,
+      "import": 36.35579100000001,
+      "tests": 7.37191900000002,
+      "env": 0.12688900000000558,
+      "load": 76.39266799999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/sourcemap-preserver.test.ts",
+      "transform": 58.354230000000015,
+      "setup": 30.592923,
+      "import": 41.686656,
+      "tests": 34.59231200000002,
+      "env": 0.12730899999999679,
+      "load": 130.633809
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/ssr-styles.test.ts",
+      "transform": 33.072354000000004,
+      "setup": 18.195973000000023,
+      "import": 68.76228499999998,
+      "tests": 9287.67785,
+      "env": 0.10290900000001102,
+      "load": 120.030612
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/stable-entry.test.ts",
+      "transform": 51.54449000000005,
+      "setup": 33.13302200000001,
+      "import": 84.77815699999996,
+      "tests": 4969.9124090000005,
+      "env": 0.16225700000001098,
+      "load": 169.45566900000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/transpile.test.ts",
+      "transform": 19.488495,
+      "setup": 15.832656,
+      "import": 69.366192,
+      "tests": 1201.5523130000001,
+      "env": 0.09742700000001037,
+      "load": 104.687343
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/vite-node-runner.test.ts",
+      "transform": 70.54150000000003,
+      "setup": 25.691283,
+      "import": 94.84949300000001,
+      "tests": 22.486946999999986,
+      "env": 0.11947400000001096,
+      "load": 191.08227600000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/vite-node.test.ts",
+      "transform": 111.19308799999996,
+      "setup": 33.629386,
+      "import": 43.971243000000044,
+      "tests": 11.081388000000004,
+      "env": 0.1048409999999933,
+      "load": 188.79371700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/vite-plugin-checker.test.ts",
+      "transform": 197.68288400000006,
+      "setup": 17.006073999999998,
+      "import": 79.48103099999994,
+      "tests": 123.21147300000001,
+      "env": 0.10149499999999989,
+      "load": 294.169989
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/vue-compiler-warnings.test.ts",
+      "transform": 172.86015999999995,
+      "setup": 16.55597800000001,
+      "import": 175.61524400000002,
+      "tests": 2974.6433610000004,
+      "env": 0.11700000000000443,
+      "load": 365.031382
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/vue-jsx.test.ts",
+      "transform": 19.388718999999924,
+      "setup": 34.29500199999998,
+      "import": 91.34252300000011,
+      "tests": 716.728062,
+      "env": 0.1436960000000056,
+      "load": 145.02624400000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite/test/warmup.test.ts",
+      "transform": 40.56688499999996,
+      "setup": 31.278047999999984,
+      "import": 247.2204870000001,
+      "tests": 106.91931600000004,
+      "env": 0.14250800000000652,
+      "load": 319.06542
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/base-url.test.ts",
+      "transform": 119.10884899999996,
+      "setup": 32.55444600000001,
+      "import": 25.531468000000018,
+      "tests": 58.65826699999997,
+      "env": 0.0979239999999919,
+      "load": 177.194763
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/build-environments.test.ts",
+      "transform": 122.47587099999998,
+      "setup": 21.86143900000002,
+      "import": 19.871342,
+      "tests": 39.62546500000002,
+      "env": 0.17192500000000166,
+      "load": 164.208652
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/dev-error-access.test.ts",
+      "transform": 233.8715069999999,
+      "setup": 17.756992999999994,
+      "import": 61.69648100000012,
+      "tests": 42.87687699999998,
+      "env": 0.10202700000000675,
+      "load": 313.324981
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/dev-error-channel.test.ts",
+      "transform": 23.541871000000043,
+      "setup": 18.448239999999984,
+      "import": 7.0269239999999655,
+      "tests": 21.60020800000001,
+      "env": 0.1272769999999923,
+      "load": 49.01703499999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/dev-error-stack.test.ts",
+      "transform": 10.821647999999982,
+      "setup": 23.801361000000014,
+      "import": 12.993844000000024,
+      "tests": 4.482724999999988,
+      "env": 0.18246399999999596,
+      "load": 47.61685300000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/dev.test.ts",
+      "transform": 224.31479099999996,
+      "setup": 26.650949999999995,
+      "import": 60.32007400000009,
+      "tests": 91.62415399999998,
+      "env": 0.13746100000000183,
+      "load": 311.28581500000007
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/fetch.test.ts",
+      "transform": 27.14418999999998,
+      "setup": 22.646775000000005,
+      "import": 20.334989000000007,
+      "tests": 51.44132400000001,
+      "env": 0.1276759999999939,
+      "load": 70.125954
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/html.test.ts",
+      "transform": 24.141554000000028,
+      "setup": 19.491660999999993,
+      "import": 6.129192999999987,
+      "tests": 5.083100999999999,
+      "env": 0.10293099999999811,
+      "load": 49.76240800000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/prerender-routes.test.ts",
+      "transform": 32.19275300000004,
+      "setup": 23.55828199999999,
+      "import": 102.28896599999999,
+      "tests": 53.93361299999998,
+      "env": 0.12171099999999058,
+      "load": 158.04000100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/prerender.test.ts",
+      "transform": 39.43709799999996,
+      "setup": 21.043145999999993,
+      "import": 75.15882500000004,
+      "tests": 215.79922100000002,
+      "env": 0.09387499999999704,
+      "load": 135.639069
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/renderer-error.test.ts",
+      "transform": 30.174119000000033,
+      "setup": 18.392888999999997,
+      "import": 152.840843,
+      "tests": 47.57198600000004,
+      "env": 0.1115170000000063,
+      "load": 201.40785100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/renderer-options.test.ts",
+      "transform": 16.011674000000028,
+      "setup": 35.69617600000001,
+      "import": 11.470099999999974,
+      "tests": 9.001328,
+      "env": 0.13236700000000212,
+      "load": 63.17795000000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/route-rules.test.ts",
+      "transform": 75.81245999999996,
+      "setup": 22.157150999999985,
+      "import": 121.54530900000006,
+      "tests": 50.45478800000001,
+      "env": 0.197661999999994,
+      "load": 219.51492000000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/runtime-config.test.ts",
+      "transform": 56.777373000000026,
+      "setup": 19.113058999999993,
+      "import": 29.473037999999974,
+      "tests": 10.36663200000001,
+      "env": 0.09991899999999987,
+      "load": 105.36346999999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/server-runtime-modules.test.ts",
+      "transform": 24.065032999999957,
+      "setup": 21.038542000000007,
+      "import": 111.37733600000004,
+      "tests": 7.109886000000017,
+      "env": 0.10994399999999871,
+      "load": 156.480911
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/server.test.ts",
+      "transform": 26.057248000000016,
+      "setup": 38.77480799999999,
+      "import": 14.017175000000009,
+      "tests": 26.018118000000015,
+      "env": 0.13352299999999673,
+      "load": 78.84923100000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/spa-document.test.ts",
+      "transform": 22.764496999999963,
+      "setup": 31.11192700000001,
+      "import": 7.306221000000022,
+      "tests": 17.898207999999983,
+      "env": 0.10361799999999732,
+      "load": 61.182644999999994
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/ssr.test.ts",
+      "transform": 249.821707,
+      "setup": 15.742602999999988,
+      "import": 40.21292100000005,
+      "tests": 39.81366700000001,
+      "env": 0.09281700000001081,
+      "load": 305.77723100000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/vite-server/test/target.test.ts",
+      "transform": 64.97759500000001,
+      "setup": 27.84649599999996,
+      "import": 38.927907000000005,
+      "tests": 10.176037999999949,
+      "env": 0.15454400000000135,
+      "load": 131.75199799999996
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/schema/test/hook-parity.test.ts",
+      "transform": 24.994231,
+      "setup": 22.765265,
+      "import": 3.2864789999999857,
+      "tests": 4.113238000000024,
+      "env": 0.13434000000000879,
+      "load": 51.045974999999984
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/schema/test/nitro-types.test.ts",
+      "transform": 28.368522999999996,
+      "setup": 16.586644000000007,
+      "import": 4.466786999999982,
+      "tests": 9.987195999999983,
+      "env": 0.1417730000000006,
+      "load": 49.421953999999985
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/schema/test/options-types.test.ts",
+      "transform": 7.371141000000023,
+      "setup": 24.837014999999994,
+      "import": 2.870108999999985,
+      "tests": 3.5330559999999878,
+      "env": 0.10717800000000466,
+      "load": 35.078265
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/schema/test/public-types.test.ts",
+      "transform": 8.341814000000014,
+      "setup": 47.16180399999999,
+      "import": 5.657568999999967,
+      "tests": 4.8942049999999995,
+      "env": 0.1062340000000006,
+      "load": 61.16118699999997
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/schema/test/server-types.test.ts",
+      "transform": 6.066874999999982,
+      "setup": 36.75404000000002,
+      "import": 3.1135160000000326,
+      "tests": 3.921925000000016,
+      "env": 0.11155700000000479,
+      "load": 45.93443100000003
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/base.test.ts",
+      "transform": 320.37926799999997,
+      "setup": 29.497104000000007,
+      "import": 58.08767000000006,
+      "tests": 11.023806999999977,
+      "env": 0.13442100000000323,
+      "load": 407.964042
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/build-report.test.ts",
+      "transform": 600.8205360000001,
+      "setup": 34.68058400000001,
+      "import": 6.45699999999988,
+      "tests": 457.706233,
+      "env": 0.1327579999999955,
+      "load": 641.95812
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/devtool.test.ts",
+      "transform": 482.414043,
+      "setup": 25.241872,
+      "import": 20.238137999999992,
+      "tests": 17.270473000000038,
+      "env": 0.1427189999999996,
+      "load": 527.894053
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/errors.test.ts",
+      "transform": 6.979192999999995,
+      "setup": 23.136663999999996,
+      "import": 9.149186,
+      "tests": 3.0378740000000164,
+      "env": 0.09846699999999942,
+      "load": 39.26504299999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/esbuild.test.ts",
+      "transform": 22.95075499999996,
+      "setup": 25.611237999999986,
+      "import": 63.179400000000044,
+      "tests": 8.015214000000014,
+      "env": 0.14172400000001062,
+      "load": 111.74139299999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/friendly-errors.test.ts",
+      "transform": 40.976402999999905,
+      "setup": 23.760396,
+      "import": 88.76298100000008,
+      "tests": 330.827388,
+      "env": 0.11279299999999637,
+      "load": 153.49978
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/mfs.test.ts",
+      "transform": 14.946975999999978,
+      "setup": 20.964045,
+      "import": 67.05283600000004,
+      "tests": 7.716906999999992,
+      "env": 0.13584000000000174,
+      "load": 102.96385700000002
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/options.test.ts",
+      "transform": 106.51755899999993,
+      "setup": 26.21337699999998,
+      "import": 46.25456400000009,
+      "tests": 32.524805000000015,
+      "env": 0.23196299999999326,
+      "load": 178.9855
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/postcss.test.ts",
+      "transform": 97.529648,
+      "setup": 25.86314499999999,
+      "import": 99.266807,
+      "tests": 59.69361299999997,
+      "env": 0.12983199999999329,
+      "load": 222.65959999999998
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/same-origin.test.ts",
+      "transform": 20.29826700000001,
+      "setup": 22.198341999999982,
+      "import": 4.8042230000000075,
+      "tests": 13.196796000000006,
+      "env": 0.1360430000000008,
+      "load": 47.300832
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/server-externals.test.ts",
+      "transform": 443.79590700000006,
+      "setup": 18.189612999999994,
+      "import": 7.934933999999998,
+      "tests": 11.709253999999987,
+      "env": 0.10138999999999498,
+      "load": 469.92045400000006
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/strip-invalid-pure-annotations.test.ts",
+      "transform": 47.586489999999955,
+      "setup": 22.554181000000014,
+      "import": 45.63365100000004,
+      "tests": 8.53980900000002,
+      "env": 0.18750299999999243,
+      "load": 115.77432200000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/style.test.ts",
+      "transform": 336.44522800000004,
+      "setup": 32.91021500000001,
+      "import": 75.54238499999991,
+      "tests": 320.764453,
+      "env": 0.10319199999999285,
+      "load": 444.89782799999995
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/typecheck.test.ts",
+      "transform": 368.67342400000007,
+      "setup": 23.321317000000008,
+      "import": 144.99280899999997,
+      "tests": 30.83713499999999,
+      "env": 0.1499199999999945,
+      "load": 536.98755
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/webpack/test/vue-loader.test.ts",
+      "transform": 365.37365099999994,
+      "setup": 31.153429000000003,
+      "import": 117.317249,
+      "tests": 640.1462060000001,
+      "env": 0.14693499999999915,
+      "load": 513.8443289999999
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/config/resolve.test.ts",
+      "transform": 49.625244999999936,
+      "setup": 32.906499999999994,
+      "import": 51.234106000000054,
+      "tests": 89.32291199999997,
+      "env": 0.13133299999999792,
+      "load": 133.765851
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/config/workspace-dir.test.ts",
+      "transform": 54.07328199999998,
+      "setup": 20.823600999999996,
+      "import": 35.14787600000004,
+      "tests": 73.70501600000003,
+      "env": 0.13777899999999477,
+      "load": 110.04475900000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/csp-nonce.test.ts",
+      "transform": 13.636543999999986,
+      "setup": 30.34183200000001,
+      "import": 3.249986000000007,
+      "tests": 4.309123999999997,
+      "env": 0.19935600000000875,
+      "load": 47.228362000000004
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/dev-badge-nonce.test.ts",
+      "transform": 123.52770599999998,
+      "setup": 16.270877999999996,
+      "import": 4.269880000000029,
+      "tests": 6.575169999999986,
+      "env": 0.09562099999999418,
+      "load": 144.068464
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/early-404.test.ts",
+      "transform": 85.37531400000016,
+      "setup": 19.215282000000002,
+      "import": 184.83208699999983,
+      "tests": 601.309051,
+      "env": 0.10310499999999934,
+      "load": 289.422683
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/inline-styles.test.ts",
+      "transform": 27.293835000000016,
+      "setup": 18.740246,
+      "import": 26.731223,
+      "tests": 5.923090999999999,
+      "env": 0.10847400000000107,
+      "load": 72.76530400000001
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/islands.test.ts",
+      "transform": 20.432197000000002,
+      "setup": 18.15529099999999,
+      "import": 4.61313100000001,
+      "tests": 7.368311000000006,
+      "env": 0.15658400000000938,
+      "load": 43.200619
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/no-scripts.test.ts",
+      "transform": 11.854035999999994,
+      "setup": 18.693736,
+      "import": 15.56834400000001,
+      "tests": 7.574477999999999,
+      "env": 0.10580800000001034,
+      "load": 46.116116000000005
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/payload.test.ts",
+      "transform": 111.311145,
+      "setup": 23.48090900000001,
+      "import": 11.846285999999992,
+      "tests": 63.03404900000001,
+      "env": 0.1434110000000004,
+      "load": 146.63834
+    },
+    {
+      "file": "/home/user/cand/nuxt_nuxt/packages/nuxt/test/renderer/url.test.ts",
+      "transform": 34.954177999999956,
+      "setup": 22.218474,
+      "import": 11.620471000000023,
+      "tests": 17.124686999999994,
+      "env": 0.15154699999999366,
+      "load": 68.79312299999998
+    }
+  ]
+}
