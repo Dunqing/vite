@@ -69,13 +69,6 @@ export class ModuleRunner {
   // starts at `import()` or a dynamic import, and `directRequest` passes it
   // down with the callstack.
   private readonly loads = new WeakMap<string[], ModuleLoad>()
-  private prefetchQueue: [
-    url: string,
-    importer: string,
-    imports: PrefetchedImports,
-    load: ModuleLoad,
-  ][] = []
-  private activePrefetches = 0
 
   private closed = false
 
@@ -221,7 +214,6 @@ export class ModuleRunner {
     this.hmrClient = undefined
     this._bundledDevHmrClient = undefined
     this.closed = true
-    this.prefetchQueue = []
     await this.transport.disconnect?.()
   }
 
@@ -460,9 +452,6 @@ export class ModuleRunner {
     } finally {
       for (const imports of load.prefetched!.values()) imports.clear()
       load.prefetched = undefined
-      if (this.prefetchQueue.length) {
-        this.prefetchQueue = this.prefetchQueue.filter((e) => e[3] !== load)
-      }
     }
   }
 
@@ -472,55 +461,25 @@ export class ModuleRunner {
     result: ResolvedResult,
     load: ModuleLoad | undefined,
   ): void {
-    const urls = 'staticImports' in result && result.staticImports
+    const urls = 'staticImports' in result ? result.staticImports : undefined
     if (!urls || !load?.prefetched || this.closed) return
     const imports: PrefetchedImports = new Map()
     const importer = ('file' in result && result.file) || result.id
-    // The queue is a stack, so the first import of the module fetched last
-    // goes first: the order in which evaluation reaches them.
-    for (let i = urls.length - 1; i >= 0; i--) {
-      const url = urls[i]!
+    for (const url of urls) {
       // The server resolves other specifiers against the importer, so the
       // same one can name different modules.
       if (url[0] !== '/' || this.evaluatedModules.getModuleByUrl(url)?.meta) {
         continue
       }
-      imports.set(url, undefined)
-      this.prefetchQueue.push([url, importer, imports, load])
+      this.debug?.('[module runner] prefetching', url)
+      // joins a request already in flight; on error, the import fetches the
+      // module again and reports it
+      imports.set(
+        url,
+        this.cachedModule(url, importer, load).catch(() => undefined),
+      )
     }
-    if (!imports.size) return
-    load.prefetched.set(result, imports)
-    this.pumpPrefetches()
-  }
-
-  private pumpPrefetches(): void {
-    while (this.activePrefetches < 16 && this.prefetchQueue.length) {
-      const [url, importer, imports, load] = this.prefetchQueue.pop()!
-      // evaluation may have reached the import while it waited
-      if (!imports.has(url)) continue
-      // a request in flight answers no earlier than this module's code did
-      const pending = this.concurrentModuleNodePromises.get(url)
-      if (pending) {
-        imports.set(
-          url,
-          pending.catch(() => undefined),
-        )
-      } else if (this.evaluatedModules.getModuleByUrl(url)?.meta) {
-        imports.delete(url)
-      } else {
-        this.debug?.('[module runner] prefetching', url)
-        this.activePrefetches++
-        // on error, the import fetches the module again and reports it
-        const promise = this.cachedModule(url, importer, load).catch(
-          () => undefined,
-        )
-        imports.set(url, promise)
-        void promise.then(() => {
-          this.activePrefetches--
-          this.pumpPrefetches()
-        })
-      }
-    }
+    if (imports.size) load.prefetched.set(result, imports)
   }
 
   private async takePrefetched(
@@ -707,11 +666,7 @@ interface ModuleLoad {
   prefetched: Map<ResolvedResult, PrefetchedImports> | undefined
 }
 
-type PrefetchedImports = Map<
-  string,
-  // `undefined` while queued
-  Promise<EvaluatedModuleNode | undefined> | undefined
->
+type PrefetchedImports = Map<string, Promise<EvaluatedModuleNode | undefined>>
 
 function exportAll(exports: any, sourceModule: any) {
   // when a module exports itself it causes

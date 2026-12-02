@@ -165,31 +165,6 @@ describe('module runner prefetch', () => {
     expect(error.message).toBe(expected.message)
   })
 
-  it('drops what is still queued for an import when it settles', async ({
-    runner,
-  }) => {
-    // 16 fetches ahead stay in flight, so `q16` onwards wait in the queue
-    const names = Array.from({ length: 20 }, (_, i) => `q${i}`)
-    mod('root', ['bad', ...names])
-    mod('bad')
-    loadHooks.bad = () => {
-      throw new Error('cannot load bad')
-    }
-    const { promise: gate, resolve } = Promise.withResolvers<void>()
-    for (const name of names) {
-      mod(name)
-      loadHooks[name] = () => gate
-    }
-    try {
-      await expect(runner.import(url('root'))).rejects.toThrow(
-        'cannot load bad',
-      )
-      expect((runner as any).prefetchQueue).toStrictEqual([])
-    } finally {
-      resolve()
-    }
-  })
-
   it('handles circular imports', async ({ runner, environment }) => {
     mod('root', [], `export { value } from 'prefetch:a'`)
     mod('a', [], `import { b } from 'prefetch:b'\nexport const value = 'a' + b`)
