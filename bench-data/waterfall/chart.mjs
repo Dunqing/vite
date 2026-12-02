@@ -111,6 +111,6 @@ panels.forEach(([title, d], p) => {
   s += `<line x1="${tx}" x2="${tx}" y1="${gy - 4}" y2="${gy + gh}" stroke="${T.text}" stroke-dasharray="3 3"/>`
   s += `<text x="${tx + 6}" y="${gy + 8}" font-size="12" font-weight="600" fill="${T.text}">done: ${d.total.toFixed(0)} ms</text>`
 })
-s += `<text x="24" y="${H - 14}" font-size="11" fill="${T.text2}">Rows in evaluation order, indented by import depth. vitejs/vite main 342ad04 vs Dunqing/vite feat/module-runner-prefetch 83f5102.</text>`
+s += `<text x="24" y="${H - 14}" font-size="11" fill="${T.text2}">Rows in evaluation order, indented by import depth. vitejs/vite main 342ad04 (module runner same as 7ef42b1) vs Dunqing/vite feat/module-runner-prefetch 0bf75df.</text>`
 s += `</svg>`
 fs.writeFileSync(out, s)
