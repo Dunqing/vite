@@ -133,6 +133,7 @@ export async function fetchModule(
     id: mod.id!,
     url: mod.url,
     invalidate: !cached,
+    staticImports: result.deps,
   }
 }
 

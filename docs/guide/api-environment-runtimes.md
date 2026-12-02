@@ -226,11 +226,13 @@ import type { Debug } from '@type-challenges/utils'
 import type {
   InterceptorOptions as InterceptorOptionsRaw,
   ModuleRunnerHmr as ModuleRunnerHmrRaw,
+  ModuleRunnerPrefetch as ModuleRunnerPrefetchRaw,
   EvaluatedModules,
 } from 'vite/module-runner'
 
 type InterceptorOptions = Debug<InterceptorOptionsRaw>
 type ModuleRunnerHmr = Debug<ModuleRunnerHmrRaw>
+type ModuleRunnerPrefetch = Debug<ModuleRunnerPrefetchRaw>
 /** see below */
 type ModuleRunnerTransport = unknown
 
@@ -259,6 +261,15 @@ interface ModuleRunnerOptions {
    * @default true
    */
   hmr?: boolean | ModuleRunnerHmr
+  /**
+   * Fetch the static imports of a module in parallel as soon as its code
+   * arrives, instead of one at a time as evaluation reaches them. Modules
+   * are still evaluated in import order. Only applies when the server lists
+   * the imports in `staticImports`, as Vite's `fetchModule` does.
+   *
+   * @default true
+   */
+  prefetch?: boolean | ModuleRunnerPrefetch
   /**
    * Custom module cache. If not provided, it creates a separate module
    * cache for each module runner instance.

@@ -99,6 +99,20 @@ export interface ModuleRunnerHmr {
   partialAccept?: boolean
 }
 
+export interface ModuleRunnerPrefetch {
+  /**
+   * Maximum number of modules fetched ahead at the same time.
+   * @default 16
+   */
+  concurrency?: number
+  /**
+   * Return `false` to fetch a static import only when evaluation reaches it.
+   * The runner calls it before fetching a URL ahead and again before using
+   * the result.
+   */
+  filter?: (url: string) => boolean
+}
+
 export interface ModuleRunnerOptions {
   /**
    * A set of methods to communicate with the server.
@@ -120,6 +134,15 @@ export interface ModuleRunnerOptions {
    * @default true
    */
   hmr?: boolean | ModuleRunnerHmr
+  /**
+   * Fetch the static imports of a module in parallel as soon as its code
+   * arrives, instead of one at a time as evaluation reaches them. Modules are
+   * still evaluated in import order. Only applies when the server lists the
+   * imports in `staticImports`, as Vite's `fetchModule` does.
+   *
+   * @default true
+   */
+  prefetch?: boolean | ModuleRunnerPrefetch
   /**
    * Create import.meta object for the module.
    *

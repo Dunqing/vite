@@ -34,6 +34,7 @@ import type {
   ModuleEvaluator,
   ModuleRunnerContext,
   ModuleRunnerOptions,
+  ModuleRunnerPrefetch,
   ResolvedResult,
   SSRImportMetadata,
 } from './types'
@@ -65,6 +66,21 @@ export class ModuleRunner {
   // before the first one runs. It is per-runner on purpose — `ssrLoadModule`
   // has its own compat runner, and a global would collide.
   private rolldownDevRuntime?: DevRuntime
+  private readonly prefetch?: ModuleRunnerPrefetch
+  // The static imports of a module that were fetched, or were being fetched,
+  // after its code arrived, keyed by its fetch result. Only the evaluation
+  // that follows that fetch uses them: a later import of the module asks the
+  // server again and drops them, so they can't be used after a change.
+  private readonly prefetchedImports = new WeakMap<
+    ResolvedResult,
+    PrefetchedImports
+  >()
+  private readonly prefetchQueue: [
+    url: string,
+    importer: string,
+    imports: PrefetchedImports,
+  ][] = []
+  private activePrefetches = 0
 
   private closed = false
 
@@ -75,6 +91,9 @@ export class ModuleRunner {
   ) {
     this.evaluatedModules = options.evaluatedModules ?? new EvaluatedModules()
     this.transport = normalizeModuleRunnerTransport(options.transport)
+    if (options.prefetch !== false) {
+      this.prefetch = options.prefetch === true ? {} : (options.prefetch ?? {})
+    }
     // independent of HMR: the bundle needs `__rolldown_runtime__` to execute
     // at all, so the runtime exists even when HMR is disabled
     let runtime: DevRuntime | undefined
@@ -388,6 +407,8 @@ export class ModuleRunner {
           `Module "${url}" was mistakenly invalidated during fetch phase.`,
         )
       }
+      // its imports may have changed since they were fetched
+      this.prefetchedImports.delete(cachedModule.meta)
       return cachedModule
     }
 
@@ -407,12 +428,95 @@ export class ModuleRunner {
     fetchedModule.id = moduleId
     module.meta = fetchedModule
 
+    if ('staticImports' in fetchedModule && fetchedModule.staticImports) {
+      this.prefetchImports(fetchedModule, fetchedModule.staticImports)
+    }
+
     // Do not keep lazy "patches" in memory, but keep the sourcemap
     if (module.url.startsWith('/@vite/lazy?')) {
       this.evaluatedModules.removeModule(module, { retainSourceMap: true })
     }
 
     return module
+  }
+
+  // Without this, each module costs a round trip to the server when evaluation
+  // reaches its import, one after another.
+  private prefetchImports(result: ResolvedResult, urls: string[]): void {
+    if (!this.prefetch || this.closed) return
+    const imports: PrefetchedImports = new Map()
+    const importer = ('file' in result && result.file) || result.id
+    // The queue is a stack, so the first import of the module fetched last
+    // goes first: the order in which evaluation reaches them.
+    for (let i = urls.length - 1; i >= 0; i--) {
+      const url = urls[i]!
+      // The server resolves other specifiers against the importer, so the
+      // same one can name different modules.
+      if (url[0] !== '/' || this.prefetch.filter?.(url) === false) continue
+      // a request in flight answers no earlier than this module's code did
+      const pending = this.concurrentModuleNodePromises.get(url)
+      if (pending) {
+        imports.set(
+          url,
+          pending.catch(() => undefined),
+        )
+      } else if (!this.evaluatedModules.getModuleByUrl(url)?.meta) {
+        imports.set(url, undefined)
+        this.prefetchQueue.push([url, importer, imports])
+      }
+    }
+    if (!imports.size) return
+    this.prefetchedImports.set(result, imports)
+    this.pumpPrefetches()
+  }
+
+  private pumpPrefetches(): void {
+    const concurrency = this.prefetch?.concurrency ?? 16
+    while (this.activePrefetches < concurrency && this.prefetchQueue.length) {
+      const [url, importer, imports] = this.prefetchQueue.pop()!
+      // evaluation may have reached the import while it waited
+      if (!imports.has(url)) continue
+      const pending = this.concurrentModuleNodePromises.get(url)
+      if (pending) {
+        imports.set(
+          url,
+          pending.catch(() => undefined),
+        )
+        continue
+      }
+      if (this.closed || this.evaluatedModules.getModuleByUrl(url)?.meta) {
+        imports.delete(url)
+        continue
+      }
+      this.debug?.('[module runner] prefetching', url)
+      this.activePrefetches++
+      const promise = this.cachedModule(url, importer).then(
+        (mod) => mod,
+        // the import fetches the module again and reports the error
+        () => undefined,
+      )
+      imports.set(url, promise)
+      void promise.then(() => {
+        this.activePrefetches--
+        this.pumpPrefetches()
+      })
+    }
+  }
+
+  private async takePrefetched(
+    imports: PrefetchedImports,
+    url: string,
+  ): Promise<EvaluatedModuleNode | undefined> {
+    const promise = imports.get(url)
+    imports.delete(url)
+    const mod = await promise
+    if (
+      mod?.meta &&
+      this.evaluatedModules.getModuleByUrl(url) === mod &&
+      this.prefetch?.filter?.(url) !== false
+    ) {
+      return mod
+    }
   }
 
   // override is allowed, consider this a public API
@@ -425,9 +529,14 @@ export class ModuleRunner {
     const moduleId = fetchResult.id
     const callstack = [..._callstack, moduleId]
 
+    const prefetched = this.prefetchedImports.get(fetchResult)
+    this.prefetchedImports.delete(fetchResult)
+
     const request = async (dep: string, metadata?: SSRImportMetadata) => {
       const importer = ('file' in fetchResult && fetchResult.file) || moduleId
-      const depMod = await this.cachedModule(dep, importer)
+      const depMod =
+        (prefetched?.size && (await this.takePrefetched(prefetched, dep))) ||
+        (await this.cachedModule(dep, importer))
       depMod.importers.add(moduleId)
       mod.imports.add(depMod.id)
 
@@ -561,6 +670,12 @@ export class ModuleRunner {
     return this.moduleHotContexts.get(url)
   }
 }
+
+type PrefetchedImports = Map<
+  string,
+  // `undefined` while queued
+  Promise<EvaluatedModuleNode | undefined> | undefined
+>
 
 function exportAll(exports: any, sourceModule: any) {
   // when a module exports itself it causes

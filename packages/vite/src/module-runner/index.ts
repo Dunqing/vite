@@ -29,6 +29,7 @@ export type {
   ModuleRunnerImportMeta,
   ModuleRunnerOptions,
   ModuleRunnerHmr,
+  ModuleRunnerPrefetch,
 } from './types'
 export {
   ssrDynamicImportKey,
