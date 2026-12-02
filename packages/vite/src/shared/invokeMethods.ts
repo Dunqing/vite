@@ -55,6 +55,11 @@ export interface ViteFetchResult {
    */
   invalidate: boolean
   /**
+   * The module's static imports, as passed to `__vite_ssr_import__`.
+   * The module runner fetches them ahead of evaluation.
+   */
+  staticImports?: string[]
+  /**
    * Original entry module ID in Rolldown's runtime.
    * Used to retrieve updated exports after HMR.
    * @experimental
