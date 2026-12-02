@@ -1,0 +1,25 @@
+diff --git a/packages/vitest/src/runtime/moduleRunner/moduleRunner.ts b/packages/vitest/src/runtime/moduleRunner/moduleRunner.ts
+index ccbbb27..3657276 100644
+--- a/packages/vitest/src/runtime/moduleRunner/moduleRunner.ts
++++ b/packages/vitest/src/runtime/moduleRunner/moduleRunner.ts
+@@ -137,6 +137,20 @@ export class VitestModuleRunner extends viteModuleRunner.ModuleRunner implements
+     return super.import(url)
+   }
+ 
++  // prototype opt-out of Vite's in-load module reuse: no reuse while any
++  // mock is registered or pending, since mocks are applied per fetch
++  reusedModule(load: unknown, url: string): EvaluatedModuleNode | undefined {
++    const mocker = this.mocker as any
++    if (
++      (VitestMocker as any).pendingIds.length
++      || mocker.registeringMocks
++      || [...mocker.registries.values()].some((r: any) => [...r.keys()].length)
++    ) {
++      return undefined
++    }
++    return (viteModuleRunner.ModuleRunner.prototype as any).reusedModule?.call(this, load, url)
++  }
++
+   public async fetchModule(url: string, importer?: string): Promise<EvaluatedModuleNode> {
+     const module = await (this as any).cachedModule(url, importer)
+     return module
