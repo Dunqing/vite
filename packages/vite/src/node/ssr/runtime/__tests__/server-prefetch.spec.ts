@@ -200,7 +200,7 @@ describe('module runner prefetch', () => {
     ])
   })
 
-  it('does not use a prefetched module after the server is asked again', async ({
+  it('does not use a prefetched module in a later import', async ({
     runner,
     environment,
   }) => {
@@ -210,6 +210,9 @@ describe('module runner prefetch', () => {
     mod('fails', [], `throw new Error('fails')`)
     mod('m', [], `export { value } from 'prefetch:d'`)
     files.d = `export const value = 1`
+    const { promise: dLoaded, resolve } = Promise.withResolvers<void>()
+    loadHooks.d = resolve
+    loadHooks.fails = () => dLoaded
 
     await expect(runner.import(url('root'))).rejects.toThrow('fails')
     await vi.waitFor(() => {

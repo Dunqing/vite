@@ -68,13 +68,15 @@ export class ModuleRunner {
   private rolldownDevRuntime?: DevRuntime
   private readonly prefetch?: ModuleRunnerPrefetch
   // The static imports of a module that were fetched, or were being fetched,
-  // after its code arrived, keyed by its fetch result. Only the evaluation
-  // that follows that fetch uses them: a later import of the module asks the
-  // server again and drops them, so they can't be used after a change.
-  private readonly prefetchedImports = new WeakMap<
+  // after its code arrived, keyed by its fetch result. The evaluation that
+  // follows that fetch uses them, if it starts before every import in
+  // progress has settled: after that, imports ask the server again, so a
+  // module that changed in between isn't used.
+  private readonly prefetchedImports = new Map<
     ResolvedResult,
     PrefetchedImports
   >()
+  private activeImports = 0
   private readonly prefetchQueue: [
     url: string,
     importer: string,
@@ -162,7 +164,11 @@ export class ModuleRunner {
   /**
    * URL to execute. Accepts file path, server path or id relative to the root.
    */
-  public async import<T = any>(url: string): Promise<T> {
+  public import<T = any>(url: string): Promise<T> {
+    return this.trackImport(this.importModule<T>(url))
+  }
+
+  private async importModule<T>(url: string): Promise<T> {
     const fetchedModule = await this.cachedModule(url)
     const exportsObject = await this.cachedRequest(
       fetchedModule.url,
@@ -407,8 +413,6 @@ export class ModuleRunner {
           `Module "${url}" was mistakenly invalidated during fetch phase.`,
         )
       }
-      // its imports may have changed since they were fetched
-      this.prefetchedImports.delete(cachedModule.meta)
       return cachedModule
     }
 
@@ -440,10 +444,20 @@ export class ModuleRunner {
     return module
   }
 
+  private trackImport<T>(promise: Promise<T>): Promise<T> {
+    this.activeImports++
+    return promise.finally(() => {
+      if (--this.activeImports === 0) {
+        this.prefetchedImports.clear()
+        this.prefetchQueue.length = 0
+      }
+    })
+  }
+
   // Without this, each module costs a round trip to the server when evaluation
   // reaches its import, one after another.
   private prefetchImports(result: ResolvedResult, urls: string[]): void {
-    if (!this.prefetch || this.closed) return
+    if (!this.prefetch || this.closed || !this.activeImports) return
     const imports: PrefetchedImports = new Map()
     const importer = ('file' in result && result.file) || result.id
     // The queue is a stack, so the first import of the module fetched last
@@ -490,11 +504,8 @@ export class ModuleRunner {
       }
       this.debug?.('[module runner] prefetching', url)
       this.activePrefetches++
-      const promise = this.cachedModule(url, importer).then(
-        (mod) => mod,
-        // the import fetches the module again and reports the error
-        () => undefined,
-      )
+      // on error, the import fetches the module again and reports it
+      const promise = this.cachedModule(url, importer).catch(() => undefined)
       imports.set(url, promise)
       void promise.then(() => {
         this.activePrefetches--
@@ -549,7 +560,7 @@ export class ModuleRunner {
       if (dep[0] === '.') {
         dep = posixJoin(posixDirname(url), dep)
       }
-      return request(dep, { isDynamicImport: true })
+      return this.trackImport(request(dep, { isDynamicImport: true }))
     }
 
     if ('externalize' in fetchResult) {
