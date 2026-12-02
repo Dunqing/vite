@@ -120,10 +120,9 @@ describe('module runner prefetch', () => {
     environment.moduleGraph.invalidateAll()
     await createRunner(environment, false).import(url('root'))
     expect(events.filter((e) => e.startsWith('eval'))).toStrictEqual(order)
-    // one per import, and a fetched module that is imported again
-    // is confirmed with `{ cache: true }`
-    expect(fetchModule).toHaveBeenCalledTimes(8)
-    expect(prefetchedFetches).toBeLessThanOrEqual(8)
+    // one per module: a module imported again in the same load is reused
+    expect(fetchModule).toHaveBeenCalledTimes(6)
+    expect(prefetchedFetches).toBeLessThanOrEqual(6)
   })
 
   it('throws an error of a prefetched module at its import', async ({

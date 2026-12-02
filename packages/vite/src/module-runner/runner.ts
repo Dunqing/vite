@@ -81,8 +81,13 @@ export class ModuleRunner {
     url: string,
     importer: string,
     imports: PrefetchedImports,
+    load: ModuleLoad | undefined,
   ][] = []
   private activePrefetches = 0
+  // The load each import chain belongs to, keyed by its callstack: a
+  // top-level `import()` starts one, and its static and dynamic imports pass
+  // it down with the callstack.
+  private readonly loads = new WeakMap<string[], ModuleLoad>()
 
   private closed = false
 
@@ -169,10 +174,27 @@ export class ModuleRunner {
   }
 
   private async importModule<T>(url: string): Promise<T> {
-    const fetchedModule = await this.cachedModule(url)
+    const load: ModuleLoad = { modules: new Map() }
+    const callstack: string[] = []
+    this.loads.set(callstack, load)
+    try {
+      return await this.importInLoad<T>(url, callstack, load)
+    } finally {
+      // later dynamic imports ask the server again
+      load.modules = undefined
+    }
+  }
+
+  private async importInLoad<T>(
+    url: string,
+    callstack: string[],
+    load: ModuleLoad,
+  ): Promise<T> {
+    const fetchedModule = await this.cachedModule(url, undefined, load)
     const exportsObject = await this.cachedRequest(
       fetchedModule.url,
       fetchedModule,
+      callstack,
     )
     if (
       this.rolldownDevRuntime &&
@@ -333,21 +355,28 @@ export class ModuleRunner {
   private async cachedModule(
     url: string,
     importer?: string,
+    load?: ModuleLoad,
   ): Promise<EvaluatedModuleNode> {
     let cached = this.concurrentModuleNodePromises.get(url)
     if (!cached) {
       const cachedModule = this.evaluatedModules.getModuleByUrl(url)
-      cached = this.getModuleInformation(url, importer, cachedModule).finally(
-        () => {
-          this.concurrentModuleNodePromises.delete(url)
-        },
-      )
+      cached = this.getModuleInformation(
+        url,
+        importer,
+        cachedModule,
+        load,
+      ).finally(() => {
+        this.concurrentModuleNodePromises.delete(url)
+      })
       this.concurrentModuleNodePromises.set(url, cached)
     } else {
       this.debug?.('[module runner] using cached module info for', url)
     }
 
-    return cached
+    const mod = await cached
+    // the server sent or confirmed it during this load
+    if (url[0] === '/') load?.modules?.set(url, mod)
+    return mod
   }
 
   private ensureBuiltins(): Promise<void> | undefined {
@@ -382,6 +411,7 @@ export class ModuleRunner {
     url: string,
     importer: string | undefined,
     cachedModule: EvaluatedModuleNode | undefined,
+    load: ModuleLoad | undefined,
   ): Promise<EvaluatedModuleNode> {
     if (this.closed) {
       throw new Error(`Vite module runner has been closed.`)
@@ -433,7 +463,7 @@ export class ModuleRunner {
     module.meta = fetchedModule
 
     if ('staticImports' in fetchedModule && fetchedModule.staticImports) {
-      this.prefetchImports(fetchedModule, fetchedModule.staticImports)
+      this.prefetchImports(fetchedModule, fetchedModule.staticImports, load)
     }
 
     // Do not keep lazy "patches" in memory, but keep the sourcemap
@@ -456,7 +486,11 @@ export class ModuleRunner {
 
   // Without this, each module costs a round trip to the server when evaluation
   // reaches its import, one after another.
-  private prefetchImports(result: ResolvedResult, urls: string[]): void {
+  private prefetchImports(
+    result: ResolvedResult,
+    urls: string[],
+    load: ModuleLoad | undefined,
+  ): void {
     if (!this.prefetch || this.closed || !this.activeImports) return
     const imports: PrefetchedImports = new Map()
     const importer = ('file' in result && result.file) || result.id
@@ -476,7 +510,7 @@ export class ModuleRunner {
         )
       } else if (!this.evaluatedModules.getModuleByUrl(url)?.meta) {
         imports.set(url, undefined)
-        this.prefetchQueue.push([url, importer, imports])
+        this.prefetchQueue.push([url, importer, imports, load])
       }
     }
     if (!imports.size) return
@@ -487,7 +521,7 @@ export class ModuleRunner {
   private pumpPrefetches(): void {
     const concurrency = this.prefetch?.concurrency ?? 16
     while (this.activePrefetches < concurrency && this.prefetchQueue.length) {
-      const [url, importer, imports] = this.prefetchQueue.pop()!
+      const [url, importer, imports, load] = this.prefetchQueue.pop()!
       // evaluation may have reached the import while it waited
       if (!imports.has(url)) continue
       const pending = this.concurrentModuleNodePromises.get(url)
@@ -505,12 +539,27 @@ export class ModuleRunner {
       this.debug?.('[module runner] prefetching', url)
       this.activePrefetches++
       // on error, the import fetches the module again and reports it
-      const promise = this.cachedModule(url, importer).catch(() => undefined)
+      const promise = this.cachedModule(url, importer, load).catch(
+        () => undefined,
+      )
       imports.set(url, promise)
       void promise.then(() => {
         this.activePrefetches--
         this.pumpPrefetches()
       })
+    }
+  }
+
+  // A module the server sent or confirmed earlier in the same load, used
+  // without asking it again.
+  private reusedModule(
+    load: ModuleLoad | undefined,
+    url: string,
+  ): EvaluatedModuleNode | undefined {
+    const mod = load?.modules?.get(url)
+    if (mod?.meta && this.evaluatedModules.getModuleByUrl(url) === mod) {
+      this.debug?.('[module runner] reusing', url)
+      return mod
     }
   }
 
@@ -539,6 +588,8 @@ export class ModuleRunner {
     const fetchResult = mod.meta!
     const moduleId = fetchResult.id
     const callstack = [..._callstack, moduleId]
+    const load = this.loads.get(_callstack)
+    if (load) this.loads.set(callstack, load)
 
     const prefetched = this.prefetchedImports.get(fetchResult)
     this.prefetchedImports.delete(fetchResult)
@@ -546,8 +597,9 @@ export class ModuleRunner {
     const request = async (dep: string, metadata?: SSRImportMetadata) => {
       const importer = ('file' in fetchResult && fetchResult.file) || moduleId
       const depMod =
+        this.reusedModule(load, dep) ||
         (prefetched?.size && (await this.takePrefetched(prefetched, dep))) ||
-        (await this.cachedModule(dep, importer))
+        (await this.cachedModule(dep, importer, load))
       depMod.importers.add(moduleId)
       mod.imports.add(depMod.id)
 
@@ -680,6 +732,11 @@ export class ModuleRunner {
     }
     return this.moduleHotContexts.get(url)
   }
+}
+
+interface ModuleLoad {
+  // URL -> module, until the top-level import settles
+  modules?: Map<string, EvaluatedModuleNode>
 }
 
 type PrefetchedImports = Map<
