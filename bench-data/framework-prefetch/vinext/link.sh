@@ -15,6 +15,9 @@ packages=("$APP"/node_modules/.pnpm/vite@*/node_modules)
 runners=("$APP"/node_modules/.pnpm/@cloudflare+vite-plugin@*/node_modules/@cloudflare/vite-plugin/dist/workers/runner-worker/module-runner.js)
 [ "${#runners[@]}" -ge 1 ] || { echo 'No Cloudflare runner' >&2; exit 1; }
 target="$B/vite-$build/packages/vite"
+# the build's dist/node/module-runner.js re-bundled with rolldown/experimental/runtime inlined
+# (workerd loads the runner as a single module and cannot resolve that import)
+bundle="$B/rebundle/module-runner-$build.js"
 for dir in "${packages[@]}"; do
   d="$dir/vite"
   if [ "$1" = orig ]; then
@@ -39,8 +42,9 @@ for r in "${runners[@]}"; do
     [ ! -e "$r.orig" ] || mv -f "$r.orig" "$r"
   else
     [ -e "$r.orig" ] || cp -p "$r" "$r.orig"
-    rm -f "$r"; cp "$target/dist/node/module-runner.js" "$r"   # rm first: the file may be hardlinked into the pnpm store
-    cmp -s "$r" "$target/dist/node/module-runner.js" || exit 1
+    # rm first: the file may be hardlinked into the pnpm store
+    rm -f "$r"; cp "$bundle" "$r"
+    cmp -s "$r" "$bundle" || exit 1
   fi
 done
 [ "$1" != orig ] || { echo '{"restored":true}'; exit 0; }
@@ -51,10 +55,10 @@ vinextVite=$(node -e 'console.log(require("fs").realpathSync(require.resolve("vi
 [ "$vinextVite" = "$target/dist/node/index.js" ] || { echo "Unexpected vinext Vite: $vinextVite" >&2; exit 1; }
 cfVite=$(node -e 'console.log(require("fs").realpathSync(require.resolve("vite",{paths:[process.argv[1]]})))' "${runners[0]%/dist/*}")
 [ "$cfVite" = "$target/dist/node/index.js" ] || { echo "Unexpected cf-plugin Vite: $cfVite" >&2; exit 1; }
-prefetch=0; grep -q -w prefetchImports "$target/dist/node/module-runner.js" && prefetch=1
+prefetch=0; grep -q -w prefetchImports "$target/dist/node/module-runner.js" && grep -q -w prefetchImports "$bundle" && prefetch=1
 rp=0; grep -q -w prefetchImports "${runners[0]}" && rp=1
 case "$1:$prefetch:$rp" in M:0:0|M2:0:0|MP:0:0|P:1:1|PP:1:1) ;; *) echo "Unexpected prefetchImports=$prefetch/$rp" >&2; exit 1;; esac
-sha=$(sha256sum "${runners[0]}" | cut -c1-12)
+sha=$(md5sum "${runners[0]}" | cut -d" " -f1)
 head=$(git -C "$B/vite-$build" rev-parse --short HEAD)
 ver=$(node -p "require('$target/package.json').version")
-echo "{\"vite\":\"$loaded\",\"vite_version\":\"$ver\",\"vite_head\":\"$head\",\"prefetch\":$prefetch,\"cf_runner_sha\":\"$sha\",\"cf_runner_prefetch\":$rp}"
+echo "{\"vite\":\"$loaded\",\"vite_version\":\"$ver\",\"vite_head\":\"$head\",\"prefetch\":$prefetch,\"cf_runner_md5\":\"$sha\",\"cf_runner_prefetch\":$rp}"

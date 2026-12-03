@@ -66,6 +66,10 @@ const child = spawn(process.execPath, [bin, ...args], {
   env: {
     ...process.env,
     FORCE_COLOR: '0',
+    BENCH_CACHE_DIR:
+      process.env.BENCH_CACHE_PER_SIDE === '1'
+        ? `node_modules/.vite-bench-${side}`
+        : undefined,
     BENCH_PT: side === 'on' || side === 'MP' || side === 'PP' ? '1' : '0',
   },
 })
