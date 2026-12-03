@@ -70,6 +70,8 @@ export class ModuleRunner {
   // the load that fetched each result; another load may evaluate the module
   // when it imported it while that fetch was in flight
   private readonly fetchedIn = new WeakMap<ResolvedResult, ModuleLoad>()
+  // orders load starts and fetches ahead, see `directRequest`
+  private seq = 0
 
   private closed = false
 
@@ -445,7 +447,7 @@ export class ModuleRunner {
     callstack: string[],
     run: (load: ModuleLoad) => Promise<T>,
   ): Promise<T> {
-    const load: ModuleLoad = { prefetched: new Map() }
+    const load: ModuleLoad = { start: ++this.seq, prefetched: new Map() }
     this.loads.set(callstack, load)
     try {
       return await run(load)
@@ -458,14 +460,19 @@ export class ModuleRunner {
   private prefetchImports(
     result: ResolvedResult,
     load: ModuleLoad | undefined,
-  ): void {
+    recheck = false,
+  ): PrefetchedImports | undefined {
     const urls = 'staticImports' in result ? result.staticImports : undefined
     if (!urls || !load?.prefetched || this.closed) return
     const imports: PrefetchedImports = new Map()
+    imports.issued = ++this.seq
     const importer = ('file' in result && result.file) || result.id
     for (const url of urls) {
       // other specifiers are resolved against the importer
-      if (url[0] !== '/' || this.evaluatedModules.getModuleByUrl(url)?.meta) {
+      if (
+        url[0] !== '/' ||
+        (!recheck && this.evaluatedModules.getModuleByUrl(url)?.meta)
+      ) {
         continue
       }
       this.debug?.('[module runner] prefetching', url)
@@ -475,10 +482,11 @@ export class ModuleRunner {
         this.cachedModule(url, importer, load).catch(() => undefined),
       )
     }
-    if (imports.size) {
+    if (imports.size && !recheck) {
       load.prefetched.set(result, imports)
       this.fetchedIn.set(result, load)
     }
+    return imports
   }
 
   private async takePrefetched(
@@ -505,9 +513,15 @@ export class ModuleRunner {
     const callstack = [..._callstack, moduleId]
     const load = this.loads.get(_callstack)
     if (load) this.loads.set(callstack, load)
-    const prefetched = this.fetchedIn
+    let prefetched = this.fetchedIn
       .get(fetchResult)
       ?.prefetched?.get(fetchResult)
+    // Another import's results are only used when they were fetched after
+    // this import started; older ones may miss a change since. This import
+    // checks those modules with the server again, all at once.
+    if (prefetched && (!load || prefetched.issued! < load.start)) {
+      prefetched = this.prefetchImports(fetchResult, load, true)
+    }
 
     const request = async (
       dep: string,
@@ -660,11 +674,15 @@ export class ModuleRunner {
 }
 
 interface ModuleLoad {
+  start: number
   // imports fetched ahead, by importer fetch result; `undefined` once settled
   prefetched: Map<ResolvedResult, PrefetchedImports> | undefined
 }
 
-type PrefetchedImports = Map<string, Promise<EvaluatedModuleNode | undefined>>
+type PrefetchedImports = Map<
+  string,
+  Promise<EvaluatedModuleNode | undefined>
+> & { issued?: number }
 
 function exportAll(exports: any, sourceModule: any) {
   // when a module exports itself it causes

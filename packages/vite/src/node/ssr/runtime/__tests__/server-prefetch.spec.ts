@@ -295,6 +295,41 @@ describe('module runner prefetch', () => {
     })
   }
 
+  // `first` waits on `slow`, while `m` and its import `d` are fetched ahead
+  // for it. Then `d` changes while the server keeps `m`, as when `m` accepts
+  // updates of `d`. An import that starts after the change and evaluates `m`
+  // first must get the new `d`, though `first` is still in progress.
+  it('does not use modules another import fetched ahead before it started', async ({
+    runner,
+    environment,
+  }) => {
+    const { promise: slowGate, resolve: releaseSlow } =
+      Promise.withResolvers<void>()
+    mod('slow')
+    loadHooks.slow = () => slowGate
+    mod('first', ['slow', 'm'])
+    mod('m', [], `export { value } from 'prefetch:d'`)
+    files.d = `export const value = 1`
+    const first = runner.import(url('first'))
+    try {
+      await vi.waitFor(() => {
+        expect(
+          runner.evaluatedModules.getModuleByUrl(url('d'))?.meta,
+        ).toBeDefined()
+      })
+      files.d = `export const value = 2`
+      environment.moduleGraph.invalidateModule(
+        environment.moduleGraph.getModuleById('\0prefetch:d')!,
+      )
+      await environment.transformRequest('\0prefetch:m')
+      mod('second', [], `export { value } from 'prefetch:m'`)
+      expect((await runner.import(url('second'))).value).toBe(2)
+    } finally {
+      releaseSlow()
+      await first
+    }
+  })
+
   it('fetches the imports of a dynamic import ahead after its importer has loaded', async ({
     runner,
   }) => {
