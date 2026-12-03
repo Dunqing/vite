@@ -130,12 +130,42 @@ const get = async (p) => {
     signal: AbortSignal.timeout(300000),
   })
   const b = await r.text()
-  return { ms: performance.now() - s, status: r.status, bytes: b.length }
+  return {
+    ms: performance.now() - s,
+    status: r.status,
+    bytes: b.length,
+    body: b,
+  }
+}
+// Nitro (SolidStart 2) loads the SSR entry eagerly after "ready" and a request waits only ~3.1s
+// for it, then fails with 'Vite environment "ssr" is unavailable'. With BENCH_RETRY_UNAVAILABLE=1
+// cold is the time until the first non-"unavailable" response, retries counted.
+const getCold = async (p) => {
+  const s = performance.now()
+  let r,
+    retries = 0
+  for (;;) {
+    r = await get(p)
+    if (
+      !(
+        process.env.BENCH_RETRY_UNAVAILABLE === '1' &&
+        r.status >= 500 &&
+        /is unavailable/.test(r.body) &&
+        retries < 20
+      )
+    )
+      break
+    retries++
+  }
+  return { ...r, ms: performance.now() - s, retries }
 }
 try {
   await ready
   const readyMs = performance.now() - t0
-  const cold = await get(page)
+  // BENCH_DELAY_MS: idle time between "ready" and the first request (default 0)
+  const delay = +(process.env.BENCH_DELAY_MS ?? 0)
+  if (delay) await new Promise((r) => setTimeout(r, delay))
+  const cold = await getCold(page)
   let stats = {}
   for (const p of ['/__bench', '/_nuxt/__bench']) {
     try {
@@ -156,6 +186,8 @@ try {
       warm2_ms: Math.round(warm2.ms),
       status: [cold.status, warm.status, warm2.status],
       bytes: cold.bytes,
+      cold_retries: cold.retries,
+      ...(delay ? { delay_ms: delay } : {}),
       ...stats,
       peak_rss_mib: Math.round(hwm() / 1024),
     }),
