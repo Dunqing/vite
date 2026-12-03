@@ -14,3 +14,20 @@ the first request to the page; peak RSS is VmHWM summed over the dev server's pr
 | elk: elk-zone/elk                                             | Nuxt 4.7.0 (forked server, Nuxt's own runner); `unocss` and `@unocss/preset-mini` 66.5.2 added locally (not hoisted under pnpm 12) | dd8bd81 | 8.4.0 |
 
 saas `/en/docs` samples are 307 redirects and are excluded from conclusions; `/` is the measured page.
+
+## tanstack.com (TanStack Start)
+
+TanStack/tanstack.com at 668a8e5 (~2,000 files under `src`, ~3,070 tracked). TanStack Start 1.168.60 (`@tanstack/react-start`),
+`@cloudflare/vite-plugin` 1.62.5 (workerd: `ssr` plus auxiliary `recovery`, `og`, `starter` and `chat` workers), Vite 8.0.16,
+Node 24.23.0, pnpm 11.1.0 (pinned). Plain `vite dev` with `vite.config.ts`; harness scripts above, unchanged. Pages: `/` and
+`/blog` (both 200 in every sample, local content-collections data, no docs fetched from GitHub). Results in `tanstack/`.
+
+No local workarounds: no `.env.local` (the README says none is needed), so Workers AI remote bindings, Hyperdrive and the
+database are off and wrangler warns about missing `SESSION_SECRET`, `ENCRYPTION_KEY`, `DATABASE_URL`, `GITHUB_AUTH_TOKEN`.
+Redact is on (the default). Sentry's Vite plugin is only added for production builds.
+
+- Cold `/`: on/off 0.795 (0.742-0.819), A/A 0.995 (0.976-1.023), faster beyond A/A in 5/5 (medians 29.9 s off, 24.1 s on).
+- Cold `/blog`: on/off 0.812 (0.775-0.855), A/A 1.032 (0.989-1.075), 5/5 (29.3 s off, 23.9 s on).
+- Ready: 0.889 and 0.923 (A/A 0.987, 1.053). Peak RSS: 1.005 and 0.984 (A/A 0.972, 1.003), about 3.3 GiB.
+- Transforms identical on and off (`ssr` 2609 / 2556, `chat` 128, `starter` 52, `og` 30, `recovery` 4); no wasted
+  transforms. No `Pre-transform error` lines in any log.
