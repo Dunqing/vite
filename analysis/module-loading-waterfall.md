@@ -9,7 +9,8 @@ There is no single mechanism that serves the browser and the module runner, and 
 1. **Runner-driven prefetch is the general mechanism for every module-runner consumer** (framework dev SSR, `ssrLoadModule`, workers and remote runners, Vitest). The server sends each module's `staticImports`, and the runner fetches them ahead through its own `fetchModule`. Because the requests go through the runner, they follow everything the server can't see: Vitest's mocks, its externalization and its fs module cache, plus the runner's own evaluated modules.
    - In process it matches server-side pre-transforming: synthetic 0.47–0.49× of main vs 0.44×, svelte.dev 0.64–0.69× vs 0.68–0.77×.
    - In a worker it is the only one that also removes the round-trip chain: warm loads take 0.61× of main, vs 0.91× with pre-transform.
-   - It is the only one that helps Vitest (earlier data: −22 to −41 ms load per file, where pre-transform adds +23 to +35 ms).
+   - It is the only one that helps Vitest (earlier data: −22 to −41 ms load per file, where pre-transform adds +23 to +35 ms). On six real Vitest 4.1 suites (section 5) it cut wall time by 7–17% on four (cache off) and did nothing measurable on two.
+   - On real framework apps (section 5) it matches or beats pre-transform: 0.64–0.84× of main on the first SSR load where either helps, and clearly ahead in workerd (tanstack.com 0.77× vs 0.95×).
 2. **Server-side `preTransformRequests` stays the browser's mechanism and is a cheap extra for in-process SSR.** The browser can't run a module runner, and it already requests each level in parallel. Pre-transform makes each level's responses ready sooner: 1,000-module page 1.37 s → 1.00 s.
 
 Ship the runner prefetch with one fix to b8094e0. **b8094e0 reintroduces the stale read** (reproduced below). Prototype P1 fixes it at no measured cost.
@@ -20,8 +21,17 @@ Proposed order upstream:
    - The PR also turns it on for custom environments. That's where the largest absolute gains are (workerd via `@cloudflare/vite-plugin`).
    - Peak RSS rises by up to about 10%.
    - Framework-specific side effects: Astro starts up 13% slower; SolidStart transforms 2 client-only modules.
-2. **Then propose runner prefetch as a complement, not an alternative.** It covers what #24094 can't: worker and remote runners (round trips), and runners whose graph differs from the server's (Vitest). Base it on b8094e0 + P1. Lead with worker, Vitest and remote-runner numbers, since #24094 already covers in-process SSR. Combined with #24094 it neither helps nor hurts in process (synthetic p1pre 0.465 vs mainpre 0.438 and p1 0.486; svelte.dev B+P ≈ either alone, earlier data).
-3. **Vitest follow-up after a Vite release:** keep `staticImports` in the fs module cache results. That is the 3-line `patch-vitest-static-imports.mjs`; without it, warm runs get no prefetch. No other Vitest change is needed.
+2. **Then propose runner prefetch as a complement, not an alternative, but only after two open problems are settled** (section 6):
+   - **Stall when combined with #24094.** On the vinext template's large page, prefetch plus pre-transform takes 89–165 s instead of 25–28 s, with the CPU idle for most of it. Since #24094 would turn pre-transform on by default, this has to be understood and fixed first.
+   - **Memory.** On the same app, prefetch raised peak RSS by 35–54%, against +0–8% everywhere else.
+
+   It covers what #24094 can't: worker and remote runners (round trips), and runners whose graph differs from the server's (Vitest). Base it on b8094e0 + P1. Lead with the workerd and Vitest numbers. In process it adds nothing on top of #24094 (synthetic p1pre 0.465 vs mainpre 0.438 and p1 0.486; Astro, solid-docs and svelte.dev: either alone ≈ both).
+
+3. **Vitest follow-up after a Vite release:** pass `staticImports` through.
+   - Vitest 4.1 drops it on its tmp-copy path (`getCachedResult`, used by the forks pool) and in the fs module cache metadata.
+   - The fix is 6 one-line additions in Vitest's main process (`bench-data/vitest-prefetch/*/scripts/`). Without them the prefetch never runs on those paths.
+   - Vitest 5.1 needs the equivalent 3-line `patch-vitest-static-imports.mjs`.
+   - No other Vitest change is needed.
 
 Rejected, with reasons below: batching (measured no gain), pushing deps with the response, server-side pre-transform that learns mocks, and prefetching only inside Vitest.
 
@@ -182,17 +192,109 @@ What the table shows:
 
 Data, scripts and per-app notes: `bench-data/framework-pretransform/` (one directory per app, README).
 
-## 5. What remains open
+## 5. Real framework apps and Vitest suites: runner prefetch (P1)
 
-- **Vitest numbers for B/P:** Vitest was not re-run with b8094e0 or P1; the Vitest data is for e06f75a. P1 only changes how concurrent imports share results, so it should make no more requests than e06f75a there. Not verified.
-- **Runner prefetch in workerd:** the round-trip share there is large, and #24094 alone already gives 0.72–0.80× (section 4). Not measured:
-  - whether `@cloudflare/vite-plugin`'s runner gets the prefetch (it builds its own runner in workerd);
-  - how much the prefetch adds on top of #24094.
-- **Nuxt:** why it gains nothing, and why its RSS drops. Larger Nuxt apps (nuxt.com) were not measured.
-- **Prefetch RSS:** the +1.5 points over pre-transform might drop if results were released as soon as they are taken. Not tried.
+Same apps as section 4, one session per app and suite.
+
+Each app is linked to two Vite builds:
+
+- **M**: main 7ef42b1 (Vite 8.4.1). M2 is a second worktree and build of the same commit, the A/A control.
+- **P**: P1 7dff772 (main + b8094e0 + the stale-read fix).
+
+Dev-server sides add pre-transform: **MP** (main + pre-transform) and **PP** (P1 + pre-transform). Warm-up round 0, then 5 rotated rounds. Ratios are vs M, median (min–max), with the number of rounds faster than M by more than that round's |M2/M − 1|.
+
+Two setup issues affect every app that links different builds, and are handled in every run below:
+
+- **One dependency-optimizer cache per build.** With a shared cache, switching the linked build made Vite re-optimize dependencies on the next sample (24/30 samples on React Router, 24/60 on solid-docs, every first sample on tanstack.com), adding work and ~180 MiB. Those first runs are kept separately as `results-shared-cache*.jsonl` and not used.
+- **workerd runner.** `@cloudflare/vite-plugin` loads its own single-file copy of Vite's runner into workerd. A build's raw `dist/node/module-runner.js` imports `rolldown/experimental/runtime`, which workerd can't resolve, for M and P alike. Each side's runner is re-bundled with `rolldown dist/node/module-runner.js --format esm --platform neutral`, as the plugin does with its own copy. The M and M2 bundles are byte-identical.
+
+### Dev server: first SSR response
+
+| App (server code)         | Page (M)                       | MP                      | P                           | PP                             | P: ready / peak RSS |
+| ------------------------- | ------------------------------ | ----------------------- | --------------------------- | ------------------------------ | ------------------- |
+| tanstack.com (workerd)    | `/` (22.9 s)                   | 0.946 (0.800–0.998) 2/5 | **0.774** (0.737–0.916) 5/5 | 0.854 (0.681–0.932) 5/5        | 0.94 / 1.08         |
+|                           | `/blog` (23.2 s)               | 0.874 (0.722–0.905) 4/5 | **0.794** (0.695–0.917) 5/5 | 0.786 (0.760–0.836) 5/5        | 0.93 / 1.08         |
+| vinext template (workerd) | `/` (33.1 s)                   | 0.826 (0.778–0.875) 5/5 | **0.778** (0.732–0.803) 5/5 | **4.231 (2.640–4.655): stall** | 0.73 / **1.54**     |
+|                           | `/docs/authentication` (5.7 s) | 0.948 (0.805–1.085) 1/5 | **0.843** (0.792–0.889) 5/5 | 0.807 (0.774–0.881) 5/5        | 0.73 / **1.35**     |
+| withastro/docs            | `/en/getting-started/` (7.0 s) | 0.827 (0.767–0.829) 5/5 | 0.812 (0.783–0.814) 5/5     | 0.809 (0.768–0.859) 5/5        | 1.03 / 1.01         |
+|                           | config reference (7.5 s)       | 0.816 (0.797–0.845) 5/5 | 0.838 (0.778–0.867) 5/5     | 0.835 (0.788–0.858) 5/5        | 0.99 / 0.95         |
+| solid-docs (Nitro worker) | `/` (6.0 s)                    | 0.668 (0.603–0.812) 5/5 | 0.641 (0.589–0.693) 5/5     | 0.666 (0.555–0.698) 5/5        | 0.97 / 1.02         |
+|                           | `/concepts/signals` (6.3 s)    | 0.741 (0.611–0.853) 5/5 | 0.711 (0.588–0.736) 5/5     | 0.706 (0.634–0.815) 5/5        | 1.05 / 0.99         |
+| react-router-website      | `/` (0.7 s)                    | 1.004 0/5               | 0.899 (0.697–1.224) 2/5     | 1.256 0/5                      | 1.04 / 1.03         |
+|                           | `/local/home` (1.5 s)          | 0.935 3/5               | 0.801 (0.640–1.204) 4/5     | 0.945 2/5                      | 0.88 / 1.00         |
+
+Not run: elk (Nuxt), whose server code doesn't go through Vite's runner (0 `fetchModule` calls), so the prefetch can't apply; svelte.dev, already measured in section 2 (B/P 0.64–0.77 vs MP 0.68–0.77).
+
+- **Prefetch alone matches or beats pre-transform alone on every app.** It is clearly ahead in workerd, where every import is a round trip: tanstack.com 0.77 vs 0.95 and 0.79 vs 0.87; vinext 0.84 vs 0.95 on the docs page. In process (Astro, solid-docs, svelte.dev) the two are within each other's range.
+- **Combining them adds nothing measurable anywhere.** PP/P is 0.98–1.02 on tanstack.com, and PP/MP is 0.98–1.04 on Astro and 0.95–0.99 on solid-docs.
+  - **On the vinext template's `/` the combination stalls:** 89–165 s in all 6 samples, against 25–28 s for P and 26–29 s for MP.
+  - CPU sampling of one stalled sample: Vite and workerd are busy until ~45 s, then near idle (0–7%) until ~124 s.
+  - No error or timeout is logged, and the response is a normal 200.
+  - It appears only with both on, and only on the large page (~4,100 SSR transforms). Under investigation (section 6).
+- **No wasted work from the prefetch.** P transforms exactly what M does on every app. It makes 4–20% fewer `fetchModule` calls (the hand-off replaces `cached: true` checks); e.g. Astro −9% ssr, −20% astro.
+- **Startup:** P's "ready" is 0.93–1.05× of M everywhere, and 0.73 on vinext (the server entry's graph loads faster). On Astro it is smaller than MP's (1.03/0.99 vs 1.06).
+- **Memory:** P's peak RSS is within −5% to +8% of M on every app but one. On the vinext template it is +54% on `/` (M 2.1 GiB) and +35% on the docs page, against MP's +30% and +16%. Under investigation (section 6).
+- **solid-docs:** after a 10 s idle (server entry already loaded) no side helps: P 1.24 and 0.96, beyond A/A in 1/5. As with pre-transform, the whole gain there is in loading the entry.
+- **Different from section 4's runs:** MP's gains are smaller here than in section 4 (tanstack.com 0.87–0.95 vs 0.80; vinext 0.83 vs 0.72). There, M was each app's own installed Vite with the plugin's shipped runner; here it is 7ef42b1 with a re-bundled runner, and M is faster (tanstack.com 22.9 s vs 29.9 s). Compare ratios only within one run.
+
+### Vitest: whole suite
+
+Sides: A (main), A2 (main, A/A control), B (P1, plus the passthrough patch where needed).
+
+- **Cache off** = the project's default.
+- **Cache on** = `--experimental.fsModuleCache` with a cache directory per side.
+- Per-file phases come from `phase.mjs`. Vitest 4.1 has no fetch timing, so every side gets the same measurement-only patch (wall time with a fetch in flight). Fetch-wait numbers compare within one run, not with the Vitest 5.1 data.
+
+| Suite (Vitest, files)                              | Wall, cache off: A / A2 / B | B − A                              | Load per file, B − A                   | Wall, cache on: B − A                       |
+| -------------------------------------------------- | --------------------------- | ---------------------------------- | -------------------------------------- | ------------------------------------------- |
+| vinext template, integration (4.1.12, 57, workerd) | 91.0 / 88.9 / 75.3 s        | **−15.7 s (−17%)**, 5/5            | −737 ms, 5/5                           | −11.9 s, 4/5                                |
+| svelte.dev (4.1.8, 10)                             | 12.02 / 11.99 / 10.12 s     | **−1.91 s (−16%)**, 5/5 beyond A/A | −556 ms, 5/5                           | −0.84 s, not established                    |
+| elk (4.1.11, 7)                                    | 10.15 / 10.22 / 8.96 s      | **−1.19 s (−12%)**, 5/5 beyond A/A | +9 ms (n.s.); tests phase −526 ms/file | −0.39 s, not established (load −34 ms, 5/5) |
+| vinext template, unit (4.1.12, 267)                | 28.04 / 27.72 / 26.12 s     | **−1.92 s (−7%)**, 5/5             | −19 ms, 5/5                            | −0.48 s, not established (load −10 ms, 5/5) |
+| react-router-website (4.1.4, 15)                   | 4.15 / 4.24 / 4.10 s        | −0.05 s, within noise              | −11 ms, 4/5 beyond A/A                 | within noise                                |
+| tanstack.com chat suite (4.1.11, 238)              | 33.31 / 33.41 / 33.31 s     | 0.00 s                             | −6 ms, 1 of 10 rounds beyond A/A       | −0.28 s, within noise                       |
+
+- **The gain follows how much transformed code each test file loads.**
+  - svelte.dev's files load about 1.4 s of modules each, against about 60 ms of tests.
+  - The vinext integration files load about 2.7 s each.
+  - elk's tests import modules lazily while they run. Its gain is in the tests phase: fetch wait during tests is 1,406 → 1,086 ms per file.
+  - tanstack.com's chat suite has about 11 module requests per file and spends its load time running externalized dependencies, so there's nothing to overlap.
+- **Import time drops on every suite** (−18 to −372 ms per file), and fetch wait rises by part of that: the waiting moves into the prefetch.
+- **Correctness:** test results are identical on every side of every suite (238 runs in total), with no flaky tests. Failures that exist at the project's commit occur on every side, including the project's own Vite.
+- **Costs:**
+  - **elk:** test environment setup is +91 ms per file on B in every round, beyond A/A. Not investigated; a guess is other workers' prefetches queuing on the shared server.
+  - **vinext integration:** main is bimodal (6 of 24 A/A2 runs at 68–75 s instead of 86–94 s) while B is always 72.5–78 s. So B mostly removes main's slow mode; it doesn't beat its fast mode.
+- **Vitest 4.1 drops `staticImports`** in two places:
+  - the tmp-copy path (`getCachedResult`, used by the forks pool even with the cache off);
+  - the fs module cache metadata.
+
+  A 6-line patch in Vitest's main process fixes both. Prefetches per run with and without it:
+
+  | Suite        | Unpatched | Patched                          |
+  | ------------ | --------- | -------------------------------- |
+  | elk          | 0         | ~2,850                           |
+  | svelte.dev   | 0         | ~900 + ~1,300                    |
+  | tanstack.com | 0         | ~3,100                           |
+  | vinext       | —         | ~5,300 unit, ~48,600 integration |
+
+  The vinext suites use the threads pool, which passes results through unchanged, so their cache-off runs needed no patch.
+
+Data: `bench-data/framework-prefetch/<app>/` and `bench-data/vitest-prefetch/<suite>/`, each with a README.
+
+## 6. What remains open
+
+- **Prefetch + pre-transform stall** on the vinext template's `/` (section 5). Being investigated (what the stalled request waits on, whether it needs workerd). It blocks proposing the prefetch while #24094 makes pre-transform the default.
+- **Prefetch memory on the vinext template:** +35–54% peak RSS. Being investigated (which process grows, what the prefetch holds). On other apps it is +0–8%.
+- **elk Vitest environment setup** +91 ms per file with the prefetch. Not investigated.
+- **vinext integration bimodality** on main. Cause not found.
+- **Nuxt:** why pre-transform gains nothing, and why its RSS drops. Its server runner isn't Vite's, so the prefetch doesn't apply. Larger Nuxt apps (nuxt.com) were not measured.
+- **Vitest 5.1 with P1:** the Vitest 5.1 data (section 2) is for e06f75a; the real-suite runs above are Vitest 4.1 with P1.
 
 ## Branches
 
 - `wip/module-runner-prefetch-issue-order` 7dff772: b8094e0 + the stale-read fix and its test.
 - Data and scripts for this analysis: `bench-data/waterfall-analysis/` and `bench-data/framework-pretransform/` on this branch.
 - `wip/framework-pretransform-tanstack` c9f44c9, `wip/framework-pretransform-react-router` 4205b7b and `wip/framework-pretransform-solid` 7990a25 are the per-app sessions' branches; their data is cherry-picked here.
+- Prefetch per-app branches, also cherry-picked here (`bench-data/framework-prefetch/`, `bench-data/vitest-prefetch/`):
+  - dev server: `wip/framework-prefetch-tanstack` efb49ec, `-vinext` 22a50fe (investigation still running), `-astro` 294da89, `-solid` 135e2aa, `-react-router` ac9495f;
+  - Vitest: `wip/vitest-prefetch-tanstack` 4dbd0e3, `-vinext` a4e8152, `-react-router` ca1f514, `-elk` 58285c6, `-svelte.dev` 5909c93.
