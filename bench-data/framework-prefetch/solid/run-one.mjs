@@ -72,6 +72,7 @@ const child = spawn(process.execPath, [bin, ...args], {
     FORCE_COLOR: '0',
     BENCH_PT: ['on', 'MP', 'PP'].includes(side) ? '1' : '0',
     BENCH_RESOLVE_LOG: resolveLog,
+    BENCH_SIDE: side,
     NODE_OPTIONS:
       `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('./resolve-log.mjs', import.meta.url).href}`.trim(),
   },
