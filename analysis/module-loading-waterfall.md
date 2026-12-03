@@ -16,7 +16,10 @@ Ship the runner prefetch with one fix to b8094e0. **b8094e0 reintroduces the sta
 
 Proposed order upstream:
 
-1. **Support #24094 now** (pre-transform on by default for SSR and custom environments). It is a one-line change, already open and labelled p3-significant. On svelte.dev it gives 23–32% off the first SSR response. Vitest forces the option off, so it is unaffected. The review should note that the PR also turns it on for custom environments, and that peak RSS rises 1–5%.
+1. **Support #24094 now** (pre-transform on by default for SSR and custom environments). It is a one-line change, already open and labelled p3-significant. Across seven real framework apps (section 4) it cuts the first SSR response by 17–32% on five and does nothing measurable on two. It wasted 2 transforms in total (both on SolidStart) and logged no pre-transform errors. Vitest forces the option off, so it is unaffected. The review should note three things:
+   - The PR also turns it on for custom environments. That's where the largest absolute gains are (workerd via `@cloudflare/vite-plugin`).
+   - Peak RSS rises by up to about 10%.
+   - Framework-specific side effects: Astro starts up 13% slower; SolidStart transforms 2 client-only modules.
 2. **Then propose runner prefetch as a complement, not an alternative.** It covers what #24094 can't: worker and remote runners (round trips), and runners whose graph differs from the server's (Vitest). Base it on b8094e0 + P1. Lead with worker, Vitest and remote-runner numbers, since #24094 already covers in-process SSR. Combined with #24094 it neither helps nor hurts in process (synthetic p1pre 0.465 vs mainpre 0.438 and p1 0.486; svelte.dev B+P ≈ either alone, earlier data).
 3. **Vitest follow-up after a Vite release:** keep `staticImports` in the fs module cache results. That is the 3-line `patch-vitest-static-imports.mjs`; without it, warm runs get no prefetch. No other Vitest change is needed.
 
@@ -131,13 +134,59 @@ The cost comes from running transforms in parallel: more ASTs, source maps and c
 
 **Bundled dev mode** (`fetchBundledModule`): it returns no `staticImports`, so the prefetch is off and the behavior is unchanged. `warmupRequest` is a no-op there. Chunks come from memory, with no transform chain, so there is little to gain.
 
-## 4. What remains open
+## 4. Real framework apps: pre-transform on by default (#24094)
+
+Each app ran with its own installed Vite (8.0.8–8.4.0). `on` sets `server.preTransformRequests: true` through a wrapper config, which is the fallback for every environment without its own setting, as #24094 makes the default.
+
+Method:
+
+- sides off / off2 (A/A control) / on, rotated over 5 rounds after a discarded warm-up;
+- a fresh dev server per sample, dependencies already optimized;
+- cold = the first request to the page;
+- peak RSS summed over the dev server's process tree, workerd included.
+
+svelte.dev is from section 2. tanstack.com, react-router-website and solid-docs were measured in separate sessions with the same harness.
+
+| App (commit)                                      | Framework, where server code runs                | Server-side transforms | Cold first response, on/off (median, range)                                 | Beyond A/A spread | Server ready, on/off   | Peak RSS, on/off                      |
+| ------------------------------------------------- | ------------------------------------------------ | ---------------------- | --------------------------------------------------------------------------- | ----------------- | ---------------------- | ------------------------------------- |
+| TanStack/tanstack.com (668a8e5)                   | TanStack Start 1.168.60, workerd                 | ~2,600 per page        | `/` **0.795** (0.742–0.819), 29.9 → 24.1 s; `/blog` **0.812** (0.775–0.855) | 5/5, 5/5          | 0.89, 0.92             | 1.00, 0.98 (~3.3 GiB)                 |
+| cloudflare-workers-nextjs-saas-template (c2d247d) | vinext 1.4.6, workerd                            | rsc 3,975 + ssr 4,083  | `/` **0.715** (0.647–0.865), 22.1 → 17.3 s                                  | 5/5               | ~0.75                  | 1.075 (1.04–1.10)                     |
+| sveltejs/svelte.dev (7fb7bc77)                    | SvelteKit 3.4, in process                        | 1,614 / 1,719          | **0.68–0.77** over 4 page/cache cases                                       | 19 of 20          | no change              | 1.01–1.05                             |
+| solidjs/solid-docs (6c3aad6)                      | SolidStart 2.0.0 + Nitro 3 beta                  | 242 (+2 on)            | `/` **0.738** (0.670–0.759); `/concepts/signals` **0.761** (0.741–0.817)    | 5/5, 5/5          | 1.04, 1.02             | 1.02, 1.03                            |
+| withastro/docs (42e4d7f)                          | Astro 7.4.2, in process                          | ssr ~710 + astro 138   | **0.832** (0.746–0.859) and **0.831** (0.755–0.840)                         | 5/5, 5/5          | **1.13** (3.1 → 3.5 s) | 1.03–1.07 median, one round 1.43–1.47 |
+| elk-zone/elk (dd8bd81)                            | Nuxt 4.7.0, forked server with Nuxt's own runner | ~785                   | 0.980 (0.843–1.053) and 0.877 (0.780–1.078)                                 | 2/5, 3/5          | 1.00, 0.99             | 0.84, 0.86                            |
+| remix-run/react-router-website (8186f93)          | React Router 8.5.0, in process                   | ~70                    | 0.914 (0.791–1.317) and 0.939 (0.891–0.978)                                 | 2/5, 1/5          | 0.99, 0.92             | 0.98, 1.05                            |
+
+What the table shows:
+
+- **The gain scales with the server-side graph and the cost of a round trip.** The two workerd apps have the most modules and every import is a real round trip, so they save the most per load: 5–6 s. In-process apps of ~800–1,700 modules gain 17–32%. A 70-module app gains nothing measurable.
+- **No waste where the runner is Vite's.** Transform counts are identical on and off in six of seven apps, and no app logged a "Pre-transform error" line.
+  - The exception is SolidStart: 244 vs 242 SSR transforms. The extra two are `@solidjs/start` client-only modules (`client/mount.js`, `client/StartClient.jsx`) that its SSR `?assets` manifest module imports.
+- **Nuxt shows no clear gain** (elk; nuxt.com not measured). Its server code runs in a forked process whose loader doesn't go through Vite's `fetchModule` (no calls were counted). That loader may already avoid the waterfall, which is an inference. Its peak RSS was 14–16% _lower_ with the option on, unexplained.
+- **SolidStart's gain is all in startup.** Nitro imports the SSR entry, which imports every route, right after the server is ready. Requests that arrive first wait for it: Nitro retries with backoff, then answers 500 "Vite environment ssr is unavailable". So:
+  - the cold times are quantized by Nitro's 100–1,600 ms backoff, and 0.74× is right in direction but not precise;
+  - with a 10 s idle before the first request (entry already loaded) there is no gain: 1.116 and 0.990, beyond A/A in 0/5 and 1/5.
+- **Astro starts 13% slower** (3.1 → 3.5 s; A/A 1.005 and 1.070). Transforms it runs during startup now pull in their imports. The first response is still about 0.9–1.2 s sooner overall.
+- **No app turns it on today.** None of the measured apps sets `preTransformRequests`. Neither do the frameworks (SvelteKit, Nuxt, Nitro, Astro, React Router, TanStack Start, SolidStart, Qwik, Analog, Vike, Waku, vinext, `@cloudflare/vite-plugin`, `@vitejs/plugin-rsc`, RedwoodSDK, Hono's dev server; checked at their default branches on 2026-12-03). React Router sets it to `false` only on two helper servers.
+- **Local workarounds, none of which changes what is measured:**
+  - SaaS template: `CLOUDFLARE_VITE_FORCE_LOCAL=true`; `/en/docs` is a redirect, so only `/` counts.
+  - elk: `unocss` and `@unocss/preset-mini` 66.5.2 added, as they weren't hoisted under pnpm 12.
+  - react-router-website: an opt-in patch stubs its GitHub/npm stats fetches.
+  - solid-docs: retry on Nitro's 500 until the first real response.
+
+Data, scripts and per-app notes: `bench-data/framework-pretransform/` (one directory per app, README).
+
+## 5. What remains open
 
 - **Vitest numbers for B/P:** Vitest was not re-run with b8094e0 or P1; the Vitest data is for e06f75a. P1 only changes how concurrent imports share results, so it should make no more requests than e06f75a there. Not verified.
-- **Remote runners over a real network** (for example workerd through `@cloudflare/vite-plugin`) were not measured. There the round-trip share is larger than in a worker, so the prefetch matters more and #24094 less. This is an inference.
+- **Runner prefetch in workerd:** the round-trip share there is large, and #24094 alone already gives 0.72–0.80× (section 4). Not measured:
+  - whether `@cloudflare/vite-plugin`'s runner gets the prefetch (it builds its own runner in workerd);
+  - how much the prefetch adds on top of #24094.
+- **Nuxt:** why it gains nothing, and why its RSS drops. Larger Nuxt apps (nuxt.com) were not measured.
 - **Prefetch RSS:** the +1.5 points over pre-transform might drop if results were released as soon as they are taken. Not tried.
 
 ## Branches
 
 - `wip/module-runner-prefetch-issue-order` 7dff772: b8094e0 + the stale-read fix and its test.
-- Data and scripts for this analysis: `bench-data/waterfall-analysis/` on this branch.
+- Data and scripts for this analysis: `bench-data/waterfall-analysis/` and `bench-data/framework-pretransform/` on this branch.
+- `wip/framework-pretransform-tanstack` c9f44c9, `wip/framework-pretransform-react-router` 4205b7b and `wip/framework-pretransform-solid` 7990a25 are the per-app sessions' branches; their data is cherry-picked here.
