@@ -45,7 +45,9 @@ Measured 2026-12-03 in one session: cloud container, 4 vCPU, 15 GB RAM, Node v22
 2. `scripts/patch-vitest41-fetch-timing.mjs` (every side, bench-only): Vitest 4.1 has no per-file fetch time.
    This backports Vitest 5.1's `setupFetchDuration`/`collectFetchDuration`: the worker's wall time blocked on
    fetch RPCs (union of in-flight intervals), split at the setup and collect boundaries in `@vitest/runner`.
-   phase.mjs then reports the same phases as in bench-data/vitest-pretransform.
+   phase.mjs then reports the same phases as in bench-data/vitest-pretransform. The timer follows 5.1's definition,
+   but it is a backport on another Vitest version, so compare these fetch-wait numbers only between the sides of
+   this run, not with the Vitest 5.1 data.
 
 ## Phases (scripts/phase.mjs, per file, averaged over the 7 files)
 
