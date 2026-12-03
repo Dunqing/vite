@@ -1,0 +1,13 @@
+# Module fetch waterfall: svelte.dev, first page
+
+sveltejs/svelte.dev 7fb7bc77 (`apps/svelte.dev`), SvelteKit dev SSR with the runner in the Vite process. Node 24.23.0. Builds: main 7ef42b1 and prefetch 7dff772, linked with `../svelte.dev-pretransform/link.sh` (as `bench/harness/link.sh`).
+
+- `trace.config.ts` wraps the app's `vite.config.ts`. It records every SSR `fetchModule` call (start, end, full/cache/externalized), every module evaluation by the runner, and each page request's start and finish, and serves them at `/__trace`.
+- `rec.mjs <side> <page> <out>` runs one fresh dev server (dependency cache kept), makes the cold request, and dumps the trace. Vite 8.4 needs `--bypass-lock` after a killed run.
+- `rounds.sh` runs 3 rounds, M and P alternating, on `/`.
+  - Cold times (client side): M 4823 / 3768 / 4578 ms; P 3903 / 3021 / 2749 ms.
+  - All 200; 1,614 modules evaluated on every run; fetchModule calls M 2,037, P 1,982–1,987.
+- `chart.mjs runs/M-3.json runs/P-2.json > waterfall.svg` draws the median run of each side.
+  - Rows: full fetches, by request time, from the runner's request to the response.
+  - Strip: fetches in flight in 10 ms bins (peak M 25, P 1,362), with a separate scale per panel.
+  - Colors come from CSS classes (`wf-*`) that the page defines.
