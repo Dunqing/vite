@@ -4,12 +4,18 @@
 import type { Plugin } from 'vite'
 import userConfig from './__USER_CONFIG__'
 const on = process.env.BENCH_PT === '1'
+// BENCH_CACHE_DIR: a dep-optimizer cache per side, so switching the linked Vite build between
+// samples does not make Vite re-optimize ("vite config has changed") in the next sample.
+const cacheDir = process.env.BENCH_CACHE_DIR
 const transforms: Record<string, Set<string>> = {}
 const fetches: Record<string, number> = {}
 const bench: Plugin = {
   name: 'bench',
   enforce: 'post',
-  config: () => (on ? { server: { preTransformRequests: true } } : undefined),
+  config: () => ({
+    ...(cacheDir ? { cacheDir } : {}),
+    ...(on ? { server: { preTransformRequests: true } } : {}),
+  }),
   transform(_c, id) { (transforms[this.environment.name] ??= new Set()).add(id) },
   configureServer(server) {
     for (const [name, env] of Object.entries(server.environments) as any) {
@@ -19,6 +25,7 @@ const bench: Plugin = {
     server.middlewares.use('/__bench', (_req, res) => {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({
+        cacheDir: server.config.cacheDir,
         pre: Object.fromEntries(Object.entries(server.environments).map(([n, e]: any) => [n, e.config.dev.preTransformRequests])),
         transforms: Object.fromEntries(Object.entries(transforms).map(([n, s]) => [n, s.size])),
         fetches,
