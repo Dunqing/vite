@@ -1,0 +1,116 @@
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index dc46882e..70b44406 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -235,18 +235,32 @@ export class ModuleRunner extends DevRuntime {
+    * @param {string} id
+    */
+   async loadExternal(id) {
+-    if (this.externals.has(id)) return;
++    if (this.externals.has(id) || this.externalErrors.has(id)) return;
+     let loading = this.#loadingExternals.get(id);
+     if (!loading) {
+-      loading = this.importNative(id).then((namespace) => {
+-        this.externals.set(id, namespace);
+-        this.#loadingExternals.delete(id);
+-      });
++      loading = this.importNative(id).then(
++        (namespace) => {
++          this.externals.set(id, namespace);
++          this.#loadingExternals.delete(id);
++        },
++        // Not fatal for the payload: a runner may replace the module (a mock of a module that
++        // does not exist). `initModule` throws the error if the module itself is run.
++        (error) => {
++          this.externalErrors.set(id, error);
++          this.#loadingExternals.delete(id);
++        },
++      );
+       this.#loadingExternals.set(id, loading);
+     }
+     await loading;
+   }
+ 
++  /**
++   * Externals that failed to load, by id, with their error.
++   * @type {Map<string, unknown>}
++   */
++  externalErrors = new Map();
++
+   /**
+    * `import('<external>')` in a bundled module.
+    * @param {string} id
+@@ -276,6 +290,7 @@ export class ModuleRunner extends DevRuntime {
+       this.registerModule(id, { exports: this.externals.get(id) });
+       return this.loadExports(id);
+     }
++    if (!factory && this.externalErrors.has(id)) throw this.externalErrors.get(id);
+     if (!factory) return super.initModule(id);
+     const result = /** @type {unknown} */ (factory(id));
+     if (result instanceof Promise) {
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 5c7cc5f5..d15a7989 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -29,6 +29,7 @@ async function setup(
+   entries: string[],
+   onFinished: any,
+   devMode: Record<string, boolean> = {},
++  plugins: any[] = [],
+ ) {
+   const dir = writeFixture({
+     ...files,
+@@ -40,6 +41,7 @@ async function setup(
+       input: path.join(dir, 'entry.js'),
+       cwd: dir,
+       platform: 'node',
++      plugins,
+       experimental: { devMode: { lazy: true, moduleRunner: true, ...devMode } },
+     },
+     { dir: path.join(dir, 'dist'), sourcemap: true },
+@@ -250,3 +252,45 @@ test(
+     expect(runner.isExecuted('unused.js')).toBe(false);
+   },
+ );
++
++test(
++  'an external that fails to load throws only when it runs, so a runner can replace it',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, engine, ModuleRunner, transport } = await setup(
++      {
++        'mocked.test.js': `import { value } from '#virtual/missing'; export const read = () => value;`,
++        'unmocked.test.js': `import { value } from '#virtual/missing'; export const read = () => value;`,
++      },
++      ['mocked.test.js', 'unmocked.test.js'],
++      onTestFinished,
++      {},
++      // What a test runner adds: an import that does not resolve is left to the runtime.
++      [
++        {
++          name: 'unresolved-to-runtime',
++          resolveId: (id: string) => (id.startsWith('#virtual/') ? { id, external: true } : null),
++        },
++      ],
++    );
++    class ReplacingRunner extends ModuleRunner {
++      replacements = new Map<string, any>();
++      override initModule(id: string) {
++        if (this.replacements.has(id) && !this.moduleCache.has(id)) {
++          this.registerModule(id, { exports: this.replacements.get(id) });
++        }
++        return super.initModule(id);
++      }
++    }
++    const mocked = new ReplacingRunner({ transport, root: dir, clientId: 'runner-missing-1' });
++    mocked.replacements.set('#virtual/missing', { value: 42 });
++    expect((await mocked.import(path.join(dir, 'mocked.test.js'))).read()).toBe(42);
++
++    const unmocked = new ReplacingRunner({ transport, root: dir, clientId: 'runner-missing-2' });
++    await expect(unmocked.import(path.join(dir, 'unmocked.test.js'))).rejects.toThrow(
++      /#virtual\/missing/,
++    );
++    expect(unmocked.externalErrors.has('#virtual/missing')).toBe(true);
++    await engine.close();
++  },
++);
