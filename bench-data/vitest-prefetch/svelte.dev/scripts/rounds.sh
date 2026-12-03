@@ -1,0 +1,6 @@
+# rounds.sh <state> <first> <last>: sides A A2 B rotated each round (round 0 = warm-up w0)
+state=$1 a=$2 b=$3; sides=(A A2 B); n=3; mkdir -p /home/user/w/out/$state
+for ((r=a; r<=b; r++)); do k=$(( r % n )); lab=r$r; [ $r = 0 ] && lab=w0
+  for ((i=0; i<n; i++)); do bash /home/user/w/scripts/run.sh $state ${sides[$(( (i+k) % n ))]} $lab 2>&1 | tee -a /home/user/w/out/$state/rounds.log; done
+done
+echo ROUNDS-DONE $state $a $b

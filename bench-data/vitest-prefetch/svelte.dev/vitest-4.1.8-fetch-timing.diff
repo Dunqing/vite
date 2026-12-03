@@ -1,0 +1,32 @@
+--- vitest/dist/chunks/startVitestModuleRunner.bRl2_oI_.js	2026-12-03 05:33:41.284536909 +0000
++++ vitest/dist/chunks/startVitestModuleRunner.bRl2_oI_.js	2026-12-03 05:33:41.284536909 +0000
+@@ -703,7 +703,9 @@
+ 					// so cached is always true in a single worker
+ 					if (!isImportActual && options?.cached) return { cache: true };
+ 					const otelCarrier = traces?.getContextCarrier();
+-					const result = await rpc().fetch(id, importer, environment(), options, otelCarrier);
++					const __bf = globalThis.__benchFetch ??= { n: 0, t0: 0, acc: 0, busy() { return this.acc + (this.n ? performance.now() - this.t0 : 0) } } /*bench-ft*/;
++					if (__bf.n++ === 0) __bf.t0 = performance.now();
++					let result; try { result = await rpc().fetch(id, importer, environment(), options, otelCarrier); } finally { if (--__bf.n === 0) __bf.acc += performance.now() - __bf.t0; }
+ 					if ("cached" in result) return {
+ 						code: readFileSync(result.tmp, "utf-8"),
+ 						...result
+--- runner/dist/chunk-artifact.js	2026-12-03 05:33:41.285401047 +0000
++++ runner/dist/chunk-artifact.js	2026-12-03 05:33:41.285401047 +0000
+@@ -2453,7 +2453,7 @@
+ 				} else {
+ 					file.setupDuration = 0;
+ 				}
+-				const collectStart = now$1();
++				const collectStart = now$1(); const __bf0 = globalThis.__benchFetch?.busy() ?? 0 /*bench-ft*/;
+ 				await runner.importFile(filepath, "collect");
+ 				const durations = runner.getImportDurations?.();
+ 				if (durations) {
+@@ -2478,6 +2478,7 @@
+ 				}
+ 				setHooks(file, fileHooks);
+ 				file.collectDuration = now$1() - collectStart;
++				file.collectFetchDuration = (globalThis.__benchFetch?.busy() ?? 0) - __bf0;
+ 			} catch (e) {
+ 				const errors = e instanceof AggregateError ? e.errors.map((e) => processError(e, runner.config.diffOptions)) : [processError(e, runner.config.diffOptions)];
+ 				file.result = {
