@@ -1,0 +1,16 @@
+rows 18 bad []
+M  n=5 cold med 34251 min 31939 max 35777 (34706,35777,31939,33905,34251) | ready med 43858 | total rss med 2090 | node med 1193 (1181-1211) | workerd med 896 (877-901)
+   bytes [271254, 271289, 271298, 271300] transforms ['{"rsc": 3975, "ssr": 4083}', '{"rsc": 3976, "ssr": 4083}'] fetches [12239, 12246, 12228, 12238, 12237] rsc [151, 151, 151, 151, 151]
+   pre {'rsc': False, 'ssr': False, 'client': True} effectivePre ['{"rsc": null, "ssr": null, "client": null}'] runnerPrefetches ['{"rsc": null, "ssr": null, "client": null}']
+   invoke errors [0, 0, 0, 0, 0] slow(>3s) [0, 0, 0, 0, 0] 'Network connection lost' [0, 0, 0, 0, 0] runner ['61457ffef58924c11150b0c361dd04fe/7ef42b1']
+N  n=5 cold med 23160 min 22316 max 25971 (24630,22316,22392,23160,25971) | ready med 28721 | total rss med 2428 | node med 1509 (1467-1570) | workerd med 922 (889-967)
+   bytes [271506, 271538, 271542, 271552, 271561] transforms ['{"rsc": 3975, "ssr": 4083}', '{"rsc": 3976, "ssr": 4083}'] fetches [11971, 11991, 11980, 11977, 11997] rsc [147, 148, 147, 148, 147]
+   pre {'rsc': False, 'ssr': False, 'client': True} effectivePre ['{"rsc": false, "ssr": false, "client": true}'] runnerPrefetches ['{"rsc": true, "ssr": true, "client": false}']
+   invoke errors [0, 0, 0, 0, 0] slow(>3s) [0, 0, 0, 0, 0] 'Network connection lost' [0, 0, 0, 0, 0] runner ['5afde2579661be283a02e6416da16275/435ab59']
+NE n=5 cold med 23209 min 22694 max 24166 (23116,23209,22694,23400,24166) | ready med 29904 | total rss med 2477 | node med 1552 (1517-1574) | workerd med 931 (906-960)
+   bytes [271419, 271475, 271496, 271531, 271555] transforms ['{"rsc": 3976, "ssr": 4083}'] fetches [11973, 11981, 11967, 11976, 11972] rsc [149, 147, 148, 146, 148]
+   pre {'rsc': True, 'ssr': True, 'client': True} effectivePre ['{"rsc": false, "ssr": false, "client": true}'] runnerPrefetches ['{"rsc": true, "ssr": true, "client": false}']
+   invoke errors [0, 0, 0, 0, 0] slow(>3s) [0, 0, 0, 0, 0] 'Network connection lost' [0, 0, 0, 0, 0] runner ['5afde2579661be283a02e6416da16275/435ab59']
+N/M cold 0.701 (0.624-0.758) ready 0.673 rss 1.169 (1.131-1.218)
+NE/M cold 0.690 (0.649-0.711) ready 0.665 rss 1.185 (1.167-1.231)
+NE/N cold 1.010 (0.930-1.040)
