@@ -1,0 +1,61 @@
+--- cli-api.BfdDOPPI.js.rmr-orig	2026-12-03 13:49:26.607421428 +0000
++++ cli-api.BfdDOPPI.js	2026-12-03 13:49:26.607595429 +0000
+@@ -2667,7 +2667,18 @@
+ 	};
+ 	if (project.config.dumpDir && !existsSync(project.config.dumpDir)) mkdirSync(project.config.dumpDir, { recursive: true });
+ 	project.vitest.state.metadata[project.name].dumpDir = project.config.dumpDir;
++	const rolldownClients = new Set(); /*rmr4*/
++	const rolldownEngine = async (environmentName) => { const bd = project.vite.environments[environmentName].bundledDev; await bd._waitForInitialBuildSuccess(); return bd.devEngine; };
+ 	return {
++		async rolldownRunnerFetch(environmentName, proxyId, clientId) { /*rmr4*/
++			const engine = await rolldownEngine(environmentName);
++			if (!rolldownClients.has(clientId)) { rolldownClients.add(clientId); await engine.registerClient(clientId); }
++			const out = await engine.compileEntry(proxyId, clientId);
++			return { code: out.code, filename: out.filename };
++		},
++		async rolldownRunnerDelivered(environmentName, filename) { /*rmr4*/
++			await (await rolldownEngine(environmentName)).notifyPayloadDelivered(filename);
++		},
+ 		async fetch(url, importer, environmentName, options, otelCarrier) {
+ 			const environment = project.vite.environments[environmentName];
+ 			if (!environment) throw new Error(`The environment ${environmentName} was not defined in the Vite config.`);
+--- test.DNmyFkvJ.js.rmr-orig	2026-12-03 13:49:26.612939613 +0000
++++ test.DNmyFkvJ.js	2026-12-03 13:49:26.612939613 +0000
+@@ -3653,6 +3653,7 @@
+ 		},
+ 		resetModules() {
+ 			resetModules(state().evaluatedModules);
++			globalThis.__vitestRolldownRunner?.reset(); /*rmr4*/
+ 			return utils;
+ 		},
+ 		async dynamicImportSettled() {
+@@ -4267,6 +4268,21 @@
+ 	}
+ }
+ 
++async function rolldownImportFile(testRunner, filepath) { /*rmr4*/
++	const { ModuleRunner } = await import(process.env.ROLLDOWN_MODULE_RUNNER_PATH);
++	const state = testRunner.workerState;
++	const environment = testRunner.viteEnvironment;
++	const runner = new ModuleRunner({
++		root: process.cwd(),
++		clientId: `vitest-${process.pid}-${Math.random().toString(36).slice(2)}`,
++		transport: {
++			fetchPayload: (proxyId, clientId) => state.rpc.rolldownRunnerFetch(environment, proxyId, clientId),
++			payloadDelivered: (filename) => state.rpc.rolldownRunnerDelivered(environment, filename)
++		}
++	});
++	globalThis.__vitestRolldownRunner = runner;
++	return runner.import(filepath);
++}
+ class TestRunner {
+ 	snapshotClient = getSnapshotClient();
+ 	workerState = getWorkerState();
+@@ -4288,6 +4304,7 @@
+ 			const moduleNode = this.workerState.evaluatedModules.getModuleById(filepath);
+ 			if (moduleNode) this.workerState.evaluatedModules.invalidateModule(moduleNode);
+ 		}
++		if (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && source !== "setup") return rolldownImportFile(this, filepath); /*rmr4*/
+ 		return this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`, { attributes: { "code.file.path": filepath } }, () => {
+ 			if (!this.viteModuleRunner) filepath = `${filepath}?vitest=${Date.now()}`;
+ 			return this.moduleRunner.import(filepath);

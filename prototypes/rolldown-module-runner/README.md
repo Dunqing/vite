@@ -1,6 +1,6 @@
 # Rolldown module runner prototype
 
-One commit on rolldown/rolldown `cabdc773`, local branch `feat/dev-module-runner`. The design is in the commit's `internal-docs/module-runner/design.md`. Apply it with:
+One commit (`980aae23` locally) on rolldown/rolldown `cabdc773`, local branch `feat/dev-module-runner`. Vitest integration and benchmark: `bench-data/vitest-rolldown-module-runner`. The design is in the commit's `internal-docs/module-runner/design.md`. Apply it with:
 
 ```sh
 git -C <rolldown checkout> checkout -b feat/dev-module-runner cabdc773
