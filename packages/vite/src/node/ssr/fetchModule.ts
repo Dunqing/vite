@@ -25,6 +25,7 @@ export interface FetchModuleOptions {
   cached?: boolean
   inlineSourceMap?: boolean
   startOffset?: number
+  prefetch?: boolean
 }
 
 /**
@@ -110,6 +111,12 @@ export async function fetchModule(
     return { cache: true }
   }
 
+  if (options.prefetch) {
+    // the runner fetches the imports itself; pre-transforming them as well
+    // only adds transforms that compete with the ones it waits on
+    environment._runnerPrefetches = true
+  }
+
   let result = await environment.transformRequest(url)
 
   if (!result) {
@@ -134,6 +141,7 @@ export async function fetchModule(
     id: mod.id!,
     url: mod.url,
     invalidate: !cached,
+    staticImports: result.deps,
   }
 }
 

@@ -69,6 +69,18 @@ export class DevEnvironment extends BaseEnvironment {
    * @internal
    */
   _skipFsCheck: boolean
+  /**
+   * Set once a module runner that fetches static imports ahead of
+   * evaluation calls `fetchModule`. Pre-transforming imports is then skipped.
+   * @internal
+   */
+  _runnerPrefetches = false
+  /**
+   * @internal
+   */
+  get _preTransformRequests(): boolean {
+    return this.config.dev.preTransformRequests && !this._runnerPrefetches
+  }
 
   get pluginContainer(): EnvironmentPluginContainer<DevEnvironment> {
     if (!this._pluginContainer)
