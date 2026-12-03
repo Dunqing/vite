@@ -1,5 +1,7 @@
 # Handoff: Vite module runner prefetch (2026-12-03)
 
+> Update 2026-12-03: `analysis/module-loading-waterfall.md` answers the open questions below. b8094e0 does reintroduce the stale read; `wip/module-runner-prefetch-issue-order` (7dff772) fixes it.
+
 ## State
 
 - `feat/module-runner-prefetch` (Dunqing/vite) is at **b8094e0**, one commit on vitejs/vite main 7ef42b1.
@@ -49,4 +51,4 @@
 
 ## Branches for cleanup (the user deletes them)
 
-wip/module-runner-prefetch-unlimited, wip/module-runner-prefetch-data, wip/module-runner-reuse-prototype, wip/module-runner-reuse-prototype-data.
+wip/module-runner-prefetch-unlimited, wip/module-runner-prefetch-data, wip/module-runner-reuse-prototype, wip/module-runner-reuse-prototype-data, wip/module-runner-prefetch-issue-order.
