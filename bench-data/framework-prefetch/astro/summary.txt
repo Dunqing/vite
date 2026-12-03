@@ -1,0 +1,50 @@
+
+/en/getting-started/: excluded 0, complete rounds 5, cold-response sizes 600858,600600
+  M  n=5 cold ms med 7044 (7197,7044,7060,6764,6602) ready 3942 rss MiB 1235 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1971}
+  M2 n=5 cold ms med 6885 (7146,7030,6885,6707,6654) ready 3842 rss MiB 1253 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1971}
+  MP n=5 cold ms med 5634 (5951,5839,5634,5186,5471) ready 4270 rss MiB 1279 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1967} | {"astro":331,"ssr":1966} | {"astro":331,"ssr":1965}
+  P  n=5 cold ms med 5529 (5638,5719,5529,5504,5377) ready 4096 rss MiB 1248 transforms {"astro":138,"ssr":716} fetches {"astro":267,"ssr":1792} | {"astro":268,"ssr":1793} | {"astro":266,"ssr":1799} | {"astro":267,"ssr":1801} | {"astro":266,"ssr":1801}
+  PP n=5 cold ms med 5558 (5558,5736,5423,5472,5668) ready 4055 rss MiB 1257 transforms {"astro":138,"ssr":716} fetches {"astro":265,"ssr":1787} | {"astro":265,"ssr":1791} | {"astro":263,"ssr":1788} | {"astro":266,"ssr":1795} | {"astro":260,"ssr":1789}
+  M2/M cold 0.993 (0.975-1.008); ready 0.995 (0.905-1.052); rss 1.009 (0.963-1.039)
+  MP/M cold 0.827 (0.767-0.829); faster beyond |M2/M-1| in 5/5; ready 1.064 (1.010-1.116); rss 1.032 (1.016-1.066)
+  P/M cold 0.812 (0.783-0.814); faster beyond |M2/M-1| in 5/5; ready 1.029 (1.003-1.042); rss 1.011 (0.991-1.018)
+  PP/M cold 0.809 (0.768-0.859); faster beyond |M2/M-1| in 5/5; ready 1.042 (0.966-1.064); rss 1.023 (0.986-1.045)
+  PP/MP cold 0.982 (0.934-1.055)
+
+/en/reference/configuration-reference/: excluded 0, complete rounds 5, cold-response sizes 1346738,1346599,1346225
+  M  n=5 cold ms med 7522 (7765,7522,7691,7161,7248) ready 3918 rss MiB 1316 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1947}
+  M2 n=5 cold ms med 7455 (7796,7455,7609,7238,7244) ready 3810 rss MiB 1320 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1947}
+  MP n=5 cold ms med 6130 (6423,6140,6130,6049,5881) ready 4155 rss MiB 1287 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1942} | {"astro":331,"ssr":1943}
+  P  n=5 cold ms med 6212 (6395,6465,5985,6212,6074) ready 3907 rss MiB 1252 transforms {"astro":138,"ssr":709} fetches {"astro":264,"ssr":1773} | {"astro":270,"ssr":1778} | {"astro":265,"ssr":1771} | {"astro":263,"ssr":1778} | {"astro":262,"ssr":1782}
+  PP n=5 cold ms med 6221 (6120,6372,6419,5886,6221) ready 4051 rss MiB 1256 transforms {"astro":138,"ssr":709} fetches {"astro":261,"ssr":1771} | {"astro":265,"ssr":1771} | {"astro":260,"ssr":1766} | {"astro":266,"ssr":1768} | {"astro":265,"ssr":1769}
+  M2/M cold 0.999 (0.989-1.011); ready 0.970 (0.921-0.993); rss 1.002 (0.947-1.059)
+  MP/M cold 0.816 (0.797-0.845); faster beyond |M2/M-1| in 5/5; ready 1.062 (0.968-1.224); rss 0.983 (0.974-1.067)
+  P/M cold 0.838 (0.778-0.867); faster beyond |M2/M-1| in 5/5; ready 0.985 (0.943-1.059); rss 0.951 (0.937-1.007)
+  PP/M cold 0.835 (0.788-0.858); faster beyond |M2/M-1| in 5/5; ready 1.050 (0.925-1.091); rss 0.962 (0.935-1.001)
+  PP/MP cold 1.038 (0.953-1.058)
+
+# results-shared-cache.jsonl (stopped run, one shared dep cache; rounds 1-2 only, not comparable)
+
+/en/getting-started/: excluded 0, complete rounds 2, cold-response sizes 600858,600600
+  M  n=2 cold ms med 6571.5 (6288,6855) ready 3878.5 rss MiB 1358.5 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1971}
+  M2 n=2 cold ms med 6809 (6253,7365) ready 3803.5 rss MiB 1283.5 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1971}
+  MP n=2 cold ms med 5075 (5007,5143) ready 4158.5 rss MiB 1249 transforms {"astro":138,"ssr":716} fetches {"astro":331,"ssr":1966}
+  P  n=2 cold ms med 5241 (5158,5324) ready 4102 rss MiB 1216 transforms {"astro":138,"ssr":716} fetches {"astro":269,"ssr":1795} | {"astro":268,"ssr":1797}
+  PP n=2 cold ms med 5213 (5081,5345) ready 4037.5 rss MiB 1261 transforms {"astro":138,"ssr":716} fetches {"astro":264,"ssr":1798} | {"astro":266,"ssr":1795}
+  M2/M cold 1.034 (0.994-1.074); ready 0.980 (0.962-0.999); rss 0.945 (0.905-0.985)
+  MP/M cold 0.773 (0.750-0.796); faster beyond |M2/M-1| in 2/2; ready 1.072 (1.033-1.111); rss 0.919 (0.909-0.929)
+  P/M cold 0.798 (0.777-0.820); faster beyond |M2/M-1| in 2/2; ready 1.057 (1.041-1.074); rss 0.895 (0.892-0.898)
+  PP/M cold 0.794 (0.780-0.808); faster beyond |M2/M-1| in 2/2; ready 1.041 (1.024-1.059); rss 0.928 (0.909-0.948)
+  PP/MP cold 1.027 (1.015-1.039)
+
+/en/reference/configuration-reference/: excluded 0, complete rounds 1, cold-response sizes 1346599,1346738
+  M  n=2 cold ms med 7050 (6846,7254) ready 3853 rss MiB 1324.5 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1947}
+  M2 n=1 cold ms med 6996 (6996) ready 3737 rss MiB 1249 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1947}
+  MP n=2 cold ms med 6264 (5794,6734) ready 4225.5 rss MiB 1287 transforms {"astro":138,"ssr":709} fetches {"astro":331,"ssr":1942}
+  P  n=2 cold ms med 5656.5 (5564,5749) ready 3975.5 rss MiB 1243.5 transforms {"astro":138,"ssr":709} fetches {"astro":262,"ssr":1775} | {"astro":270,"ssr":1784}
+  PP n=2 cold ms med 5860.5 (5518,6203) ready 4048.5 rss MiB 1242 transforms {"astro":138,"ssr":709} fetches {"astro":264,"ssr":1764}
+  M2/M cold 1.022 (1.022-1.022); ready 0.988 (0.988-0.988); rss 0.941 (0.941-0.941)
+  MP/M cold 0.846 (0.846-0.846); faster beyond |M2/M-1| in 1/1; ready 1.111 (1.111-1.111); rss 0.974 (0.974-0.974)
+  P/M cold 0.813 (0.813-0.813); faster beyond |M2/M-1| in 1/1; ready 1.043 (1.043-1.043); rss 0.928 (0.928-0.928)
+  PP/M cold 0.806 (0.806-0.806); faster beyond |M2/M-1| in 1/1; ready 1.026 (1.026-1.026); rss 0.943 (0.943-0.943)
+  PP/MP cold 0.952 (0.952-0.952)
