@@ -1,0 +1,82 @@
+// Wraps the app's Vite config. BENCH_PT=1 adds server.preTransformRequests: true, the fallback
+// for every environment without its own setting (what vitejs/vite#24094 makes the default).
+// Counts fetchModule calls and transforms per environment; GET /__bench returns them.
+import type { Plugin } from 'vite'
+import userConfig from './__USER_CONFIG__'
+import fs from 'node:fs'
+const on = process.env.BENCH_PT === '1'
+// BENCH_CACHE_DIR: a dep-optimizer cache per side, so switching the linked Vite build between
+// samples does not make Vite re-optimize ("vite config has changed") in the next sample.
+const cacheDir = process.env.BENCH_CACHE_DIR
+const transforms: Record<string, Set<string>> = {}
+const fetches: Record<string, number> = {}
+const inflight: Record<string, Set<{ url: string; importer: any; opts: any; t: number }>> = {}
+const diag = process.env.BENCH_DIAG
+const t0 = Date.now()
+const bench: Plugin = {
+  name: 'bench',
+  enforce: 'post',
+  config: () => ({
+    ...(cacheDir ? { cacheDir } : {}),
+    ...(on ? { server: { preTransformRequests: true } } : {}),
+  }),
+  transform(_c, id) { (transforms[this.environment.name] ??= new Set()).add(id) },
+  configureServer(server) {
+    for (const [name, env] of Object.entries(server.environments) as any) {
+      const orig = env.fetchModule?.bind(env)
+      if (orig) env.fetchModule = (...a: any[]) => {
+        fetches[name] = (fetches[name] ?? 0) + 1
+        const rec = { url: String(a[0]), importer: a[1], opts: a[2], t: Date.now() }
+        ;(inflight[name] ??= new Set()).add(rec)
+        if (diag) fs.appendFileSync(diag + '.fetch', JSON.stringify({ t: rec.t - t0, e: name, u: rec.url, i: rec.importer, c: rec.opts?.cached ? 1 : 0 }) + '\n')
+        const p = orig(...a)
+        Promise.resolve(p).finally(() => {
+          inflight[name].delete(rec)
+          const d = Date.now() - rec.t
+          if (diag) fs.appendFileSync(diag + '.fetch', JSON.stringify({ t: Date.now() - t0, done: name, ms: d, u: rec.url }) + '\n')
+          if (diag && d > 3000) fs.appendFileSync(diag, JSON.stringify({ t: Date.now() - t0, slow: name, ms: d, url: rec.url, importer: rec.importer }) + '\n')
+        }).catch(() => {})
+        return p
+      }
+    }
+    if (diag) {
+      const snap = () => {
+        const now = Date.now()
+        // BENCH_DIAG_GC=1 (with --expose-gc): heapUsed after a full GC, i.e. live data
+        const before = process.memoryUsage().heapUsed >> 20
+        if (process.env.BENCH_DIAG_GC === '1') (globalThis as any).gc?.()
+        const mu = process.memoryUsage()
+        const out: any = { t: now - t0, mem: mu.rss >> 20, heap: mu.heapUsed >> 20, heapBeforeGc: before, ext: mu.external >> 20, ab: mu.arrayBuffers >> 20 }
+        for (const [name, env] of Object.entries(server.environments) as any) {
+          const fl = [...(inflight[name] ?? [])].sort((x, y) => x.t - y.t)
+          const pend = [...(env._pendingRequests?.entries() ?? [])]
+          const opt = env.depsOptimizer
+          out[name] = {
+            inflight: fl.length,
+            oldest: fl.slice(0, 5).map((r) => [now - r.t, r.url, r.opts?.cached ? 'cached' : '']),
+            pending: pend.length,
+            pendingOldest: pend.sort((a: any, b: any) => a[1].timestamp - b[1].timestamp).slice(0, 5).map(([k, v]: any) => [now - v.timestamp, k]),
+            optDiscovered: opt ? Object.keys(opt.metadata?.discovered ?? {}).length : null,
+            optOptimized: opt ? Object.keys(opt.metadata?.optimized ?? {}).length : null,
+            optHash: opt?.metadata?.browserHash,
+          }
+        }
+        fs.appendFileSync(diag, JSON.stringify(out) + '\n')
+      }
+      setInterval(snap, Number(process.env.BENCH_DIAG_MS ?? 2000)).unref()
+    }
+    server.middlewares.use('/__bench', (_req, res) => {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({
+        cacheDir: server.config.cacheDir,
+        pre: Object.fromEntries(Object.entries(server.environments).map(([n, e]: any) => [n, e.config.dev.preTransformRequests])),
+        transforms: Object.fromEntries(Object.entries(transforms).map(([n, s]) => [n, s.size])),
+        fetches,
+      }))
+    })
+  },
+}
+const cfg: any = userConfig
+export default typeof cfg === 'function'
+  ? async (env: any) => { const c = await cfg(env); return { ...c, plugins: [...(c.plugins ?? []), bench] } }
+  : { ...cfg, plugins: [...(cfg.plugins ?? []), bench] }
