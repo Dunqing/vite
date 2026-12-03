@@ -74,9 +74,29 @@ const tracer: Plugin = {
         return next()
       }
       res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ fetches, evals, reqs }))
+      res.end(
+        JSON.stringify({
+          fetches,
+          evals,
+          reqs,
+          pre: env.config.dev.preTransformRequests,
+        }),
+      )
     })
   },
 }
 
-export default { ...config, plugins: [tracer, ...(config.plugins ?? [])] }
+const pt = process.env.BENCH_PT === '1'
+export default {
+  ...config,
+  ...(pt && {
+    environments: {
+      ...config.environments,
+      ssr: {
+        ...config.environments?.ssr,
+        dev: { ...config.environments?.ssr?.dev, preTransformRequests: true },
+      },
+    },
+  }),
+  plugins: [tracer, ...(config.plugins ?? [])],
+}

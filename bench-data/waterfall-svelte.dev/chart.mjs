@@ -1,7 +1,11 @@
 // node chart.mjs <main.json> <prefetch.json> > waterfall.svg
 // Theme-aware SVG: colors come from CSS classes the page defines (wf-*).
 import fs from 'node:fs'
-const [mf, pf] = process.argv.slice(2)
+// args: <label> <trace.json> <cls> ... (one triple per panel)
+const args = process.argv.slice(2)
+const panels = []
+for (let i = 0; i < args.length; i += 3)
+  panels.push({ label: args[i], file: args[i + 1], cls: args[i + 2] })
 const load = (f) => {
   const t = JSON.parse(fs.readFileSync(f))
   const req = t.reqs.find((r) => r.url === '/')
@@ -13,21 +17,22 @@ const load = (f) => {
   const all = t.fetches.map((x) => [x.s - base, x.e - base])
   return { rows, all, end: req.e - base, n: t.fetches.length }
 }
-const M = load(mf),
-  P = load(pf)
+for (const p of panels) p.d = load(p.file)
 const W = 900,
   L = 64,
   R = 24,
-  tmax = Math.ceil(Math.max(M.end, P.end) / 500) * 500
+  tmax = Math.ceil(Math.max(...panels.map((p) => p.d.end)) / 500) * 500
 const X = (t) => L + (t / tmax) * (W - L - R)
-const stripH = 34,
-  wfH = 230,
+const stripH = 30,
+  wfH = 170,
   gap = 14,
   headH = 22,
   panelH = headH + stripH + gap / 2 + wfH
 const top = 8,
   axisH = 30
-const H = top + 2 * panelH + gap * 3 + axisH
+const N = panels.length
+const plotBottom = top + (N - 1) * (panelH + gap * 2) + panelH
+const H = plotBottom + axisH + 8
 let out = []
 const f1 = (v) => v.toFixed(1)
 function inflight(all) {
@@ -85,7 +90,7 @@ function panel(d, y0, label, cls) {
 }
 // grid
 const gy0 = top,
-  gy1 = top + 2 * panelH + gap * 2
+  gy1 = plotBottom + 6
 for (let t = 0; t <= tmax; t += 500) {
   out.push(
     `<line x1="${f1(X(t))}" x2="${f1(X(t))}" y1="${gy0 + headH}" y2="${gy1}" class="wf-grid"/>`,
@@ -94,20 +99,18 @@ for (let t = 0; t <= tmax; t += 500) {
     `<text x="${f1(X(t))}" y="${gy1 + 18}" text-anchor="middle" class="wf-axis">${(t / 1000).toFixed(1)} s</text>`,
   )
 }
-panel(M, top, 'Vite main (7ef42b1)', 'wf-m')
-panel(P, top + panelH + gap * 2, 'Runner prefetch (7dff772)', 'wf-p')
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Module fetch waterfall for svelte.dev's first server-rendered page, main vs prefetch">${out.join('')}</svg>`
+panels.forEach((p, i) =>
+  panel(p.d, top + i * (panelH + gap * 2), p.label, p.cls),
+)
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Module fetch waterfall for svelte.dev's first server-rendered page: main, pre-transform and prefetch">${out.join('')}</svg>`
 process.stdout.write(svg)
 console.error(
   'tmax',
   tmax,
   'peaks',
-  Math.max(...inflight(M.all)),
-  Math.max(...inflight(P.all)),
+  panels.map((p) => Math.max(...inflight(p.d.all))),
+  'ends',
+  panels.map((p) => Math.round(p.d.end)),
   'bytes',
   svg.length,
-  'M end',
-  Math.round(M.end),
-  'P end',
-  Math.round(P.end),
 )

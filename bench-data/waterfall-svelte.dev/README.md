@@ -11,3 +11,16 @@ sveltejs/svelte.dev 7fb7bc77 (`apps/svelte.dev`), SvelteKit dev SSR with the run
   - Rows: full fetches, by request time, from the runner's request to the response.
   - Strip: fetches in flight in 10 ms bins (peak M 25, P 1,362), with a separate scale per panel.
   - Colors come from CSS classes (`wf-*`) that the page defines.
+
+## Three sides: main, pre-transform, prefetch (`runs3/`, `waterfall3.svg`)
+
+`rounds3.sh` adds MP: the main build with `environments.ssr.dev.preTransformRequests: true` (`BENCH_PT=1`). Each trace records the effective value as `pre`. 3 rounds, sides rotated.
+
+- Cold times (client side): M 3986 / 4718 / 4528 ms; MP 3081 / 3386 / 2844 ms; P 2429 / 2731 / 2727 ms.
+- All 200; 1,614 modules evaluated on every run.
+- Medians drawn: M-3, MP-1, P-2. `node chart.mjs "<label>" <trace> <class> ...` takes one triple per panel.
+- In-flight peaks: M 37, MP 153, P 1,362.
+
+With pre-transform, fetches return in ~0.1 ms (p50) because the server transformed the module before the request. The transforms themselves aren't in the trace.
+
+The step at ~1.3 s is `src/lib/server/content.ts`: an eager glob that statically imports ~1,250 content files as `?url`. P requests them all within 10 ms of receiving it.

@@ -65,6 +65,8 @@ fs.writeFileSync(
 console.log(
   side,
   page,
+  'pre',
+  trace.pre,
   'status',
   r.status,
   'cold',
