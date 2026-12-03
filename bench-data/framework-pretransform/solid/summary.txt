@@ -1,0 +1,35 @@
+# immediate: first request right after "ready" (rounds 1-5)
+
+/: excluded 0
+  off n=5 cold ms med 5933 (5905,5933,6022,5961,5905) ready 1150 rss MiB 808 transforms {"ssr":242,"nitro":54} fetches {"ssr":1642,"nitro":82}
+  off2 n=5 cold ms med 5897 (5497,5897,5925,6015,5494) ready 1267 rss MiB 811 transforms {"ssr":242,"nitro":54} fetches {"ssr":1642,"nitro":82}
+  on n=5 cold ms med 4357 (4468,3973,4571,3993,4357) ready 1219 rss MiB 824 transforms {"ssr":244,"nitro":54} fetches {"ssr":1615,"nitro":79}
+  cold on/off 0.738 (0.670-0.759); off2/off 0.984 (0.930-1.009); on faster beyond |off2/off-1| in 5/5
+  rss on/off 1.020 (0.990-1.035); off2/off 1.007 (0.984-1.012)
+  ready on/off 1.036 (0.988-1.145); off2/off 1.082 (1.032-1.137)
+
+/concepts/signals: excluded 0
+  off n=5 cold ms med 6333 (6333,5992,6401,6365,5843) ready 1219 rss MiB 843 transforms {"ssr":242,"nitro":54} fetches {"ssr":1639,"nitro":82}
+  off2 n=5 cold ms med 6334 (6315,6334,7149,6319,6352) ready 1206 rss MiB 854 transforms {"ssr":242,"nitro":54} fetches {"ssr":1639,"nitro":82}
+  on n=5 cold ms med 4869 (4910,4897,4869,4777,4330) ready 1245 rss MiB 865 transforms {"ssr":244,"nitro":54} fetches {"ssr":1612,"nitro":79}
+  cold on/off 0.761 (0.741-0.817); off2/off 1.057 (0.993-1.117); on faster beyond |off2/off-1| in 5/5
+  rss on/off 1.029 (1.008-1.050); off2/off 1.012 (0.999-1.024)
+  ready on/off 1.018 (0.861-1.120); off2/off 0.995 (0.945-1.030)
+
+# delay10s: first request 10s after "ready" (BENCH_DELAY_MS=10000, rounds 1-5)
+
+/: excluded 0
+  off n=5 cold ms med 388 (383,391,419,388,363) ready 1181 rss MiB 803 transforms {"ssr":242,"nitro":54} fetches {"ssr":1642,"nitro":79}
+  off2 n=5 cold ms med 398 (358,363,400,406,398) ready 1136 rss MiB 807 transforms {"ssr":242,"nitro":54} fetches {"ssr":1642,"nitro":79}
+  on n=5 cold ms med 433 (453,448,433,433,378) ready 1167 rss MiB 822 transforms {"ssr":244,"nitro":54} fetches {"ssr":1620,"nitro":79}
+  cold on/off 1.116 (1.033-1.183); off2/off 0.955 (0.928-1.096); on faster beyond |off2/off-1| in 0/5
+  rss on/off 1.024 (1.000-1.029); off2/off 1.004 (0.977-1.023)
+  ready on/off 1.015 (0.869-1.146); off2/off 0.983 (0.953-1.060)
+
+/concepts/signals: excluded 0
+  off n=5 cold ms med 797 (758,772,817,813,797) ready 1107 rss MiB 840 transforms {"ssr":242,"nitro":54} fetches {"ssr":1639,"nitro":79}
+  off2 n=5 cold ms med 769 (855,769,742,807,751) ready 1121 rss MiB 834 transforms {"ssr":242,"nitro":54} fetches {"ssr":1639,"nitro":79}
+  on n=5 cold ms med 809 (820,916,809,762,752) ready 1166 rss MiB 861 transforms {"ssr":244,"nitro":54} fetches {"ssr":1612,"nitro":79}
+  cold on/off 0.990 (0.937-1.187); off2/off 0.993 (0.908-1.128); on faster beyond |off2/off-1| in 1/5
+  rss on/off 1.025 (0.995-1.045); off2/off 0.987 (0.984-1.006)
+  ready on/off 1.053 (0.939-1.146); off2/off 0.998 (0.947-1.077)
