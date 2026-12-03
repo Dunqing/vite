@@ -42,3 +42,7 @@ Keep the Vite proposal unchanged. For Vitest:
   - compare with the classic runner plus prefetch on the same suite, so the baseline is not today's serial runner.
 
 The optional svelte.dev run on main vs #12149 was skipped. The harness targets Vitest 4.1 (dist patches), #12149 is 5.2-beta with a new opt-in loader, and porting the harness and building Vitest would exceed the 45-minute budget. So this document makes no measured claim about #12149's speed.
+
+## Follow-up: Rolldown instead of a JavaScript loader
+
+A prototype runs Vitest's node environment as a Vite bundled environment (`isBundled`, Rolldown's dev engine and runtime) on the svelte.dev suite (`bench-data/vitest-rolldown-bundled`). Module load per file: classic 962 ms, runner prefetch 656 ms, bundled 523 ms; both gains are beyond A/A in 5/5 rounds. But the bundled side fails 3 more tests: `import.meta.url` points at the chunk, and `vi.resetModules()` doesn't re-run modules kept in Rolldown's registry. It also needed a Vitest patch (pass `__rolldown_runtime__`), a per-chunk `ssrTransform` cache in Vite (rolldown/rolldown#8376), and hand-written externals. Mocks weren't tested. So Rolldown can supply the analysis and linking #12149 writes by hand, and it is faster here. Per-module `import.meta`, a module-registry reset, and mock hooks in Rolldown's dev runtime are the missing pieces.

@@ -1,0 +1,32 @@
+--- chunks/startVitestModuleRunner.bRl2_oI_.js.rr-orig	2026-12-03 12:37:33.037179795 +0000
++++ chunks/startVitestModuleRunner.bRl2_oI_.js	2026-12-03 12:37:33.037179795 +0000
+@@ -485,7 +485,8 @@
+ 			hmr: false,
+ 			evaluatedModules,
+ 			sourcemapInterceptor: "prepareStackTrace",
+-			createImportMeta: vitestOptions.createImportMeta
++			createImportMeta: vitestOptions.createImportMeta,
++			rolldownRuntime: process.env.VITEST_ROLLDOWN_RUNTIME === "1" /*rr4*/
+ 		}, options.evaluator);
+ 		this.vitestOptions = vitestOptions;
+ 		this._callstacks = callstacks;
+--- module-evaluator.js.rr-orig	2026-12-03 12:37:33.038547851 +0000
++++ module-evaluator.js	2026-12-03 12:37:33.038547851 +0000
+@@ -174,7 +174,8 @@
+ 			ssrImportKey,
+ 			ssrDynamicImportKey,
+ 			ssrExportAllKey,
+-			"__vite_ssr_exportName__"
++			"__vite_ssr_exportName__",
++			"__rolldown_runtime__" /*rr4*/
+ 		];
+ 		const cjsGlobals = this._createCJSGlobals(context, module, span);
+ 		argumentsList.push(
+@@ -215,6 +216,7 @@
+ 					configurable: true,
+ 					get: getter
+ 				})),
++				context.__rolldown_runtime__ /*rr4*/,
+ 				cjsGlobals.__filename,
+ 				cjsGlobals.__dirname,
+ 				cjsGlobals.module,

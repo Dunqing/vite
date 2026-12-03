@@ -1,0 +1,39 @@
+diff --git a/packages/vite/src/node/ssr/fetchModule.ts b/packages/vite/src/node/ssr/fetchModule.ts
+index f051cf9..7e01079 100644
+--- a/packages/vite/src/node/ssr/fetchModule.ts
++++ b/packages/vite/src/node/ssr/fetchModule.ts
+@@ -136,6 +136,8 @@ export async function fetchModule(
+   }
+ }
+ 
++const ssrChunkCache = new Map<string, ReturnType<typeof ssrTransform>>()
++
+ async function fetchBundledModule(
+   environment: DevEnvironment,
+   bundledDev: BundledDev,
+@@ -251,12 +253,19 @@ async function fetchBundledModule(
+   // TODO: this should be done in rolldown, there is already a function for it
+   // output.format = 'module-runner'
+   // See https://github.com/rolldown/rolldown/issues/8376
+-  const ssrResult = await ssrTransform(
+-    result.code,
+-    map ? JSON.parse(map) : null,
+-    result.file!,
+-    result.code,
+-  )
++  // prototype: a chunk's code only changes on a rebuild, so transform each chunk source once
++  const source = code.toString()
++  let pending = ssrChunkCache.get(source)
++  if (!pending) {
++    pending = ssrTransform(
++      result.code,
++      map ? JSON.parse(map) : null,
++      result.file!,
++      result.code,
++    )
++    ssrChunkCache.set(source, pending)
++  }
++  const ssrResult = await pending
+   if (!ssrResult) {
+     throw new Error(`[vite] cannot apply ssr transform to '${url}'.`)
+   }
