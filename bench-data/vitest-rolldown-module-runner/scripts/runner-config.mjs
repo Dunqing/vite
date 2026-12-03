@@ -43,7 +43,11 @@ export function runner(base, root) {
       external,
       experimental: {
         ...ro.experimental,
-        devMode: { lazy: true, moduleRunner: true },
+        devMode: {
+          lazy: true,
+          moduleRunner: true,
+          lazyEvaluation: process.env.ROLLDOWN_LAZY_EVALUATION === '1',
+        },
       },
     },
   }

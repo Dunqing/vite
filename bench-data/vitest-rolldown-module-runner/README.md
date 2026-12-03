@@ -86,3 +86,28 @@ Test results were identical in every round on each side. Memory was not measured
 **Known gap.** Vitest takes the importer of `vi.mock` from the stack before source maps apply, so inside a payload it is the payload file. The patch resolves those calls from the current test file. That is right for `vi.mock` in a test file, hoisted or not, but not for a relative `vi.mock` path in an imported helper module. A fix would have Vitest's hoist transform pass the importer explicitly.
 
 No mock-heavy suite has been benchmarked yet.
+
+## Lazy evaluation (L)
+
+`experimental.devMode.lazyEvaluation` with the module runner: a module whose static closure has no side effects, no CommonJS, no top-level await and no synthesized exports runs when one of its exports is first read. This is like vitest#12149, but with Rolldown's statement analysis.
+
+Same harness, 2026-12-03, about 16:05–16:12 UTC, on the same Rolldown build plus `6da4dc46` (release binding). Sides: C, C2, P, N, and L (`ROLLDOWN_LAZY_EVALUATION=1`). Data: `runs-lazy-evaluation/`.
+
+| Side                             | Wall s mean (min–max) | Load ms/file | svelte.dev tests failed |
+| -------------------------------- | --------------------- | ------------ | ----------------------- |
+| C classic                        | 7.38 (6.75–8.08)      | 842          | 3                       |
+| C2 classic (A/A)                 | 6.82 (6.50–7.45)      | 833          | 3                       |
+| P runner prefetch                | 6.38 (5.91–6.70)      | 608          | 3                       |
+| N module runner                  | 5.57 (5.13–6.18)      | 318          | 3                       |
+| L module runner, lazy evaluation | 5.04 (4.57–5.60)      | 331          | 3                       |
+
+**L is not established as faster than N.**
+
+- Load per file, L−N: +25, +63, −20, +3, −3 ms per round. That is within the A/A spread (−118 to +56).
+- Wall, L−N: −1.16, +0.02, −0.83, −0.81, +0.15 s, mixed in sign.
+
+**Why there is little to gain.** In the svelte.dev and site-kit payloads, 40 of 262 modules qualified. They are mostly small Svelte compiler helpers that run anyway. Most modules have side effects by Rolldown's conservative analysis, or import one that does. Externals load natively, so they are outside the question.
+
+**N in this run.** N is again ahead of every other side, in every round: −429 to −671 ms load per file vs C, and −203 to −386 ms vs P.
+
+Test results are the same on every side and in every round. L also passes the mock fixture (7/7).

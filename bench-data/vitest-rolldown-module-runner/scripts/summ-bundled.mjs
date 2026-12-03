@@ -28,7 +28,8 @@ const fmt = (x, d = 0) => x.toFixed(d)
 console.log(
   '| side | wall s mean (min–max) | load ms/file | svelte.dev | repl | site-kit | tests (svelte.dev; repl; site-kit) |\n| --- | --- | --- | --- | --- | --- | --- |',
 )
-for (const s of ['C', 'C2', 'P', 'B', 'N']) {
+const sides = [...new Set(runs.map((r) => r.side))]
+for (const s of sides) {
   const w = rounds.map((l) => get(l, s).wallMs / 1000),
     L = rounds.map((l) => load(l, s))
   const m = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -44,7 +45,7 @@ for (const s of ['C', 'C2', 'P', 'B', 'N']) {
 console.log(
   '\n| pair | wall s per round | mean | load ms/file per round | mean |\n| --- | --- | --- | --- | --- |',
 )
-for (const s of ['C2', 'P', 'B', 'N']) {
+for (const s of sides.filter((x) => x !== 'C')) {
   const dw = rounds.map((l) => (get(l, s).wallMs - get(l, 'C').wallMs) / 1000),
     dl = rounds.map((l) => load(l, s).all - load(l, 'C').all)
   const m = (a) => a.reduce((x, y) => x + y, 0) / a.length,
@@ -60,5 +61,5 @@ const same = (s) =>
       .map((r) => r.pkgs.map((p) => p.tests).join(';')),
   ).size === 1
 console.log(
-  `\nTest results identical across rounds: C ${same('C')}, C2 ${same('C2')}, P ${same('P')}, B ${same('B')}, N ${same('N')}`,
+  `\nTest results identical across rounds: ${sides.map((x) => `${x} ${same(x)}`).join(', ')}`,
 )
