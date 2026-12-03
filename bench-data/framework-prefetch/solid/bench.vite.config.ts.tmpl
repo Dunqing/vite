@@ -9,7 +9,11 @@ const fetches: Record<string, number> = {}
 const bench: Plugin = {
   name: 'bench',
   enforce: 'post',
-  config: () => (on ? { server: { preTransformRequests: true } } : undefined),
+  // One dep-optimizer cache per side: a cache shared across builds is re-optimized after every switch.
+  config: () => ({
+    ...(process.env.BENCH_SIDE ? { cacheDir: `node_modules/.vite-bench-${process.env.BENCH_SIDE}` } : {}),
+    ...(on ? { server: { preTransformRequests: true } } : {}),
+  }),
   transform(_c, id) { (transforms[this.environment.name] ??= new Set()).add(id) },
   configureServer(server) {
     for (const [name, env] of Object.entries(server.environments) as any) {
