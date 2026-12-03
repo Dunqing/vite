@@ -5,6 +5,7 @@
 // 3. vi.resetModules also resets that runner
 // 4. Vite's stack trace interceptor maps positions in payloads with the runner's source maps
 // 5. the reporter's code frame: files the Rolldown engine transformed are not in Vite's module graph
+// 6. vi.mock / vi.doMock / vi.importActual / vi.importMock through the runner (VitestRolldownRunner)
 //   node patch-vitest4-rolldown-module-runner.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -23,6 +24,9 @@ const runnerChunk = find('class VitestModuleRunner extends')
 const reporter = find(
   '// we are checking that this module was processed by us at one point',
 )
+const rolldownImportFileSource = fs
+  .readFileSync(new URL('./vitest-rolldown-runner.js', import.meta.url), 'utf8')
+  .trim()
 const edits = [
   [
     cli,
@@ -49,21 +53,7 @@ const edits = [
   [
     test,
     'class TestRunner {',
-    `async function rolldownImportFile(testRunner, filepath) { /*rmr4*/
-\tconst { ModuleRunner } = await import(process.env.ROLLDOWN_MODULE_RUNNER_PATH);
-\tconst state = testRunner.workerState;
-\tconst environment = testRunner.viteEnvironment;
-\tconst runner = new ModuleRunner({
-\t\troot: process.cwd(),
-\t\tclientId: \`vitest-\${process.pid}-\${Math.random().toString(36).slice(2)}\`,
-\t\ttransport: {
-\t\t\tfetchPayload: (proxyId, clientId) => state.rpc.rolldownRunnerFetch(environment, proxyId, clientId),
-\t\t\tpayloadDelivered: (filename) => state.rpc.rolldownRunnerDelivered(environment, filename)
-\t\t}
-\t});
-\tglobalThis.__vitestRolldownRunner = runner;
-\treturn runner.import(filepath);
-}
+    `${rolldownImportFileSource}
 class TestRunner {`,
   ],
   [

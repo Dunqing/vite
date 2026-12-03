@@ -1,5 +1,5 @@
---- cli-api.BfdDOPPI.js.rmr-orig	2026-12-03 15:47:54.198969357 +0000
-+++ cli-api.BfdDOPPI.js	2026-12-03 15:47:54.198969357 +0000
+--- cli-api.BfdDOPPI.js.rmr-orig	2026-12-03 15:57:04.653425371 +0000
++++ cli-api.BfdDOPPI.js	2026-12-03 15:57:04.653425371 +0000
 @@ -2667,7 +2667,19 @@
  	};
  	if (project.config.dumpDir && !existsSync(project.config.dumpDir)) mkdirSync(project.config.dumpDir, { recursive: true });
@@ -20,8 +20,8 @@
  		async fetch(url, importer, environmentName, options, otelCarrier) {
  			const environment = project.vite.environments[environmentName];
  			if (!environment) throw new Error(`The environment ${environmentName} was not defined in the Vite config.`);
---- test.DNmyFkvJ.js.rmr-orig	2026-12-03 15:47:54.205475722 +0000
-+++ test.DNmyFkvJ.js	2026-12-03 15:47:54.205475722 +0000
+--- test.DNmyFkvJ.js.rmr-orig	2026-12-03 15:57:04.659110827 +0000
++++ test.DNmyFkvJ.js	2026-12-03 15:57:04.659110827 +0000
 @@ -3653,6 +3653,7 @@
  		},
  		resetModules() {
@@ -30,16 +30,79 @@
  			return utils;
  		},
  		async dynamicImportSettled() {
-@@ -4267,6 +4268,21 @@
+@@ -4267,6 +4268,114 @@
  	}
  }
  
-+async function rolldownImportFile(testRunner, filepath) { /*rmr4*/
++// Inserted into Vitest's test runner chunk by patch-vitest4-rolldown-module-runner.mjs. /*rmr4*/
++// Test files are imported through Rolldown's ModuleRunner, one per test file. Mocks come from
++// Vitest's own mocker: before a graph runs, `beforeRun` resolves the queued mocks and builds the
++// exports of every mocked module that is about to run, and `initModule` serves them.
++async function rolldownImportFile(testRunner, filepath) {
 +	const { ModuleRunner } = await import(process.env.ROLLDOWN_MODULE_RUNNER_PATH);
++	const nodePath = await import('node:path');
 +	const state = testRunner.workerState;
 +	const environment = testRunner.viteEnvironment;
-+	const runner = new ModuleRunner({
-+		root: process.cwd(),
++	const mocker = testRunner.moduleRunner.mocker;
++	const root = process.cwd();
++	class VitestRolldownRunner extends ModuleRunner {
++		mocked = new Map();
++		// the id Vitest's mocker knows a module by: the resolved file of a bundled module, the id of an external
++		fileOf(id) {
++			// Vitest's mocker drops the `node:` prefix of builtins
++			if (this.externals.has(id)) return id.startsWith('node:') ? id.slice(5) : id;
++			return nodePath.resolve(root, id);
++		}
++		idOf(file) {
++			return this.externals.has(file) || !nodePath.isAbsolute(file) ? file : this.toStableId(file);
++		}
++		async beforeRun(ids) {
++			if (!mocker) return;
++			await mocker.resolveMocks();
++			for (const id of new Set([...ids, ...this.externals.keys()])) {
++				if (this.moduleCache.has(id)) continue;
++				const mock = mocker.getDependencyMock(this.fileOf(id));
++				if (mock) this.mocked.set(id, await this.createMock(id, mock));
++				else this.mocked.delete(id);
++			}
++		}
++		async createMock(id, mock) {
++			if (mock.type === 'manual') return mocker.callFunctionMock(this.fileOf(id), this.fileOf(id), mock);
++			if (mock.type === 'redirect') return this.import(mock.redirect);
++			return this.automock(this.actual(id), mock.type);
++		}
++		automock(actual, type) {
++			const Object = mocker.primitives.Object;
++			const exports = Object.create(null);
++			Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module', configurable: true, writable: true });
++			mocker.mockObject(actual, exports, type);
++			return exports;
++		}
++		// the module itself, not its mock: its factory runs again under another id
++		actual(id) {
++			if (this.externals.has(id)) return this.externals.get(id);
++			const actualId = `${id}?vitest_actual`;
++			if (!this.moduleCache.has(actualId)) {
++				const factory = this.factories.get(id);
++				if (!factory) throw new Error(`[vitest] ${id} is not in the module graph of this test file`);
++				factory(actualId);
++			}
++			return this.loadExports(actualId);
++		}
++		initModule(id) {
++			if (this.mocked.has(id) && !this.moduleCache.has(id)) {
++				this.registerModule(id, { exports: this.mocked.get(id) });
++				return this.loadExports(id);
++			}
++			return super.initModule(id);
++		}
++		reset() {
++			super.reset();
++			for (const id of [...this.moduleCache.keys()]) if (id.endsWith('?vitest_actual')) this.removeModuleCache(id);
++		}
++	}
++	const runner = new VitestRolldownRunner({
++		root,
 +		clientId: `vitest-${process.pid}-${Math.random().toString(36).slice(2)}`,
 +		transport: {
 +			fetchPayload: (proxyId, clientId) => state.rpc.rolldownRunnerFetch(environment, proxyId, clientId),
@@ -47,12 +110,42 @@
 +		}
 +	});
 +	globalThis.__vitestRolldownRunner = runner;
++	// Vitest takes the importer of `vi.mock` from the stack, before source maps: inside a payload it is
++	// the payload file. `vi.mock` is called from the test file (hoisted or not), so resolve from there.
++	const mockerOptions = mocker?.options;
++	if (mockerOptions && !mockerOptions.__rolldownResolveId) {
++		const resolveId = mockerOptions.resolveId;
++		mockerOptions.__rolldownResolveId = resolveId;
++		mockerOptions.resolveId = (rawId, importer) => {
++			const current = globalThis.__vitestRolldownRunner;
++			if (current?.sourceMaps.has(importer)) importer = current.testFile;
++			return resolveId(rawId, importer);
++		};
++	}
++	runner.testFile = filepath;
++	if (mocker) {
++		mocker.importActual = async (rawId, importer) => {
++			const { id: file } = await mocker.resolveId(rawId, importer);
++			return runner.actual(runner.idOf(file));
++		};
++		mocker.importMock = async (rawId, importer) => {
++			const { id: file } = await mocker.resolveId(rawId, importer);
++			const id = runner.idOf(file);
++			await mocker.resolveMocks();
++			const mock = mocker.getDependencyMock(file);
++			if (mock?.type === 'manual') return mocker.callFunctionMock(file, file, mock);
++			if (mock?.type === 'redirect') return runner.import(mock.redirect);
++			const redirect = mocker.findMockRedirect(file, false);
++			if (redirect) return runner.import(redirect);
++			return runner.automock(runner.actual(id), mock?.type ?? 'automock');
++		};
++	}
 +	return runner.import(filepath);
 +}
  class TestRunner {
  	snapshotClient = getSnapshotClient();
  	workerState = getWorkerState();
-@@ -4288,6 +4304,7 @@
+@@ -4288,6 +4397,7 @@
  			const moduleNode = this.workerState.evaluatedModules.getModuleById(filepath);
  			if (moduleNode) this.workerState.evaluatedModules.invalidateModule(moduleNode);
  		}
@@ -60,8 +153,8 @@
  		return this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`, { attributes: { "code.file.path": filepath } }, () => {
  			if (!this.viteModuleRunner) filepath = `${filepath}?vitest=${Date.now()}`;
  			return this.moduleRunner.import(filepath);
---- startVitestModuleRunner.bRl2_oI_.js.rmr-orig	2026-12-03 15:47:54.207031118 +0000
-+++ startVitestModuleRunner.bRl2_oI_.js	2026-12-03 15:47:54.207031118 +0000
+--- startVitestModuleRunner.bRl2_oI_.js.rmr-orig	2026-12-03 15:57:04.661303056 +0000
++++ startVitestModuleRunner.bRl2_oI_.js	2026-12-03 15:57:04.661303056 +0000
 @@ -484,7 +484,7 @@
  			transport,
  			hmr: false,
@@ -71,8 +164,8 @@
  			createImportMeta: vitestOptions.createImportMeta,
  			rolldownRuntime: process.env.VITEST_ROLLDOWN_RUNTIME === "1" /*rr4*/
  		}, options.evaluator);
---- index.UpGiHP7g.js.rmr-orig	2026-12-03 15:47:54.207623615 +0000
-+++ index.UpGiHP7g.js	2026-12-03 15:47:54.207623615 +0000
+--- index.UpGiHP7g.js.rmr-orig	2026-12-03 15:57:04.661961909 +0000
++++ index.UpGiHP7g.js	2026-12-03 15:57:04.661961909 +0000
 @@ -1757,9 +1757,9 @@
  	const nearest = error instanceof TypeCheckError ? error.stacks[0] : stacks.find((stack) => {
  		// we are checking that this module was processed by us at one point

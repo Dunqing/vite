@@ -1,0 +1,143 @@
+From 6d3d9d0584875d1f058245c34be3025c68ca447f Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 3 Dec 2026 15:57:55 +0000
+Subject: [PATCH 3/3] feat(dev): let a module runner prepare modules before
+ they run
+
+ModuleRunner#beforeRun(ids) is awaited after a graph's payload arrives and before its modules run, so a test runner can build mock exports from async factories; initModule itself is synchronous.
+---
+ .../src/runtime/module-runner.js              | 59 +++++++++++++++++++
+ internal-docs/module-runner/design.md         |  2 +-
+ .../tests/dev/dev-module-runner.test.ts       | 19 +++++-
+ 3 files changed, 76 insertions(+), 4 deletions(-)
+
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index bfa0ae80..37e18bcb 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -71,6 +71,65 @@ export class ModuleRunner extends DevRuntime {
+     return exports;
+   }
+ 
++  /** @type {Map<string, Promise<unknown>>} */
++  #loadingChunks = new Map();
++
++  /**
++   * Like `DevRuntime#requestLazy`, and `beforeRun` gets the modules that are about to run for
++   * the first time before any of them runs.
++   * @param {string} id
++   * @param {string} proxyModuleId
++   * @param {boolean | 0 | 1} [isNodeMode]
++   * @returns {Promise<any>}
++   * @override
++   */
++  async requestLazy(id, proxyModuleId, isNodeMode) {
++    if (!this.moduleCache.has(id) && !this.lazyRequests.has(id)) {
++      if (!this.isRunnableHere(id)) {
++        let loading = this.#loadingChunks.get(proxyModuleId);
++        if (!loading) {
++          loading = this.loadLazyChunk(proxyModuleId).finally(() =>
++            this.#loadingChunks.delete(proxyModuleId),
++          );
++          this.#loadingChunks.set(proxyModuleId, loading);
++        }
++        await loading;
++      }
++      await this.beforeRun(this.modulesToRun(id));
++    }
++    return super.requestLazy(id, proxyModuleId, isNodeMode);
++  }
++
++  /**
++   * The modules that running `id` runs for the first time: its static closure without the
++   * modules that ran already.
++   * @param {string} id
++   * @returns {string[]}
++   */
++  modulesToRun(id) {
++    const seen = new Set([id]);
++    const queue = [id];
++    for (const current of queue) {
++      if (this.moduleCache.has(current)) continue;
++      for (const dep of this.staticImports.get(current)?.edges ?? []) {
++        if (!seen.has(dep)) {
++          seen.add(dep);
++          queue.push(dep);
++        }
++      }
++    }
++    return queue.filter((current) => !this.moduleCache.has(current));
++  }
++
++  /**
++   * Called before the modules of `ids` run for the first time (after their payload arrived),
++   * so a subclass can prepare replacements asynchronously, for example mocks whose factories
++   * are async. `initModule` itself is synchronous.
++   * @param {string[]} _ids
++   * @returns {void | Promise<void>}
++   */
++  beforeRun(_ids) {}
++
+   /**
+    * @param {string} file
+    */
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index d8a9b842..84c50d4e 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -12,7 +12,7 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ 2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** A payload runs under `<dir>/<filename>`, where `dir` is the directory the bundler would write it to, so the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+-5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides, `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+ 
+ ## Unresolved Questions
+ 
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index e5684938..9168d2a8 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -139,7 +139,7 @@ test(
+         // The shape Vitest's mock hoisting produces: mocks first, then the imports as
+         // `await import()`, so the mocks are registered before the modules run.
+         'mocked.test.js': `
+-          __mock('greet.js', () => ({ greet: (n) => 'mocked ' + n }));
++          __mock('greet.js', async () => ({ greet: (n) => 'mocked ' + n }));
+           __mock('node:fs', () => ({ existsSync: () => 'fake' }));
+           const { useBoth } = await import('./uses.js');
+           const actual = __importActual('greet.js');
+@@ -158,9 +158,20 @@ test(
+ 
+     class MockingRunner extends ModuleRunner {
+       mocks = new Map<string, () => any>();
++      prepared = new Map<string, any>();
++      beforeRunCalls: string[][] = [];
++      // Mock factories may be async: build their exports before the modules run.
++      override async beforeRun(ids: string[]) {
++        this.beforeRunCalls.push(ids);
++        for (const id of [...ids, ...this.externals.keys()]) {
++          const mock = this.mocks.get(id);
++          if (mock && !this.moduleCache.has(id)) this.prepared.set(id, await mock());
++        }
++      }
+       override initModule(id: string) {
+-        const mock = this.mocks.get(id);
+-        if (mock && !this.moduleCache.has(id)) this.registerModule(id, { exports: mock() });
++        if (this.prepared.has(id) && !this.moduleCache.has(id)) {
++          this.registerModule(id, { exports: this.prepared.get(id) });
++        }
+         return super.initModule(id);
+       }
+       importActual(id: string) {
+@@ -186,5 +197,7 @@ test(
+     expect(out).toEqual({ greeting: 'mocked m', exists: 'fake', actual: 'hello x' });
+     // The test file's `await import()` is a lazy boundary: a second payload.
+     expect(payloads).toHaveLength(2);
++    // `beforeRun` saw the modules of each graph before they ran.
++    expect(runner.beforeRunCalls).toEqual([['mocked.test.js'], ['uses.js', 'greet.js']]);
+   },
+ );
+-- 
+2.43.0
+

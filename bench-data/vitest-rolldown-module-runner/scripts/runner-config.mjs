@@ -8,14 +8,18 @@ import { builtinModules } from 'node:module'
 import path from 'node:path'
 const builtins = new Set(builtinModules)
 export function runner(base, root) {
-  const tests = globSync('**/*.{test,spec}.?(c|m)[jt]s?(x)', {
-    cwd: root,
-    exclude: (f) =>
-      f === 'node_modules' ||
-      f === '.git' ||
-      f === 'dist' ||
-      f === '.svelte-kit',
-  }).map((f) => path.join(root, f))
+  // test files, and the __mocks__ files a `vi.mock` redirect imports
+  const tests = globSync(
+    ['**/*.{test,spec}.?(c|m)[jt]s?(x)', '**/__mocks__/**/*.?(c|m)[jt]s?(x)'],
+    {
+      cwd: root,
+      exclude: (f) =>
+        f === 'node_modules' ||
+        f === '.git' ||
+        f === 'dist' ||
+        f === '.svelte-kit',
+    },
+  ).map((f) => path.join(root, f))
   const entry = path.join(root, '.vitest-rolldown-entry.js')
   writeFileSync(
     entry,

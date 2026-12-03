@@ -53,7 +53,7 @@ Test results were identical in every round on each side. Memory was not measured
 - no `import.meta.env` / `import.meta.vitest`;
 - no coverage hooks;
 - no watch mode;
-- `vi.mock` is not wired to the runner. svelte.dev uses no mocks; the Rolldown tests cover mocking through a runner subclass.
+- `vi.mock` was not wired to the runner in this run (svelte.dev uses no mocks); it is now, see Mocks below.
 
 ## Setup
 
@@ -69,3 +69,20 @@ Test results were identical in every round on each side. Memory was not measured
 - **App:** sveltejs/svelte.dev `7fb7bc77f670eab419ca992eccc2b8d7b01138f6`, with the 3 projects' `vitest run` run one after another.
 - **Order:** warm-up round r0 (discarded), then 5 rotated rounds. The fs module cache is off; the pool is forks.
 - **Measures:** load per file = setup + collect (`scripts/phase.mjs`); wall = the sum of the 3 processes.
+
+## Mocks (added after the run above)
+
+**How it works.** The runner subclass in the Vitest patch (`scripts/vitest-rolldown-runner.js`) asks Vitest's own mocker. Rolldown's `ModuleRunner#beforeRun(ids)` is awaited after a graph's payload arrives and before its modules run. The subclass then resolves the queued mocks and builds the exports of every module about to run that has a mock:
+
+- manual: Vitest's `callFunctionMock`;
+- automock and autospy: `mockObject` over the actual module, from its factory run under another id;
+- redirect: the `__mocks__` file, through the runner;
+- bundled modules and externals alike.
+
+`initModule` serves the mocks. `vi.importActual` and `vi.importMock` go through the runner. Vitest's mock hoisting works as is: the hoisted imports are `await import()`, which is a lazy boundary.
+
+**Verified on `mock-fixture/`** (5 files, 7 tests): manual mocks of a bundled module, `node:fs` and a package (`marked`), a `__mocks__` redirect, `importOriginal`, automock, `vi.hoisted`, `vi.doMock` + `import()`, `vi.resetModules`, `vi.importActual`, and `vi.importMock`. 7/7 pass under the classic runner and under N; N without the mock wiring passed 1/7.
+
+**Known gap.** Vitest takes the importer of `vi.mock` from the stack before source maps apply, so inside a payload it is the payload file. The patch resolves those calls from the current test file. That is right for `vi.mock` in a test file, hoisted or not, but not for a relative `vi.mock` path in an imported helper module. A fix would have Vitest's hoist transform pass the importer explicitly.
+
+No mock-heavy suite has been benchmarked yet.

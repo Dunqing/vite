@@ -1,6 +1,6 @@
 # Rolldown module runner prototype
 
-Two commits on rolldown/rolldown `cabdc773`, local branch `feat/dev-module-runner` (`980aae23` the runner, `0f1a2435` payload source maps). Vitest integration and benchmark: `bench-data/vitest-rolldown-module-runner`. The design is in `internal-docs/module-runner/design.md` in the commits. Apply them with:
+Three commits on rolldown/rolldown `cabdc773`, local branch `feat/dev-module-runner` (`980aae23` the runner, `0f1a2435` payload source maps, `6d3d9d05` the `beforeRun` hook for mocks). Vitest integration and benchmark: `bench-data/vitest-rolldown-module-runner`. The design is in `internal-docs/module-runner/design.md` in the commits. Apply them with:
 
 ```sh
 git -C <rolldown checkout> checkout -b feat/dev-module-runner cabdc773
