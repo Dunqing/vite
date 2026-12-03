@@ -3,6 +3,8 @@
 // 1. server RPC: rolldownRunnerFetch / rolldownRunnerDelivered on the environment's bundled dev engine
 // 2. TestRunner.importFile: test files (not setup files) go through a ModuleRunner per test file
 // 3. vi.resetModules also resets that runner
+// 4. Vite's stack trace interceptor maps positions in payloads with the runner's source maps
+// 5. the reporter's code frame: files the Rolldown engine transformed are not in Vite's module graph
 //   node patch-vitest4-rolldown-module-runner.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,6 +19,10 @@ const find = (needle) =>
     )
 const cli = find('function createMethodsRPC(project, methodsOptions = {})')
 const test = find('class TestRunner {')
+const runnerChunk = find('class VitestModuleRunner extends')
+const reporter = find(
+  '// we are checking that this module was processed by us at one point',
+)
 const edits = [
   [
     cli,
@@ -28,7 +34,7 @@ const edits = [
 \t\t\tconst engine = await rolldownEngine(environmentName);
 \t\t\tif (!rolldownClients.has(clientId)) { rolldownClients.add(clientId); await engine.registerClient(clientId); }
 \t\t\tconst out = await engine.compileEntry(proxyId, clientId);
-\t\t\treturn { code: out.code, filename: out.filename };
+\t\t\tconst config = project.vite.environments[environmentName].config;\n\t\t\treturn { code: out.code, filename: out.filename, map: out.sourcemap, dir: resolve(config.root, config.build.outDir) };
 \t\t},
 \t\tasync rolldownRunnerDelivered(environmentName, filename) { /*rmr4*/
 \t\t\tawait (await rolldownEngine(environmentName)).notifyPayloadDelivered(filename);
@@ -59,6 +65,21 @@ const edits = [
 \treturn runner.import(filepath);
 }
 class TestRunner {`,
+  ],
+  [
+    runnerChunk,
+    '\t\t\tsourcemapInterceptor: "prepareStackTrace",',
+    '\t\t\tsourcemapInterceptor: process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" ? { retrieveSourceMap: (file) => globalThis.__vitestRolldownRunner?.getSourceMap(file) ?? null } : "prepareStackTrace", /*rmr4*/',
+  ],
+  [
+    reporter,
+    '\t\t\treturn [...Object.values(project._vite?.environments || {}), ...Object.values(project.browser?.vite.environments || {})].some((environment) => {',
+    '\t\t\treturn (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && !stack.file.includes("/node_modules/") || [...Object.values(project._vite?.environments || {}), ...Object.values(project.browser?.vite.environments || {})].some((environment) => { /*rmr4*/',
+  ],
+  [
+    reporter,
+    '\t\t\t\treturn [...environment.moduleGraph.getModulesByFile(stack.file)?.values() || []].some((module) => !!module.transformResult);\n\t\t\t}) && existsSync(stack.file);',
+    '\t\t\t\treturn [...environment.moduleGraph.getModulesByFile(stack.file)?.values() || []].some((module) => !!module.transformResult);\n\t\t\t})) && existsSync(stack.file);',
   ],
   [
     test,

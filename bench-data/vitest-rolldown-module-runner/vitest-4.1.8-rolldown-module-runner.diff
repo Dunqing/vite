@@ -1,6 +1,6 @@
---- cli-api.BfdDOPPI.js.rmr-orig	2026-12-03 13:49:26.607421428 +0000
-+++ cli-api.BfdDOPPI.js	2026-12-03 13:49:26.607595429 +0000
-@@ -2667,7 +2667,18 @@
+--- cli-api.BfdDOPPI.js.rmr-orig	2026-12-03 15:47:54.198969357 +0000
++++ cli-api.BfdDOPPI.js	2026-12-03 15:47:54.198969357 +0000
+@@ -2667,7 +2667,19 @@
  	};
  	if (project.config.dumpDir && !existsSync(project.config.dumpDir)) mkdirSync(project.config.dumpDir, { recursive: true });
  	project.vitest.state.metadata[project.name].dumpDir = project.config.dumpDir;
@@ -11,7 +11,8 @@
 +			const engine = await rolldownEngine(environmentName);
 +			if (!rolldownClients.has(clientId)) { rolldownClients.add(clientId); await engine.registerClient(clientId); }
 +			const out = await engine.compileEntry(proxyId, clientId);
-+			return { code: out.code, filename: out.filename };
++			const config = project.vite.environments[environmentName].config;
++			return { code: out.code, filename: out.filename, map: out.sourcemap, dir: resolve(config.root, config.build.outDir) };
 +		},
 +		async rolldownRunnerDelivered(environmentName, filename) { /*rmr4*/
 +			await (await rolldownEngine(environmentName)).notifyPayloadDelivered(filename);
@@ -19,8 +20,8 @@
  		async fetch(url, importer, environmentName, options, otelCarrier) {
  			const environment = project.vite.environments[environmentName];
  			if (!environment) throw new Error(`The environment ${environmentName} was not defined in the Vite config.`);
---- test.DNmyFkvJ.js.rmr-orig	2026-12-03 13:49:26.612939613 +0000
-+++ test.DNmyFkvJ.js	2026-12-03 13:49:26.612939613 +0000
+--- test.DNmyFkvJ.js.rmr-orig	2026-12-03 15:47:54.205475722 +0000
++++ test.DNmyFkvJ.js	2026-12-03 15:47:54.205475722 +0000
 @@ -3653,6 +3653,7 @@
  		},
  		resetModules() {
@@ -59,3 +60,28 @@
  		return this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`, { attributes: { "code.file.path": filepath } }, () => {
  			if (!this.viteModuleRunner) filepath = `${filepath}?vitest=${Date.now()}`;
  			return this.moduleRunner.import(filepath);
+--- startVitestModuleRunner.bRl2_oI_.js.rmr-orig	2026-12-03 15:47:54.207031118 +0000
++++ startVitestModuleRunner.bRl2_oI_.js	2026-12-03 15:47:54.207031118 +0000
+@@ -484,7 +484,7 @@
+ 			transport,
+ 			hmr: false,
+ 			evaluatedModules,
+-			sourcemapInterceptor: "prepareStackTrace",
++			sourcemapInterceptor: process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" ? { retrieveSourceMap: (file) => globalThis.__vitestRolldownRunner?.getSourceMap(file) ?? null } : "prepareStackTrace", /*rmr4*/
+ 			createImportMeta: vitestOptions.createImportMeta,
+ 			rolldownRuntime: process.env.VITEST_ROLLDOWN_RUNTIME === "1" /*rr4*/
+ 		}, options.evaluator);
+--- index.UpGiHP7g.js.rmr-orig	2026-12-03 15:47:54.207623615 +0000
++++ index.UpGiHP7g.js	2026-12-03 15:47:54.207623615 +0000
+@@ -1757,9 +1757,9 @@
+ 	const nearest = error instanceof TypeCheckError ? error.stacks[0] : stacks.find((stack) => {
+ 		// we are checking that this module was processed by us at one point
+ 		try {
+-			return [...Object.values(project._vite?.environments || {}), ...Object.values(project.browser?.vite.environments || {})].some((environment) => {
++			return (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && !stack.file.includes("/node_modules/") || [...Object.values(project._vite?.environments || {}), ...Object.values(project.browser?.vite.environments || {})].some((environment) => { /*rmr4*/
+ 				return [...environment.moduleGraph.getModulesByFile(stack.file)?.values() || []].some((module) => !!module.transformResult);
+-			}) && existsSync(stack.file);
++			})) && existsSync(stack.file);
+ 		} catch {
+ 			return false;
+ 		}

@@ -1,0 +1,147 @@
+From 0f1a24355be60b650dd3ec0f5299e40fe4ce5b5f Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 3 Dec 2026 15:52:08 +0000
+Subject: [PATCH 2/2] feat(dev): map module runner stack traces with payload
+ source maps
+
+---
+ .../src/runtime/module-runner.js              | 33 ++++++++++++++++---
+ internal-docs/module-runner/design.md         |  6 ++--
+ .../tests/dev/dev-module-runner.test.ts       | 18 ++++++++--
+ 3 files changed, 48 insertions(+), 9 deletions(-)
+
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index 29f47d14..bfa0ae80 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -15,7 +15,9 @@ import vm from 'node:vm';
+ import { DevRuntime } from './runtime-extra-dev-common.js';
+ 
+ /**
+- * @typedef {{ code: string, filename?: string }} ModuleRunnerPayload
++ * The payload's `filename` and the `sources` of its `map` are relative to `dir`, the directory the
++ * bundler would write the payload to (its `out_dir`); `dir` defaults to the root.
++ * @typedef {{ code: string, filename?: string, map?: string, dir?: string }} ModuleRunnerPayload
+  * @typedef {{
+  *   fetchPayload(proxyModuleId: string, clientId: string): Promise<ModuleRunnerPayload>,
+  *   payloadDelivered?(filename: string): void | Promise<void>,
+@@ -94,7 +96,7 @@ export class ModuleRunner extends DevRuntime {
+    */
+   async loadLazyChunk(proxyModuleId) {
+     const payload = await this.transport.fetchPayload(proxyModuleId, this.clientId);
+-    await this.evaluatePayload(payload.code, payload.filename);
++    await this.evaluatePayload(payload.code, payload.filename, payload.map, payload.dir);
+     if (payload.filename) await this.transport.payloadDelivered?.(payload.filename);
+     return undefined;
+   }
+@@ -104,15 +106,38 @@ export class ModuleRunner extends DevRuntime {
+    * `registerFactory` registrations, run once.
+    * @param {string} code
+    * @param {string} [filename]
++   * @param {string} [map] the payload's source map (JSON), kept for `getSourceMap`
++   * @param {string} [dir] the directory `filename` and the map's sources are relative to
+    */
+-  evaluatePayload(code, filename = 'rolldown-module-runner-payload.js') {
++  evaluatePayload(code, filename = 'rolldown-module-runner-payload.js', map, dir = this.root) {
++    const file = nodePath.join(dir, filename);
++    if (map) this.sourceMaps.set(file, map);
++    // The wrapper shares the payload's first line, which holds only `registerGraph`, so line and
++    // column positions in the module code match the source map.
+     const fn = vm.runInThisContext(`(async function (__rolldown_runtime__) {${code}\n})`, {
+-      filename: nodePath.join(this.root, filename),
++      filename: file,
+       importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+     });
+     return fn(this);
+   }
+ 
++  /**
++   * Source maps of the evaluated payloads, by the file name their code runs under.
++   * @type {Map<string, string>}
++   */
++  sourceMaps = new Map();
++
++  /**
++   * The source map of a payload, for a stack trace mapper (for example Vite's
++   * `sourcemapInterceptor.retrieveSourceMap`): `{ url, map }` with `map` as JSON text.
++   * @param {string} file
++   * @returns {{ url: string, map: string } | null}
++   */
++  getSourceMap(file) {
++    const map = this.sourceMaps.get(file);
++    return map ? { url: file, map } : null;
++  }
++
+   /**
+    * Load an external before the factories that read it run, and register it under its id.
+    * @param {string} id
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 592dfb4d..d8a9b842 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -10,8 +10,9 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ 
+ 1. **Reuse lazy compilation; add no second payload format.** A lazy chunk already has the shape a runner needs: one payload per graph, per-module factories, a registry gate (`initModule`), and per-client possession tracking, so a second graph leaves out modules the client holds. The flag only changes what a browser payload cannot do on a server. Externals are the first case, and `import.meta` is the second.
+ 2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+-3. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+-4. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides, `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++3. **Stack traces map to the sources.** A payload runs under `<dir>/<filename>`, where `dir` is the directory the bundler would write it to, so the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself.
++4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
++5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides, `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+ 
+ ## Unresolved Questions
+ 
+@@ -21,7 +22,6 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ - **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
+ - **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
+ - **A module id outside the root** has a stable id that `toStableId` does not produce.
+-- **Source maps.** The runner evaluates a payload without its source map, so stack traces point into the payload.
+ 
+ ## Related
+ 
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 788e317f..e5684938 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -37,7 +37,7 @@ async function setup(files: Record<string, string>, entries: string[], onFinishe
+       platform: 'node',
+       experimental: { devMode: { lazy: true, moduleRunner: true } },
+     },
+-    { dir: path.join(dir, 'dist') },
++    { dir: path.join(dir, 'dist'), sourcemap: true },
+     { watch: getDevWatchOptionsForCi() },
+   );
+   onFinished(async () => {
+@@ -51,7 +51,12 @@ async function setup(files: Record<string, string>, entries: string[], onFinishe
+     async fetchPayload(proxyModuleId: string, clientId: string) {
+       const out = await engine.compileEntry(proxyModuleId, clientId);
+       payloads.push(out.code);
+-      return { code: out.code, filename: out.filename };
++      return {
++        code: out.code,
++        filename: out.filename,
++        map: out.sourcemap,
++        dir: path.join(dir, 'dist'),
++      };
+     },
+     payloadDelivered: (filename: string) => engine.notifyPayloadDelivered(filename),
+   };
+@@ -94,6 +99,15 @@ test(
+     expect(a.base).toBe('y.js');
+     expect(a.runs).toBe(1);
+ 
++    // The payload's source map is kept under the file name the payload runs as, with sources
++    // relative to the output directory.
++    const file = [...runner.sourceMaps.keys()][0];
++    expect(path.dirname(file)).toBe(path.join(dir, 'dist'));
++    const { map } = runner.getSourceMap(file)!;
++    const sources = JSON.parse(map).sources.map((s: string) => path.resolve(path.dirname(file), s));
++    expect(sources).toContain(path.join(dir, 'greet.js'));
++    expect(sources).toContain(path.join(dir, 'a.test.js'));
++
+     // One payload carries the whole static graph; externals load through the runtime.
+     expect(payloads).toHaveLength(1);
+     expect(payloads[0]).toMatch(/registerFactory\("greet\.js"/);
+-- 
+2.43.0
+

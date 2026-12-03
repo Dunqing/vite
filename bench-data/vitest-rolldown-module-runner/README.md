@@ -1,34 +1,40 @@
 # Vitest on svelte.dev with Rolldown's module runner
 
-Measured 2026-12-03, about 13:57–14:04 UTC, in a Claude Code cloud container: 4 vCPU Intel Xeon @ 2.30GHz, 15 GB RAM, otherwise idle. Node v24.23.0, pnpm 12.23.0, Vitest 4.1.8. Every side runs on the same Rolldown build: rolldown/rolldown `cabdc773` + the module runner commit (`prototypes/rolldown-module-runner`), release binding.
+Measured 2026-12-03, about 14:20–14:27 UTC, in a Claude Code cloud container: 4 vCPU Intel Xeon @ 2.30GHz, 15 GB RAM, otherwise idle. Node v24.23.0, pnpm 12.23.0, Vitest 4.1.8. Every side runs on the same Rolldown build: rolldown/rolldown `cabdc773` + the two module runner commits (`prototypes/rolldown-module-runner`), release binding.
 
 ## Result
 
-With Rolldown's module runner (N), module load per test file falls from 851 ms to 297 ms (−65%), and wall time from 7.57 s to 4.76 s (−37%). Both are beyond the A/A spread in 5 of 5 rounds. Test results are the same as the classic runner's: the same 3 svelte.dev tests fail on every side, because they fail in the repository at this commit.
+With Rolldown's module runner (N), module load per test file falls from 886 ms to 312 ms (−65%), and wall time from 7.88 s to 4.91 s (−38%). Both are beyond the A/A spread in 5 of 5 rounds. Test results are the same as the classic runner's: the same 3 svelte.dev tests fail on every side, because they fail in the repository at this commit.
+
+N runs with payload source maps here: stack traces and code frames of a failing test are the same as with the classic runner. That was checked with an assertion in a test file and an error thrown in an imported module.
 
 N is also faster than every other side, in every round:
 
-- than our runner prefetch (P): −268 to −372 ms load per file, −1.43 to −2.19 s wall;
-- than the bundled-chunks prototype (B): −166 to −225 ms per file, −1.17 to −1.91 s wall.
+- than our runner prefetch (P): −277 to −371 ms load per file, −1.58 to −2.31 s wall;
+- than the bundled-chunks prototype (B): −169 to −263 ms per file, −1.41 to −2.08 s wall.
 
 B still fails 3 more tests (`import.meta`, `vi.resetModules`); N fixes both.
 
 | Side                            | Wall s mean (min–max) | Load ms/file | svelte.dev | repl | site-kit | svelte.dev tests failed |
 | ------------------------------- | --------------------- | ------------ | ---------- | ---- | -------- | ----------------------- |
-| C classic                       | 7.57 (7.43–7.70)      | 851          | 704        | 29   | 1240     | 3                       |
-| C2 classic (A/A)                | 6.99 (6.61–7.71)      | 865          | 733        | 27   | 1240     | 3                       |
-| P runner prefetch               | 6.50 (6.33–6.66)      | 611          | 570        | 24   | 809      | 3                       |
-| B bundled chunks, Vite's runner | 6.40 (6.22–6.66)      | 493          | 382        | 24   | 749      | 6                       |
-| **N Rolldown module runner**    | **4.76 (4.47–5.12)**  | **297**      | 252        | 13   | 425      | 3                       |
+| C classic                       | 7.88 (7.56–8.34)      | 886          | 787        | 25   | 1226     | 3                       |
+| C2 classic (A/A)                | 7.09 (6.58–7.57)      | 869          | 723        | 31   | 1260     | 3                       |
+| P runner prefetch               | 6.75 (6.39–7.13)      | 619          | 492        | 25   | 927      | 3                       |
+| B bundled chunks, Vite's runner | 6.67 (6.09–7.41)      | 535          | 419        | 22   | 808      | 6                       |
+| **N Rolldown module runner**    | **4.91 (4.59–5.33)**  | **312**      | 263        | 14   | 448      | 3                       |
 
 | Pair | Wall s per round (mean)                   | Load ms/file per round (mean)       |
 | ---- | ----------------------------------------- | ----------------------------------- |
-| C2−C | −0.96, +0.28, −0.63, −0.75, −0.80 (−0.57) | −52, +77, +16, +37, −4 (+15)        |
-| P−C  | −1.17, −0.86, −0.82, −1.32, −1.15 (−1.07) | −236, −225, −188, −227, −322 (−240) |
-| B−C  | −1.12, −0.77, −1.10, −1.43, −1.41 (−1.17) | −344, −290, −356, −372, −425 (−358) |
-| N−C  | −3.01, −2.56, −3.01, −2.90, −2.58 (−2.81) | −551, −516, −559, −553, −590 (−554) |
-| N−P  | −1.84, −1.69, −2.19, −1.58, −1.43         | −315, −290, −372, −326, −268        |
-| N−B  | −1.89, −1.78, −1.91, −1.47, −1.17         | −207, −225, −203, −181, −166        |
+| C2−C | −0.69, −0.65, −0.93, −0.98, −0.72 (−0.79) | +15, −41, +39, −61, −41 (−18)       |
+| P−C  | −0.84, −1.83, −1.44, −1.00, −0.56 (−1.13) | −223, −317, −317, −292, −186 (−267) |
+| B−C  | −0.99, −2.12, −1.81, −0.88, −0.28 (−1.22) | −272, −426, −416, −350, −294 (−352) |
+| N−C  | −2.63, −3.54, −3.76, −2.58, −2.35 (−2.97) | −515, −594, −619, −584, −557 (−574) |
+| N−P  | −1.78, −1.71, −2.31, −1.58, −1.80         | −292, −277, −302, −292, −371        |
+| N−B  | −1.64, −1.41, −1.95, −1.70, −2.08         | −243, −169, −203, −234, −263        |
+
+**A/A offset.** C2 was faster than C in every round, by 0.65–0.98 s of wall time. That is an offset between two identical sides, not noise around zero, so wall differences smaller than about 1 s are not established. N's wall gain over C (2.35–3.76 s) exceeds it in every round.
+
+**Earlier run.** A run 20 minutes earlier, without payload source maps (`runs-no-sourcemap/`), gave N 297 ms per file against C 851 ms. Separate runs; compare only within one table.
 
 Test results were identical in every round on each side. Memory was not measured. Data: `runs/` (`summary.md`, `results.jsonl`, per-run logs and phases).
 
@@ -36,17 +42,18 @@ Test results were identical in every round on each side. Memory was not measured
 
 **Server.** The project's `ssr` environment (Vitest's node environment) becomes a Vite bundled environment, so Vite wraps its plugins into a Rolldown dev engine. That engine gets `experimental.devMode: { lazy: true, moduleRunner: true }` (`scripts/runner-config.mjs`). Its entry `import()`s every test file, so each test file is a lazy boundary. Externals follow Vitest's defaults: `vitest`, Node builtins, and `node_modules` except Svelte packages.
 
-**Worker.** `TestRunner.importFile` imports each test file through `ModuleRunner` (`rolldown/experimental/module-runner`), one runner per test file. `fetchPayload` is a new Vitest RPC that calls the engine's `compileEntry`: one payload for the file and its static graph. `vi.resetModules()` also calls the runner's `reset()`. Setup files still go through Vitest's runner. The Vitest patch is `vitest-4.1.8-rolldown-module-runner.diff` (3 hunks, applied with `scripts/patch-vitest4-rolldown-module-runner.mjs`, active only with `VITEST_ROLLDOWN_MODULE_RUNNER=1`).
+**Worker.** `TestRunner.importFile` imports each test file through `ModuleRunner` (`rolldown/experimental/module-runner`), one runner per test file. `fetchPayload` is a new Vitest RPC that calls the engine's `compileEntry`: one payload for the file and its static graph, with its source map and output directory. `vi.resetModules()` also calls the runner's `reset()`. Setup files still go through Vitest's runner.
+
+**Stack traces.** Vite's stack-trace interceptor, which Vitest already installs, gets a `retrieveSourceMap` handler that asks the runner (`getSourceMap`). The reporter's code-frame check also accepts project files that Rolldown transformed, because they are not in Vite's module graph.
+
+**The Vitest patch.** `vitest-4.1.8-rolldown-module-runner.diff` has 6 hunks, applied with `scripts/patch-vitest4-rolldown-module-runner.mjs`, and is active only with `VITEST_ROLLDOWN_MODULE_RUNNER=1`.
 
 **What N does not do, which classic does:**
 
-- no source maps for payloads (stack traces point into the payload);
 - no `import.meta.env` / `import.meta.vitest`;
 - no coverage hooks;
 - no watch mode;
 - `vi.mock` is not wired to the runner. svelte.dev uses no mocks; the Rolldown tests cover mocking through a runner subclass.
-
-So part of N's gain may come from work it skips. Source maps are the largest item.
 
 ## Setup
 
@@ -57,9 +64,8 @@ So part of N's gain may come from work it skips. Source maps are the largest ite
 | B     | as C                                                                              | `vitest.bundled.config.mjs` | `VITEST_ROLLDOWN_RUNTIME=1`       |
 | N     | as C                                                                              | `vitest.runner.config.mjs`  | `VITEST_ROLLDOWN_MODULE_RUNNER=1` |
 
-- **Shared build:** every Vite build's `rolldown` dependency is linked to the same Rolldown build (1.4.0 at `cabdc773` + the module runner commit, release binding). Classic was checked to pass with it.
+- **Shared build:** every Vite build's `rolldown` dependency is linked to the same Rolldown build. Classic was checked to pass with it.
 - **Patches:** Vitest carries all four patches (static-imports, rolldown-runtime, module-runner, and this one) on every side. Each is active only for its side.
 - **App:** sveltejs/svelte.dev `7fb7bc77f670eab419ca992eccc2b8d7b01138f6`, with the 3 projects' `vitest run` run one after another.
 - **Order:** warm-up round r0 (discarded), then 5 rotated rounds. The fs module cache is off; the pool is forks.
 - **Measures:** load per file = setup + collect (`scripts/phase.mjs`); wall = the sum of the 3 processes.
-- **Not comparable across runs:** these numbers are a different run from `bench-data/vitest-rolldown-bundled` (Rolldown 1.3.4, debug and release differences), so compare only within this table.
