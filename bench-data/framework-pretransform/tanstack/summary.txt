@@ -1,0 +1,16 @@
+
+/: excluded 0
+  off n=5 cold ms med 29937 (29937,29213,31379,29384,32638) ready 14785 rss MiB 3379 transforms {"ssr":2609,"recovery":4,"og":30,"starter":52,"chat":128} fetches {"ssr":7392}
+  off2 n=5 cold ms med 30621 (30621,29808,30635,29225,32330) ready 14172 rss MiB 3283 transforms {"ssr":2609,"recovery":4,"og":30,"starter":52,"chat":128} fetches {"ssr":7392}
+  on n=5 cold ms med 24072 (23794,23645,24913,24072,24208) ready 13150 rss MiB 3362 transforms {"ssr":2609,"og":30,"recovery":4,"starter":52,"chat":128} fetches {"ssr":7391}
+  cold on/off 0.795 (0.742-0.819); off2/off 0.995 (0.976-1.023); on faster beyond |off2/off-1| in 5/5
+  rss on/off 1.005 (0.995-1.044); off2/off 0.972 (0.942-1.097)
+  ready on/off 0.889 (0.836-0.962); off2/off 0.987 (0.893-1.034)
+
+/blog: excluded 0
+  off n=5 cold ms med 29286 (28617,30033,28895,29286,30750) ready 13748 rss MiB 3266 transforms {"ssr":2556,"recovery":4,"og":30,"starter":52,"chat":128} fetches {"ssr":7195}
+  off2 n=5 cold ms med 29717 (29662,29717,29816,29296,33044) ready 14638 rss MiB 3207 transforms {"ssr":2556,"recovery":4,"og":30,"starter":52,"chat":128} fetches {"ssr":7197}
+  on n=5 cold ms med 23857 (23250,23857,24717,24644,23816) ready 13132 rss MiB 3283 transforms {"ssr":2556,"recovery":4,"og":30,"starter":52,"chat":128} fetches {"ssr":7196}
+  cold on/off 0.812 (0.775-0.855); off2/off 1.032 (0.989-1.075); on faster beyond |off2/off-1| in 5/5
+  rss on/off 0.984 (0.977-1.055); off2/off 1.003 (0.957-1.022)
+  ready on/off 0.923 (0.856-0.967); off2/off 1.053 (0.924-1.092)
