@@ -65,6 +65,16 @@ export class ModuleRunner {
   // before the first one runs. It is per-runner on purpose — `ssrLoadModule`
   // has its own compat runner, and a global would collide.
   private rolldownDevRuntime?: DevRuntime
+  // the load of each import chain, by the callstack `directRequest` passes down
+  private readonly loads = new WeakMap<string[], ModuleLoad>()
+  // the load that fetched each result; another load may evaluate the module
+  // when it imported it while that fetch was in flight
+  private readonly fetchedIn = new WeakMap<ResolvedResult, ModuleLoad>()
+  // orders load starts and fetches ahead, see `directRequest`
+  private seq = 0
+  // fetches ahead that are running, and those waiting for a slot
+  private prefetching = 0
+  private readonly prefetchQueue: Prefetch[] = []
 
   private closed = false
 
@@ -143,11 +153,23 @@ export class ModuleRunner {
   /**
    * URL to execute. Accepts file path, server path or id relative to the root.
    */
-  public async import<T = any>(url: string): Promise<T> {
-    const fetchedModule = await this.cachedModule(url)
+  public import<T = any>(url: string): Promise<T> {
+    const callstack: string[] = []
+    return this.inLoad(callstack, (load) =>
+      this.importModule<T>(url, callstack, load),
+    )
+  }
+
+  private async importModule<T>(
+    url: string,
+    callstack: string[],
+    load: ModuleLoad,
+  ): Promise<T> {
+    const fetchedModule = await this.cachedModule(url, undefined, load)
     const exportsObject = await this.cachedRequest(
       fetchedModule.url,
       fetchedModule,
+      callstack,
     )
     if (
       this.rolldownDevRuntime &&
@@ -308,15 +330,19 @@ export class ModuleRunner {
   private async cachedModule(
     url: string,
     importer?: string,
+    load?: ModuleLoad,
   ): Promise<EvaluatedModuleNode> {
     let cached = this.concurrentModuleNodePromises.get(url)
     if (!cached) {
       const cachedModule = this.evaluatedModules.getModuleByUrl(url)
-      cached = this.getModuleInformation(url, importer, cachedModule).finally(
-        () => {
-          this.concurrentModuleNodePromises.delete(url)
-        },
-      )
+      cached = this.getModuleInformation(
+        url,
+        importer,
+        cachedModule,
+        load,
+      ).finally(() => {
+        this.concurrentModuleNodePromises.delete(url)
+      })
       this.concurrentModuleNodePromises.set(url, cached)
     } else {
       this.debug?.('[module runner] using cached module info for', url)
@@ -357,6 +383,7 @@ export class ModuleRunner {
     url: string,
     importer: string | undefined,
     cachedModule: EvaluatedModuleNode | undefined,
+    load: ModuleLoad | undefined,
   ): Promise<EvaluatedModuleNode> {
     if (this.closed) {
       throw new Error(`Vite module runner has been closed.`)
@@ -378,6 +405,7 @@ export class ModuleRunner {
               {
                 cached: isCached,
                 startOffset: this.evaluator.startOffset,
+                prefetch: true,
               },
             ])
       ) as ResolvedResult
@@ -407,6 +435,8 @@ export class ModuleRunner {
     fetchedModule.id = moduleId
     module.meta = fetchedModule
 
+    this.prefetchImports(fetchedModule, load)
+
     // Do not keep lazy "patches" in memory, but keep the sourcemap
     if (module.url.startsWith('/@vite/lazy?')) {
       this.evaluatedModules.removeModule(module, { retainSourceMap: true })
@@ -415,7 +445,107 @@ export class ModuleRunner {
     return module
   }
 
-  // override is allowed, consider this a public API
+  // Results fetched ahead are dropped when the import settles, so a later
+  // import asks the server again and never gets a module changed since.
+  private async inLoad<T>(
+    callstack: string[],
+    run: (load: ModuleLoad) => Promise<T>,
+  ): Promise<T> {
+    const load: ModuleLoad = { start: ++this.seq, prefetched: new Map() }
+    this.loads.set(callstack, load)
+    try {
+      return await run(load)
+    } finally {
+      for (const imports of load.prefetched!.values()) imports.clear()
+      load.prefetched = undefined
+    }
+  }
+
+  private prefetchImports(
+    result: ResolvedResult,
+    load: ModuleLoad | undefined,
+    recheck = false,
+  ): PrefetchedImports | undefined {
+    const urls = 'staticImports' in result ? result.staticImports : undefined
+    if (!urls || !load?.prefetched || this.closed) return
+    const imports: PrefetchedImports = new Map()
+    imports.issued = ++this.seq
+    const importer = ('file' in result && result.file) || result.id
+    for (const url of urls) {
+      // other specifiers are resolved against the importer
+      if (
+        url[0] !== '/' ||
+        (!recheck && this.evaluatedModules.getModuleByUrl(url)?.meta)
+      ) {
+        continue
+      }
+      this.debug?.('[module runner] prefetching', url)
+      imports.set(url, this.queuePrefetch(url, importer, load))
+    }
+    this.drainPrefetches()
+    if (imports.size && !recheck) {
+      load.prefetched.set(result, imports)
+      this.fetchedIn.set(result, load)
+    }
+    return imports
+  }
+
+  private async takePrefetched(
+    imports: PrefetchedImports,
+    url: string,
+  ): Promise<EvaluatedModuleNode | undefined> {
+    const prefetch = imports.get(url)
+    imports.delete(url)
+    // needed now: start it even when all slots are taken
+    prefetch?.start()
+    const mod = await prefetch?.promise
+    if (mod?.meta && this.evaluatedModules.getModuleByUrl(url) === mod) {
+      return mod
+    }
+  }
+
+  // A module can have thousands of static imports (an icon set's index).
+  // Fetching them all at once floods the transport: workerd's service binding
+  // to the dev server loses requests when thousands are in flight. So at most
+  // `MAX_PREFETCHES` run at once; the rest wait in order, and one that an
+  // import needs starts at once.
+  private queuePrefetch(
+    url: string,
+    importer: string,
+    load: ModuleLoad,
+  ): Prefetch {
+    let resolve!: (mod: EvaluatedModuleNode | undefined) => void
+    const prefetch: Prefetch = {
+      started: false,
+      promise: new Promise((r) => (resolve = r)),
+      start: () => {
+        if (prefetch.started) return
+        prefetch.started = true
+        // the import settled before this started: nothing will take it
+        if (!load.prefetched || this.closed) return resolve(undefined)
+        this.prefetching++
+        // on error, the import fetches the module again and reports it
+        this.cachedModule(url, importer, load)
+          .catch(() => undefined)
+          .then((mod) => {
+            this.prefetching--
+            this.drainPrefetches()
+            resolve(mod)
+          })
+      },
+    }
+    this.prefetchQueue.push(prefetch)
+    return prefetch
+  }
+
+  private drainPrefetches(): void {
+    while (this.prefetching < MAX_PREFETCHES && this.prefetchQueue.length) {
+      this.prefetchQueue.shift()!.start()
+    }
+  }
+
+  // override is allowed, consider this a public API. Overrides must pass
+  // `_callstack` on as is, or imports under it are not fetched ahead.
   protected async directRequest(
     url: string,
     mod: EvaluatedModuleNode,
@@ -424,14 +554,34 @@ export class ModuleRunner {
     const fetchResult = mod.meta!
     const moduleId = fetchResult.id
     const callstack = [..._callstack, moduleId]
+    const load = this.loads.get(_callstack)
+    if (load) this.loads.set(callstack, load)
+    let prefetched = this.fetchedIn
+      .get(fetchResult)
+      ?.prefetched?.get(fetchResult)
+    // Another import's results are only used when they were fetched after
+    // this import started; older ones may miss a change since. This import
+    // checks those modules with the server again, all at once.
+    if (prefetched && (!load || prefetched.issued! < load.start)) {
+      prefetched = this.prefetchImports(fetchResult, load, true)
+    }
 
-    const request = async (dep: string, metadata?: SSRImportMetadata) => {
+    const request = async (
+      dep: string,
+      metadata?: SSRImportMetadata,
+      requestCallstack = callstack,
+      requestLoad = load,
+    ) => {
       const importer = ('file' in fetchResult && fetchResult.file) || moduleId
-      const depMod = await this.cachedModule(dep, importer)
+      // dynamic imports are not fetched ahead
+      const imports = metadata?.isDynamicImport ? undefined : prefetched
+      const depMod =
+        (imports?.size && (await this.takePrefetched(imports, dep))) ||
+        (await this.cachedModule(dep, importer, requestLoad))
       depMod.importers.add(moduleId)
       mod.imports.add(depMod.id)
 
-      return this.cachedRequest(dep, depMod, callstack, metadata)
+      return this.cachedRequest(dep, depMod, requestCallstack, metadata)
     }
 
     const dynamicRequest = async (dep: string) => {
@@ -440,7 +590,11 @@ export class ModuleRunner {
       if (dep[0] === '.') {
         dep = posixJoin(posixDirname(url), dep)
       }
-      return request(dep, { isDynamicImport: true })
+      // its own load, as it can outlive the one it started in
+      const dynamicCallstack = [...callstack]
+      return this.inLoad(dynamicCallstack, (dynamicLoad) =>
+        request(dep, { isDynamicImport: true }, dynamicCallstack, dynamicLoad),
+      )
     }
 
     if ('externalize' in fetchResult) {
@@ -561,6 +715,22 @@ export class ModuleRunner {
     return this.moduleHotContexts.get(url)
   }
 }
+
+interface ModuleLoad {
+  start: number
+  // imports fetched ahead, by importer fetch result; `undefined` once settled
+  prefetched: Map<ResolvedResult, PrefetchedImports> | undefined
+}
+
+const MAX_PREFETCHES = 64
+
+interface Prefetch {
+  started: boolean
+  promise: Promise<EvaluatedModuleNode | undefined>
+  start: () => void
+}
+
+type PrefetchedImports = Map<string, Prefetch> & { issued?: number }
 
 function exportAll(exports: any, sourceModule: any) {
   // when a module exports itself it causes

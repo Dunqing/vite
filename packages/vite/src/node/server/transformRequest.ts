@@ -503,10 +503,7 @@ async function handleModuleSoftInvalidation(
           s.overwrite(start, end, replacedUrl)
         }
 
-        if (
-          imp.type !== 'dynamic' &&
-          environment.config.dev.preTransformRequests
-        ) {
+        if (imp.type !== 'dynamic' && environment._preTransformRequests) {
           // pre-transform known direct imports
           environment.warmupRequest(moduleUrl)
         }
