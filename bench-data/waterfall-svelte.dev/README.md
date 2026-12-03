@@ -24,3 +24,21 @@ sveltejs/svelte.dev 7fb7bc77 (`apps/svelte.dev`), SvelteKit dev SSR with the run
 With pre-transform, fetches return in ~0.1 ms (p50) because the server transformed the module before the request. The transforms themselves aren't in the trace.
 
 The step at ~1.3 s is `src/lib/server/content.ts`: an eager glob that statically imports ~1,250 content files as `?url`. P requests them all within 10 ms of receiving it.
+
+## Phase bars and modules-evaluated chart (`chart2.mjs`)
+
+`node chart2.mjs` reads the `runs3/` medians (M-3, MP-1, P-2) and writes `phases.svg` and `cumulative.svg`, the two charts on the benchmark page.
+
+Phases, measured from the page request:
+
+1. startup, until `content.ts`'s code arrives;
+2. the 1,244 `/content/` modules, until the last one finishes evaluating;
+3. other modules;
+4. the first gap of more than 100 ms with no fetch in flight;
+5. the rest, until the response.
+
+| Side | Startup | Content imports | Other | Gap | Rest | Response |
+| ---- | ------- | --------------- | ----- | --- | ---- | -------- |
+| M    | 1398    | 1460            | 192   | 458 | 968  | 4475 ms  |
+| MP   | 1322    | 433             | 53    | 496 | 683  | 2988 ms  |
+| P    | 1212    | 454             | 39    | 354 | 608  | 2666 ms  |
