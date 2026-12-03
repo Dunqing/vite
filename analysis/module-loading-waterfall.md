@@ -269,7 +269,23 @@ Investigated in a separate session; write-up and data in `bench-data/framework-p
 
 FP/PP 0.234 (0.128–0.254), FP/MP 0.742 (0.684–1.015), F/P 0.928 (0.829–1.018). On svelte.dev, whose `content.ts` has 1,244 static imports, the capped final commit is still 0.72× of main (below).
 
-**Final commit 435ab59** squashes b8094e0, the stale-read fix, the cap, and one more change: the runner sends `prefetch: true` with `fetchModule`, and an environment that receives it stops pre-transforming, since its runner already requests those imports. Browser requests and runners without the flag keep pre-transform. On svelte.dev, cold `/`, 5 rotated rounds (`bench-data/waterfall-svelte.dev/runs4/`): main 4.06 s (3.78–4.63), 435ab59 2.92 s (2.70–3.83), 435ab59 with `preTransformRequests: true` set explicitly 3.14 s (2.94–3.26); all 1,614 modules evaluated on every side. Confirmation runs on tanstack.com and the vinext template are in progress.
+**Final commit 435ab59** squashes b8094e0, the stale-read fix, the cap, and one more change: the runner sends `prefetch: true` with `fetchModule`, and an environment that receives it stops pre-transforming, since its runner already requests those imports. Browser requests and runners without the flag keep pre-transform. On svelte.dev, cold `/`, 5 rotated rounds (`bench-data/waterfall-svelte.dev/runs4/`): main 4.06 s (3.78–4.63), 435ab59 2.92 s (2.70–3.83), 435ab59 with `preTransformRequests: true` set explicitly 3.14 s (2.94–3.26); all 1,614 modules evaluated on every side.
+
+Confirmation runs of 435ab59 (cold first response, rotated, warm-up + 5 rounds; "+ PT" sets `preTransformRequests: true` explicitly for the server environments):
+
+| App, page            | M      | 435ab59 vs M            | 435ab59 + PT vs M       | Peak RSS vs M (435ab59, + PT) |
+| -------------------- | ------ | ----------------------- | ----------------------- | ----------------------------- |
+| tanstack.com `/`     | 23.2 s | 0.811 (0.751–0.874) 5/5 | 0.813 (0.760–0.896) 5/5 | 1.00, 1.01                    |
+| tanstack.com `/blog` | 23.7 s | 0.790 (0.698–0.841) 5/5 | 0.788 (0.763–0.896) 5/5 | 1.03, 1.04                    |
+| vinext template `/`  | 34.3 s | 0.701 (0.624–0.758)     | 0.690 (0.649–0.711)     | 1.17, 1.19                    |
+
+- No stall and no lost requests: 0 "Network connection lost" and 0 failed invokes in 18 vinext samples. All responses 200 with the same bytes, transforms identical to M, no re-optimization.
+- The pre-transform skip works through `@cloudflare/vite-plugin`'s transport: every server environment reports `_runnerPrefetches` true, so explicitly enabling pre-transform adds no transforms and no measurable change (+ PT / 435ab59: 1.02 and 1.09 on tanstack.com, 1.01 on vinext). The browser environment keeps pre-transform.
+- tanstack.com peak RSS is now within the A/A spread (P1 was 1.08).
+- The vinext run has no A/A side; the earlier A/A on `/` was 0.94–1.05.
+- Cost of the cap on svelte.dev (one 1,244-import module), same run, 5 rounds, no A/A side: main 3.72 s, 7dff772 2.76 s (0.74), 435ab59 2.97 s (0.80). 435ab59 was slower than 7dff772 in 4 of 5 rounds (median +6%, range −14% to +20%). Not established without a noise control; a few percent is possible on pages with very wide modules (`bench-data/waterfall-svelte.dev/runs5/`).
+
+Data: `bench-data/framework-prefetch/{tanstack,vinext}/final/` (from `wip/framework-prefetch-tanstack` 30917c3 and `-vinext` 828d5bb).
 
 ### Vitest: whole suite
 
@@ -325,7 +341,7 @@ Data: `bench-data/framework-prefetch/<app>/` and `bench-data/vitest-prefetch/<su
 
 ## Branches
 
-- `wip/module-runner-prefetch-final` 435ab59: the squashed commit proposed for `feat/module-runner-prefetch`.
+- `feat/module-runner-prefetch` and `wip/module-runner-prefetch-final` 435ab59: the squashed commit.
 - `wip/module-runner-prefetch-stall-fix` de78182: 7dff772 + the 64-fetch cap and its test.
 - `wip/module-runner-prefetch-issue-order` 7dff772: b8094e0 + the stale-read fix and its test.
 - Data and scripts for this analysis: `bench-data/waterfall-analysis/` and `bench-data/framework-pretransform/` on this branch.

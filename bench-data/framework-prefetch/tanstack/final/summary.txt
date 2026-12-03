@@ -1,0 +1,28 @@
+
+/: excluded 0, complete rounds 5, bytes 252461
+  M  n=5 cold ms med 23198 (23620,23019,22333,23198,23368) ready 11661 rss MiB 3024
+     transforms {"og":30,"ssr":2608,"recovery":4,"starter":52,"chat":128} | {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4}; fetches {"ssr":7391} | {"ssr":7392}; pre.ssr false; cf runner 61457ffef589; runnerPrefetches.ssr false
+  M2 n=5 cold ms med 25631 (25631,22603,24582,25641,25772) ready 12338 rss MiB 3001
+     transforms {"og":30,"ssr":2608,"recovery":4,"starter":52,"chat":128} | {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"ssr":2608,"recovery":4,"og":30,"starter":52,"chat":128} | {"recovery":4,"ssr":2608,"og":30,"starter":52,"chat":128}; fetches {"ssr":7390} | {"ssr":7391} | {"ssr":7392}; pre.ssr false; cf runner 61457ffef589; runnerPrefetches.ssr false
+  F  n=5 cold ms med 18664 (19212,18664,17147,20281,17538) ready 11386 rss MiB 3070
+     transforms {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"ssr":2608,"recovery":4,"og":30,"starter":52,"chat":128} | {"og":30,"ssr":2608,"recovery":4,"starter":52,"chat":128} | {"ssr":2608,"og":30,"chat":128,"starter":52,"recovery":4}; fetches {"ssr":7049} | {"ssr":7055} | {"ssr":7052} | {"ssr":7048} | {"ssr":7046}; pre.ssr false; cf runner 5afde2579661; runnerPrefetches.ssr true
+  FP n=5 cold ms med 18527 (19575,18527,18146,17625,20948) ready 11435 rss MiB 3065
+     transforms {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"og":30,"starter":52,"ssr":2608,"recovery":4,"chat":128} | {"recovery":4,"og":30,"ssr":2608,"starter":52,"chat":128} | {"ssr":2608,"og":30,"chat":128,"starter":52,"recovery":4} | {"og":30,"starter":52,"chat":128,"ssr":2608,"recovery":4}; fetches {"ssr":7050} | {"ssr":7049} | {"ssr":7055}; pre.ssr true; cf runner 5afde2579661; runnerPrefetches.ssr true
+  F /M cold 0.811 (0.751-0.874); faster than M beyond |M2/M-1| in 5/5; ready 0.948 (0.827-0.980); rss 1.004 (0.996-1.056)
+  FP/M cold 0.813 (0.760-0.896); faster than M beyond |M2/M-1| in 5/5; ready 0.942 (0.859-0.983); rss 1.014 (0.935-1.041)
+  M2/M cold 1.101 (0.982-1.105); ready 1.068 (0.906-1.159); rss 0.989 (0.935-0.998)
+  FP/F cold 1.019 (0.869-1.194)
+
+/blog: excluded 0, complete rounds 5, bytes 272331
+  M  n=5 cold ms med 23694 (23284,23694,23892,23654,23860) ready 11899 rss MiB 2961
+     transforms {"ssr":2555,"og":30,"chat":128,"starter":52,"recovery":4} | {"ssr":2555,"og":30,"starter":52,"chat":128,"recovery":4} | {"og":30,"starter":52,"ssr":2555,"recovery":4,"chat":128}; fetches {"ssr":7196} | {"ssr":7197} | {"ssr":7195}; pre.ssr false; cf runner 61457ffef589; runnerPrefetches.ssr false
+  M2 n=5 cold ms med 23981 (23981,22059,25187,24712,22750) ready 12506 rss MiB 2974
+     transforms {"starter":52,"ssr":2555,"chat":128,"og":30,"recovery":4} | {"og":30,"starter":52,"ssr":2555,"recovery":4,"chat":128} | {"og":30,"ssr":2555,"recovery":4,"starter":52,"chat":128} | {"recovery":4,"og":30,"starter":52,"ssr":2555,"chat":128} | {"og":30,"starter":52,"ssr":2555,"chat":128,"recovery":4}; fetches {"ssr":7196} | {"ssr":7197}; pre.ssr false; cf runner 61457ffef589; runnerPrefetches.ssr false
+  F  n=5 cold ms med 18858 (19590,16547,18019,19255,18858) ready 11473 rss MiB 3032
+     transforms {"ssr":2555,"og":30,"starter":52,"chat":128,"recovery":4} | {"ssr":2555,"og":30,"recovery":4,"starter":52,"chat":128} | {"og":30,"ssr":2555,"recovery":4,"starter":52,"chat":128}; fetches {"ssr":6857} | {"ssr":6860} | {"ssr":6856}; pre.ssr false; cf runner 5afde2579661; runnerPrefetches.ssr true
+  FP n=5 cold ms med 18635 (18357,18081,19871,21198,18635) ready 11222 rss MiB 3078
+     transforms {"ssr":2555,"og":30,"starter":52,"chat":128,"recovery":4} | {"recovery":4,"og":30,"ssr":2555,"starter":52,"chat":128} | {"recovery":4,"ssr":2555,"og":30,"starter":52,"chat":128} | {"recovery":4,"starter":52,"ssr":2555,"og":30,"chat":128}; fetches {"ssr":6853} | {"ssr":6864} | {"ssr":6861} | {"ssr":6858} | {"ssr":6866}; pre.ssr true; cf runner 5afde2579661; runnerPrefetches.ssr true
+  F /M cold 0.790 (0.698-0.841); faster than M beyond |M2/M-1| in 5/5; ready 0.947 (0.870-1.075); rss 1.025 (0.974-1.053)
+  FP/M cold 0.788 (0.763-0.896); faster than M beyond |M2/M-1| in 5/5; ready 0.922 (0.875-1.144); rss 1.041 (1.005-1.045)
+  M2/M cold 1.030 (0.931-1.054); ready 1.008 (0.975-1.181); rss 1.006 (0.992-1.009)
+  FP/F cold 1.093 (0.937-1.103)
