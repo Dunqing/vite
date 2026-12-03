@@ -72,6 +72,9 @@ export class ModuleRunner {
   private readonly fetchedIn = new WeakMap<ResolvedResult, ModuleLoad>()
   // orders load starts and fetches ahead, see `directRequest`
   private seq = 0
+  // fetches ahead that are running, and those waiting for a slot
+  private prefetching = 0
+  private readonly prefetchQueue: Prefetch[] = []
 
   private closed = false
 
@@ -476,12 +479,9 @@ export class ModuleRunner {
         continue
       }
       this.debug?.('[module runner] prefetching', url)
-      // on error, the import fetches the module again and reports it
-      imports.set(
-        url,
-        this.cachedModule(url, importer, load).catch(() => undefined),
-      )
+      imports.set(url, this.queuePrefetch(url, importer, load))
     }
+    this.drainPrefetches()
     if (imports.size && !recheck) {
       load.prefetched.set(result, imports)
       this.fetchedIn.set(result, load)
@@ -493,11 +493,53 @@ export class ModuleRunner {
     imports: PrefetchedImports,
     url: string,
   ): Promise<EvaluatedModuleNode | undefined> {
-    const promise = imports.get(url)
+    const prefetch = imports.get(url)
     imports.delete(url)
-    const mod = await promise
+    // needed now: start it even when all slots are taken
+    prefetch?.start()
+    const mod = await prefetch?.promise
     if (mod?.meta && this.evaluatedModules.getModuleByUrl(url) === mod) {
       return mod
+    }
+  }
+
+  // A module can have thousands of static imports (an icon set's index).
+  // Fetching them all at once floods the transport: workerd's service binding
+  // to the dev server loses requests when thousands are in flight. So at most
+  // `MAX_PREFETCHES` run at once; the rest wait in order, and one that an
+  // import needs starts at once.
+  private queuePrefetch(
+    url: string,
+    importer: string,
+    load: ModuleLoad,
+  ): Prefetch {
+    let resolve!: (mod: EvaluatedModuleNode | undefined) => void
+    const prefetch: Prefetch = {
+      started: false,
+      promise: new Promise((r) => (resolve = r)),
+      start: () => {
+        if (prefetch.started) return
+        prefetch.started = true
+        // the import settled before this started: nothing will take it
+        if (!load.prefetched || this.closed) return resolve(undefined)
+        this.prefetching++
+        // on error, the import fetches the module again and reports it
+        this.cachedModule(url, importer, load)
+          .catch(() => undefined)
+          .then((mod) => {
+            this.prefetching--
+            this.drainPrefetches()
+            resolve(mod)
+          })
+      },
+    }
+    this.prefetchQueue.push(prefetch)
+    return prefetch
+  }
+
+  private drainPrefetches(): void {
+    while (this.prefetching < MAX_PREFETCHES && this.prefetchQueue.length) {
+      this.prefetchQueue.shift()!.start()
     }
   }
 
@@ -679,10 +721,15 @@ interface ModuleLoad {
   prefetched: Map<ResolvedResult, PrefetchedImports> | undefined
 }
 
-type PrefetchedImports = Map<
-  string,
-  Promise<EvaluatedModuleNode | undefined>
-> & { issued?: number }
+const MAX_PREFETCHES = 64
+
+interface Prefetch {
+  started: boolean
+  promise: Promise<EvaluatedModuleNode | undefined>
+  start: () => void
+}
+
+type PrefetchedImports = Map<string, Prefetch> & { issued?: number }
 
 function exportAll(exports: any, sourceModule: any) {
   // when a module exports itself it causes

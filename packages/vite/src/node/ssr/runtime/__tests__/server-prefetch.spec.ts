@@ -349,6 +349,29 @@ describe('module runner prefetch', () => {
     ])
   })
 
+  it('fetches at most 64 imports ahead at once', async ({ runner }) => {
+    const names = Array.from({ length: 200 }, (_, i) => `m${i}`)
+    mod('root', names)
+    let loading = 0
+    let maxLoading = 0
+    for (const name of names) {
+      mod(name)
+      loadHooks[name] = async () => {
+        maxLoading = Math.max(maxLoading, ++loading)
+        await new Promise((r) => setTimeout(r, 5))
+        loading--
+      }
+    }
+    await runner.import(url('root'))
+    // more than one at a time, but never all 200
+    expect(maxLoading).toBeGreaterThan(1)
+    expect(maxLoading).toBeLessThanOrEqual(64)
+    expect(evals()).toStrictEqual([
+      ...names.map((name) => `eval ${name}`),
+      'eval root',
+    ])
+  })
+
   it('still loads imports when an override passes a new callstack', async ({
     runner,
   }) => {
