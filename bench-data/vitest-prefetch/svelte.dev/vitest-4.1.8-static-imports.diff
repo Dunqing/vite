@@ -1,0 +1,50 @@
+--- vitest/dist/chunks/cli-api.BfdDOPPI.js	2026-12-03 05:33:41.203441134 +0000
++++ vitest/dist/chunks/cli-api.BfdDOPPI.js	2026-12-03 05:33:41.208877770 +0000
+@@ -674,6 +674,7 @@
+ 			file: meta.file,
+ 			code,
+ 			importedUrls: meta.importedUrls,
++			staticImports: meta.staticImports /*si4*/,
+ 			mappings: meta.mappings
+ 		};
+ 	}
+@@ -684,6 +685,7 @@
+ 				id: fetchResult.id,
+ 				url: fetchResult.url,
+ 				importedUrls,
++				staticImports: fetchResult.staticImports /*si4*/,
+ 				mappings
+ 			};
+ 			debugFs?.(`${c.yellow("[write]")} ${fetchResult.id} is cached in ${cachedFilePath}`);
+@@ -1079,6 +1081,7 @@
+ 	async getCachedModule(cachePath, environment, moduleGraphModule, importer) {
+ 		if (moduleGraphModule.transformResult?.__vitestTmp) return {
+ 			cached: true,
++			staticImports: moduleGraphModule.transformResult.deps ?? moduleGraphModule.transformResult.__vitestStaticImports /*si4*/,
+ 			file: moduleGraphModule.file,
+ 			id: moduleGraphModule.id,
+ 			tmp: moduleGraphModule.transformResult.__vitestTmp,
+@@ -1095,6 +1098,7 @@
+ 		moduleGraphModule.transformResult = {
+ 			code: cachedModule.code,
+ 			map,
++			__vitestStaticImports: cachedModule.staticImports /*si4*/,
+ 			ssr: true,
+ 			__vitestTmp: cachePath
+ 		};
+@@ -1113,6 +1117,7 @@
+ 		return {
+ 			cached: true,
+ 			file: cachedModule.file,
++			staticImports: cachedModule.staticImports /*si4*/,
+ 			id: cachedModule.id,
+ 			tmp: cachePath,
+ 			url: cachedModule.url,
+@@ -1197,6 +1202,7 @@
+ }
+ function getCachedResult(result, tmp) {
+ 	return {
++		staticImports: result.staticImports /*si4*/,
+ 		cached: true,
+ 		file: result.file,
+ 		id: result.id,
