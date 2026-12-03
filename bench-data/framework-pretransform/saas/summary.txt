@@ -1,0 +1,10 @@
+
+/: excluded 0
+  off n=5 cold ms med 22058 (26672,23185,22058,22015,20983) ready 29234 rss MiB 2560 transforms {"rsc":3975,"ssr":4083} fetches {"rsc":151,"ssr":12232}
+  off2 n=5 cold ms med 22843 (26901,22843,24228,20452,19615) ready 28627 rss MiB 2615 transforms {"rsc":3975,"ssr":4083} fetches {"rsc":151,"ssr":12222}
+  on n=5 cold ms med 17268 (17268,16300,17887,15730,18156) ready 22083 rss MiB 2746 transforms {"rsc":3976,"ssr":4083} fetches {"rsc":151,"ssr":12165}
+  cold on/off 0.715 (0.647-0.865); off2/off 0.985 (0.929-1.098); on faster beyond |off2/off-1| in 5/5
+  rss on/off 1.075 (1.042-1.099); off2/off 1.005 (0.965-1.039)
+  ready on/off 0.755 (0.685-0.837); off2/off 0.979 (0.942-1.075)
+
+/en/docs: excluded 15

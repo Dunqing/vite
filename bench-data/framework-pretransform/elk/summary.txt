@@ -1,0 +1,16 @@
+
+/: excluded 0
+  off n=5 cold ms med 7197 (8053,7736,7069,7197,6915) ready 4185 rss MiB 1907 transforms {"client":2,"ssr":784} fetches {}
+  off2 n=5 cold ms med 7730 (7472,7964,7870,7098,7730) ready 4229 rss MiB 1904 transforms {"client":2,"ssr":784} fetches {}
+  on n=5 cold ms med 7139 (6790,7394,6930,7139,7283) ready 4331 rss MiB 1620 transforms {"client":2,"ssr":784} fetches {}
+  cold on/off 0.980 (0.843-1.053); off2/off 1.029 (0.928-1.118); on faster beyond |off2/off-1| in 2/5
+  rss on/off 0.839 (0.827-0.896); off2/off 0.998 (0.963-1.050)
+  ready on/off 1.001 (0.953-1.160); off2/off 1.026 (0.896-1.137)
+
+/settings: excluded 0
+  off n=5 cold ms med 7639 (7390,6904,8087,7639,7757) ready 4087 rss MiB 1866 transforms {"client":2,"ssr":785} fetches {}
+  off2 n=5 cold ms med 7585 (6630,7955,8301,7585,6781) ready 4268 rss MiB 1890 transforms {"client":2,"ssr":785} fetches {}
+  on n=5 cold ms med 6805 (6374,7440,6305,7477,6805) ready 4025 rss MiB 1606 transforms {"client":2,"ssr":785} fetches {}
+  cold on/off 0.877 (0.780-1.078); off2/off 0.993 (0.874-1.152); on faster beyond |off2/off-1| in 3/5
+  rss on/off 0.858 (0.828-0.897); off2/off 0.979 (0.973-1.060)
+  ready on/off 0.991 (0.864-1.093); off2/off 1.044 (0.849-1.065)
