@@ -166,7 +166,13 @@ What the table shows:
 - **SolidStart's gain is all in startup.** Nitro imports the SSR entry, which imports every route, right after the server is ready. Requests that arrive first wait for it: Nitro retries with backoff, then answers 500 "Vite environment ssr is unavailable". So:
   - the cold times are quantized by Nitro's 100–1,600 ms backoff, and 0.74× is right in direction but not precise;
   - with a 10 s idle before the first request (entry already loaded) there is no gain: 1.116 and 0.990, beyond A/A in 0/5 and 1/5.
-- **Astro starts 13% slower** (3.1 → 3.5 s; A/A 1.005 and 1.070). Transforms it runs during startup now pull in their imports. The first response is still about 0.9–1.2 s sooner overall.
+- **Astro starts up to 13% slower** (3.1 → 3.5 s in the 5-round run; A/A 1.005 and 1.070). The work moves into startup rather than being added. Traced (`bench-data/framework-pretransform/astro/trace/`, 3 rounds):
+  - Astro loads its server-app entry at startup. With the option on, each module transformed then also pre-transforms its imports.
+  - So 334 SSR modules are transformed before "ready" instead of 79–85. Of the extra 255, 248 are in `astro/dist` and 7 in `@astrojs/internal-helpers`: Astro's own runtime, which the first request needs anyway. The total stays at 716.
+  - The pre-transforms are fire-and-forget and finish 0.3–0.7 s before "ready", so Astro doesn't wait on them. They do compete for the same thread with the startup work it does wait on. That is an inference from the timing.
+  - The slowdown is small and noisy. In the traced check, round 1's off side became ready in 24 s, an outlier, which leaves 2 clean pairs: off 3.25 / 2.71 s vs on 3.00 / 3.00 s.
+  - Net: launch to first page goes from about 8.3 s (3.1 + 5.2) to 7.7 s (3.5 + 4.2).
+  - On tanstack.com (0.89–0.92) and the vinext template (~0.75), "ready" gets _faster_. There, startup itself loads the server entry's import graph, so it gains from the parallel transforms. Whether startup slows or speeds up depends on whether it waits on the graph that pre-transform speeds up.
 - **No app turns it on today.** None of the measured apps sets `preTransformRequests`. Neither do the frameworks (SvelteKit, Nuxt, Nitro, Astro, React Router, TanStack Start, SolidStart, Qwik, Analog, Vike, Waku, vinext, `@cloudflare/vite-plugin`, `@vitejs/plugin-rsc`, RedwoodSDK, Hono's dev server; checked at their default branches on 2026-12-03). React Router sets it to `false` only on two helper servers.
 - **Local workarounds, none of which changes what is measured:**
   - SaaS template: `CLOUDFLARE_VITE_FORCE_LOCAL=true`; `/en/docs` is a redirect, so only `/` counts.
