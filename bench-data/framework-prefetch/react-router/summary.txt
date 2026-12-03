@@ -1,0 +1,24 @@
+
+/: excluded 0, complete rounds 5, cold response bytes 14557
+  M  n=5 cold ms med 706 (632,646,806,706,841) ready 855 rss MiB 375 transforms {"ssr":70} fetches {"ssr":234}
+  M2 n=5 cold ms med 862 (769,862,956,924,735) ready 884 rss MiB 374 transforms {"ssr":70} fetches {"ssr":234}
+  MP n=5 cold ms med 809 (842,735,809,694,829) ready 848 rss MiB 382 transforms {"ssr":70} fetches {"ssr":234}
+  P  n=5 cold ms med 588 (568,785,588,864,586) ready 890 rss MiB 386 transforms {"ssr":70} fetches {"ssr":211}|{"ssr":210}|{"ssr":214}
+  PP n=5 cold ms med 887 (820,853,907,887,943) ready 915 rss MiB 381 transforms {"ssr":70} fetches {"ssr":211}|{"ssr":210}
+  cold/M: M2 1.217 (0.874-1.334); MP 1.004 (0.983-1.332); P 0.899 (0.697-1.224); PP 1.256 (1.121-1.320)
+  ready/M: M2 1.150 (0.736-1.357); MP 1.008 (0.839-1.076); P 1.041 (0.770-1.242); PP 1.045 (0.878-1.176)
+  rss/M: M2 0.997 (0.989-1.005); MP 1.019 (1.008-1.067); P 1.026 (0.973-1.051); PP 1.011 (1.003-1.029)
+  cold faster than M beyond |M2/M-1|: MP 0/5, P 2/5, PP 0/5
+  cold slower than M beyond |M2/M-1|: MP 1/5, P 0/5, PP 1/5
+
+/local/home: excluded 0, complete rounds 5, cold response bytes 184889
+  M  n=5 cold ms med 1456 (1425,1456,1971,1323,1580) ready 843 rss MiB 426 transforms {"ssr":71} fetches {"ssr":247}
+  M2 n=5 cold ms med 1393 (1323,1393,1746,1579,1321) ready 914 rss MiB 424 transforms {"ssr":71} fetches {"ssr":247}
+  MP n=5 cold ms med 1378 (1414,1361,1378,1527,1247) ready 778 rss MiB 435 transforms {"ssr":71} fetches {"ssr":247}
+  P  n=5 cold ms med 1261 (1141,1284,1261,1593,1215) ready 824 rss MiB 426 transforms {"ssr":71} fetches {"ssr":223}|{"ssr":224}|{"ssr":227}
+  PP n=5 cold ms med 1465 (1343,1376,1465,1500,1807) ready 942 rss MiB 437 transforms {"ssr":71} fetches {"ssr":225}|{"ssr":224}
+  cold/M: M2 0.928 (0.836-1.193); MP 0.935 (0.699-1.154); P 0.801 (0.640-1.204); PP 0.945 (0.743-1.144)
+  ready/M: M2 1.024 (0.915-1.234); MP 0.910 (0.741-1.283); P 0.875 (0.738-1.492); PP 1.134 (0.885-1.144)
+  rss/M: M2 1.002 (0.965-1.023); MP 1.021 (1.009-1.052); P 0.995 (0.979-1.012); PP 1.023 (1.016-1.028)
+  cold faster than M beyond |M2/M-1|: MP 3/5, P 4/5, PP 2/5
+  cold slower than M beyond |M2/M-1|: MP 0/5, P 1/5, PP 0/5

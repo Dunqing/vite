@@ -1,0 +1,42 @@
+// Wraps the app's Vite config. BENCH_PT=1 adds server.preTransformRequests: true, the fallback
+// for every environment without its own setting (what vitejs/vite#24094 makes the default).
+// Counts fetchModule calls and transforms per environment; GET /__bench returns them.
+import type { Plugin } from 'vite'
+import { realpathSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import userConfig from './__USER_CONFIG__'
+const on = process.env.BENCH_PT === '1'
+const transforms: Record<string, Set<string>> = {}
+const fetches: Record<string, number> = {}
+const bench: Plugin = {
+  name: 'bench',
+  enforce: 'post',
+  // BENCH_CACHE_DIR: a dep-optimizer cache per Vite build. The optimizer's config hash differs between
+  // builds, so one shared cache would be re-optimized whenever the linked build changes.
+  config: () => ({
+    ...(on ? { server: { preTransformRequests: true } } : {}),
+    ...(process.env.BENCH_CACHE_DIR ? { cacheDir: process.env.BENCH_CACHE_DIR } : {}),
+  }),
+  transform(_c, id) { (transforms[this.environment.name] ??= new Set()).add(id) },
+  configureServer(server) {
+    for (const [name, env] of Object.entries(server.environments) as any) {
+      const orig = env.fetchModule?.bind(env)
+      if (orig) env.fetchModule = (...a: any[]) => { fetches[name] = (fetches[name] ?? 0) + 1; return orig(...a) }
+    }
+    server.middlewares.use('/__bench', (_req, res) => {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({
+        pre: Object.fromEntries(Object.entries(server.environments).map(([n, e]: any) => [n, e.config.dev.preTransformRequests])),
+        transforms: Object.fromEntries(Object.entries(transforms).map(([n, s]) => [n, s.size])),
+        fetches,
+        // the Vite this dev server process actually runs (bin realpath), and whether its runner prefetches
+        vite: realpathSync(process.argv[1]),
+        prefetch: /\bprefetchImports\b/.test(readFileSync(createRequire(realpathSync(process.argv[1])).resolve('vite/module-runner'), 'utf8')),
+      }))
+    })
+  },
+}
+const cfg: any = userConfig
+export default typeof cfg === 'function'
+  ? async (env: any) => { const c = await cfg(env); return { ...c, plugins: [...(c.plugins ?? []), bench] } }
+  : { ...cfg, plugins: [...(cfg.plugins ?? []), bench] }
