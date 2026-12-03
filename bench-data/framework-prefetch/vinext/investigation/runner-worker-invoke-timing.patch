@@ -1,0 +1,32 @@
+--- a/index.js	2026-12-03 07:41:55.269637526 +0000
++++ b/index.js	2026-12-03 07:41:55.282030644 +0000
+@@ -198,16 +198,27 @@
+ 			},
+ 			async invoke(data) {
+ 				let lastError;
++				const t0 = Date.now();
++				globalThis.__benchInflight = (globalThis.__benchInflight ?? 0) + 1;
++				const what = JSON.stringify(data?.data?.data?.[0] ?? data).slice(-80);
++				try {
+ 				for (let attempt = 0; attempt < 3; attempt++) try {
+-					return await (await env.__VITE_INVOKE_MODULE__.fetch(new Request(UNKNOWN_HOST, {
++					const r = await env.__VITE_INVOKE_MODULE__.fetch(new Request(UNKNOWN_HOST, {
+ 						method: "POST",
+ 						headers: { [ENVIRONMENT_NAME_HEADER]: environmentName },
+ 						body: JSON.stringify(data)
+-					}))).json();
++					}));
++					const t1 = Date.now();
++					const j = await r.json();
++					const t2 = Date.now();
++					if (t2 - t0 > 3000) console.log(`[bench-invoke] slow ${t2 - t0}ms (fetch ${t1 - t0}ms, json ${t2 - t1}ms) attempt ${attempt} inflight ${globalThis.__benchInflight} ${what}`);
++					return j;
+ 				} catch (error) {
++					console.log(`[bench-invoke] error after ${Date.now() - t0}ms attempt ${attempt} inflight ${globalThis.__benchInflight}: ${error?.message} ${what}`);
+ 					lastError = error;
+ 				}
+ 				throw lastError;
++				} finally { globalThis.__benchInflight--; }
+ 			}
+ 		},
+ 		hmr: true

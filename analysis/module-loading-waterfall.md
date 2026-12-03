@@ -21,11 +21,11 @@ Proposed order upstream:
    - The PR also turns it on for custom environments. That's where the largest absolute gains are (workerd via `@cloudflare/vite-plugin`).
    - Peak RSS rises by up to about 10%.
    - Framework-specific side effects: Astro starts up 13% slower; SolidStart transforms 2 client-only modules.
-2. **Then propose runner prefetch as a complement, not an alternative, but only after two open problems are settled** (section 6):
-   - **Stall when combined with #24094.** On the vinext template's large page, prefetch plus pre-transform takes 89–165 s instead of 25–28 s, with the CPU idle for most of it. Since #24094 would turn pre-transform on by default, this has to be understood and fixed first.
-   - **Memory.** On the same app, prefetch raised peak RSS by 35–54%, against +0–8% everywhere else.
+2. **Then propose runner prefetch as a complement, not an alternative.** The two problems it showed on the vinext template are explained and fixed (section 5, "Stall and memory"):
+   - **Stall when combined with pre-transform** (89–165 s instead of 25–28 s): one module with 3,453 static imports made P1 send ~3,500 fetches at once, and workerd's service binding to the dev server delivered them in waves and dropped 480. Capping fetches ahead at 64 removes it: capped prefetch + pre-transform is 0.67× of main.
+   - **Memory** (+35–54% peak RSS): short-lived transform garbage in Node and ~3,500 in-flight requests in workerd, not retained results. The same cap brings it to +17%.
 
-   It covers what #24094 can't: worker and remote runners (round trips), and runners whose graph differs from the server's (Vitest). Base it on b8094e0 + P1. Lead with the workerd and Vitest numbers. In process it adds nothing on top of #24094 (synthetic p1pre 0.465 vs mainpre 0.438 and p1 0.486; Astro, solid-docs and svelte.dev: either alone ≈ both).
+   It covers what #24094 can't: worker and remote runners (round trips), and runners whose graph differs from the server's (Vitest). Base it on 435ab59 (b8094e0 + P1 + the cap + skipping pre-transform for environments whose runner prefetches). Lead with the workerd and Vitest numbers. In process it adds nothing on top of #24094 (synthetic p1pre 0.465 vs mainpre 0.438 and p1 0.486; Astro, solid-docs and svelte.dev: either alone ≈ both).
 
 3. **Vitest follow-up after a Vite release:** pass `staticImports` through.
    - Vitest 4.1 drops it on its tmp-copy path (`getCachedResult`, used by the forks pool) and in the fs module cache metadata.
@@ -230,12 +230,46 @@ Not run: elk (Nuxt), whose server code doesn't go through Vite's runner (0 `fetc
   - **On the vinext template's `/` the combination stalls:** 89–165 s in all 6 samples, against 25–28 s for P and 26–29 s for MP.
   - CPU sampling of one stalled sample: Vite and workerd are busy until ~45 s, then near idle (0–7%) until ~124 s.
   - No error or timeout is logged, and the response is a normal 200.
-  - It appears only with both on, and only on the large page (~4,100 SSR transforms). Under investigation (section 6).
+  - It appears only with both on, and only on the large page (~4,100 SSR transforms). Explained and fixed below.
 - **No wasted work from the prefetch.** P transforms exactly what M does on every app. It makes 4–20% fewer `fetchModule` calls (the hand-off replaces `cached: true` checks); e.g. Astro −9% ssr, −20% astro.
 - **Startup:** P's "ready" is 0.93–1.05× of M everywhere, and 0.73 on vinext (the server entry's graph loads faster). On Astro it is smaller than MP's (1.03/0.99 vs 1.06).
-- **Memory:** P's peak RSS is within −5% to +8% of M on every app but one. On the vinext template it is +54% on `/` (M 2.1 GiB) and +35% on the docs page, against MP's +30% and +16%. Under investigation (section 6).
+- **Memory:** P's peak RSS is within −5% to +8% of M on every app but one. On the vinext template it is +54% on `/` (M 2.1 GiB) and +35% on the docs page, against MP's +30% and +16%. Explained and fixed below.
 - **solid-docs:** after a 10 s idle (server entry already loaded) no side helps: P 1.24 and 0.96, beyond A/A in 1/5. As with pre-transform, the whole gain there is in loading the entry.
 - **Different from section 4's runs:** MP's gains are smaller here than in section 4 (tanstack.com 0.87–0.95 vs 0.80; vinext 0.83 vs 0.72). There, M was each app's own installed Vite with the plugin's shipped runner; here it is 7ef42b1 with a re-bundled runner, and M is faster (tanstack.com 22.9 s vs 29.9 s). Compare ratios only within one run.
+
+### Stall and memory on the vinext template: cause and fix
+
+Investigated in a separate session; write-up and data in `bench-data/framework-prefetch/vinext/investigation/`.
+
+**Stall.**
+
+- `@icons-pack/react-simple-icons/index.mjs` has 3,453 static imports. P1 fetches all of them ahead at once, so ~3,500 `fetchModule` calls are in flight together on the plugin's workerd → Node service binding (measured by instrumenting the plugin's invoke inside workerd).
+- With pre-transform on, Vite answers each one in ~0 ms (median 0, max 9 ms), but the calls reach Vite in waves: 1,635, 1,020, 519 and 279 icon fetches, with 3–88 s gaps. 480 attempts fail after ~157 s with "Network connection lost" and never reach Vite; the plugin's retries succeed.
+- During the gaps Vite has nothing pending (0 `fetchModule` in flight, 0 pending requests, no dependency re-optimization), and Vite and workerd are at ~0% CPU.
+- Without pre-transform the same ~3,500 calls all reach Vite within 2 s and take ~6 s each (transformed on demand), with no errors. Pre-transform makes the answers instant, which is what floods the binding.
+- So the trigger is P1's unbounded number of fetches ahead, and the requests are lost in workerd/Miniflare's service-binding path (or the plugin's use of it) under that load. That last part is medium confidence: a Miniflare-only reproduction (3,500 concurrent binding fetches from a worker or Durable Object, instant or 6 s answers, 4 KB or 40 KB) finishes in 2–10 s with no errors, so the app's setup adds something not isolated (Durable Object callback over RPC, proxy worker, HMR socket). It is not in Vite's pre-transform or dependency optimizer.
+
+**Memory.**
+
+- Node: the growth is all JS heap; external and array-buffer memory stay flat. Live heap after a forced GC is 550–560 MiB on every side; pre-GC peaks are M 562, MP 782, P 886 and capped P 587 MiB. It is short-lived garbage from thousands of concurrent transforms (P had up to 3,526 in flight), not results the prefetch keeps. Pre-transform does the same (MP).
+- workerd: P's extra ~300 MiB matches ~3,500 requests and results in flight (inferred, not measured inside the isolate).
+
+**Fix** (de78182, part of 435ab59): at most 64 fetches ahead at once, in a FIFO queue. A queued fetch that evaluation reaches starts at once, and one whose load already settled is skipped. Modules are still evaluated in import order. A new test (at most 64 of 200 loading at once) fails on 7dff772 and passes with the fix.
+
+`/` on the vinext template, warm-up + 3 rounds, all 200 and no re-optimization, one run (no A/A side; the earlier A/A on `/` was 0.94–1.05). F is P1 + the cap (de78182), FP adds pre-transform:
+
+| Side | Cold median          | vs M  | Peak RSS vs M | Node / workerd peak (MiB) |
+| ---- | -------------------- | ----- | ------------- | ------------------------- |
+| M    | 39.5 s               | 1     | 1             | 1,198 / 887               |
+| MP   | 30.3 s               | 0.842 | 1.301         | 1,783 / 911               |
+| P    | 27.6 s               | 0.707 | 1.543         | 2,033 / 1,188             |
+| PP   | 106.7 s (96.4–181.2) | 2.851 | 1.422         |                           |
+| F    | 25.6 s               | 0.695 | 1.170         | 1,484 / 934               |
+| FP   | 23.1 s (22.5–27.1)   | 0.666 | 1.314         |                           |
+
+FP/PP 0.234 (0.128–0.254), FP/MP 0.742 (0.684–1.015), F/P 0.928 (0.829–1.018). On svelte.dev, whose `content.ts` has 1,244 static imports, the capped final commit is still 0.72× of main (below).
+
+**Final commit 435ab59** squashes b8094e0, the stale-read fix, the cap, and one more change: the runner sends `prefetch: true` with `fetchModule`, and an environment that receives it stops pre-transforming, since its runner already requests those imports. Browser requests and runners without the flag keep pre-transform. On svelte.dev, cold `/`, 5 rotated rounds (`bench-data/waterfall-svelte.dev/runs4/`): main 4.06 s (3.78–4.63), 435ab59 2.92 s (2.70–3.83), 435ab59 with `preTransformRequests: true` set explicitly 3.14 s (2.94–3.26); all 1,614 modules evaluated on every side. Confirmation runs on tanstack.com and the vinext template are in progress.
 
 ### Vitest: whole suite
 
@@ -283,8 +317,7 @@ Data: `bench-data/framework-prefetch/<app>/` and `bench-data/vitest-prefetch/<su
 
 ## 6. What remains open
 
-- **Prefetch + pre-transform stall** on the vinext template's `/` (section 5). Being investigated (what the stalled request waits on, whether it needs workerd). It blocks proposing the prefetch while #24094 makes pre-transform the default.
-- **Prefetch memory on the vinext template:** +35–54% peak RSS. Being investigated (which process grows, what the prefetch holds). On other apps it is +0–8%.
+- **What in workerd drops requests under load.** The cap avoids it, but a Miniflare-only reproduction doesn't show it, so the missing piece of the app's setup is not identified (section 5).
 - **elk Vitest environment setup** +91 ms per file with the prefetch. Not investigated.
 - **vinext integration bimodality** on main. Cause not found.
 - **Nuxt:** why pre-transform gains nothing, and why its RSS drops. Its server runner isn't Vite's, so the prefetch doesn't apply. Larger Nuxt apps (nuxt.com) were not measured.
@@ -292,9 +325,11 @@ Data: `bench-data/framework-prefetch/<app>/` and `bench-data/vitest-prefetch/<su
 
 ## Branches
 
+- `wip/module-runner-prefetch-final` 435ab59: the squashed commit proposed for `feat/module-runner-prefetch`.
+- `wip/module-runner-prefetch-stall-fix` de78182: 7dff772 + the 64-fetch cap and its test.
 - `wip/module-runner-prefetch-issue-order` 7dff772: b8094e0 + the stale-read fix and its test.
 - Data and scripts for this analysis: `bench-data/waterfall-analysis/` and `bench-data/framework-pretransform/` on this branch.
 - `wip/framework-pretransform-tanstack` c9f44c9, `wip/framework-pretransform-react-router` 4205b7b and `wip/framework-pretransform-solid` 7990a25 are the per-app sessions' branches; their data is cherry-picked here.
 - Prefetch per-app branches, also cherry-picked here (`bench-data/framework-prefetch/`, `bench-data/vitest-prefetch/`):
-  - dev server: `wip/framework-prefetch-tanstack` efb49ec, `-vinext` 22a50fe (investigation still running), `-astro` 294da89, `-solid` 135e2aa, `-react-router` ac9495f;
+  - dev server: `wip/framework-prefetch-tanstack` efb49ec, `-vinext` 3d413b9 (with the stall investigation), `-astro` 294da89, `-solid` 135e2aa, `-react-router` ac9495f;
   - Vitest: `wip/vitest-prefetch-tanstack` 4dbd0e3, `-vinext` a4e8152, `-react-router` ca1f514, `-elk` 58285c6, `-svelte.dev` 5909c93.
