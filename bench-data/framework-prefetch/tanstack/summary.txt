@@ -1,0 +1,34 @@
+
+/: excluded 0, complete rounds 5, bytes 252461
+  M  n=5 cold ms med 22879 (22990,26783,22879,22457,20882) ready 11552 rss MiB 3035
+     transforms {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"ssr":2608,"recovery":4,"og":30,"starter":52,"chat":128} | {"ssr":2608,"starter":52,"chat":128,"recovery":4,"og":30} | {"ssr":2608,"starter":52,"og":30,"chat":128,"recovery":4}; fetches {"ssr":7390} | {"ssr":7391} | {"ssr":7392}; pre.ssr false; cf runner 61457ffef589
+  M2 n=5 cold ms med 23748 (23771,27441,23748,21805,22132) ready 11751 rss MiB 3030
+     transforms {"ssr":2608,"starter":52,"chat":128,"recovery":4,"og":30} | {"recovery":4,"og":30,"starter":52,"ssr":2608,"chat":128} | {"og":30,"starter":52,"ssr":2608,"recovery":4,"chat":128}; fetches {"ssr":7391} | {"ssr":7390} | {"ssr":7392}; pre.ssr false; cf runner 61457ffef589
+  MP n=5 cold ms med 21420 (22865,21420,22824,18142,19758) ready 11549 rss MiB 3173
+     transforms {"ssr":2608,"og":30,"chat":128,"starter":52,"recovery":4} | {"ssr":2608,"starter":52,"recovery":4,"og":30,"chat":128} | {"recovery":4,"og":30,"starter":52,"ssr":2608,"chat":128} | {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"recovery":4,"ssr":2608,"starter":52,"og":30,"chat":128}; fetches {"ssr":7391} | {"ssr":7392} | {"ssr":7390}; pre.ssr true; cf runner 61457ffef589
+  P  n=5 cold ms med 19138 (19726,19746,17713,17112,19138) ready 10844 rss MiB 3276
+     transforms {"recovery":4,"og":30,"starter":52,"ssr":2608,"chat":128} | {"ssr":2608,"og":30,"starter":52,"chat":128,"recovery":4} | {"og":30,"ssr":2608,"recovery":4,"starter":52,"chat":128} | {"ssr":2608,"starter":52,"og":30,"chat":128,"recovery":4} | {"ssr":2608,"starter":52,"chat":128,"og":30,"recovery":4}; fetches {"ssr":7071} | {"ssr":7075} | {"ssr":7003} | {"ssr":7026} | {"ssr":7083}; pre.ssr false; cf runner fd64b912acdc
+  PP n=5 cold ms med 18239 (21428,18239,17325,20365,17840) ready 10515 rss MiB 3252
+     transforms {"ssr":2607,"recovery":4,"og":30,"starter":52,"chat":128} | {"recovery":4,"ssr":2607,"og":30,"starter":52,"chat":128} | {"ssr":2607,"starter":52,"chat":128,"og":30,"recovery":4} | {"ssr":2607,"og":30,"starter":52,"chat":128,"recovery":4}; fetches {"ssr":7175} | {"ssr":7163} | {"ssr":7159} | {"ssr":7183}; pre.ssr true; cf runner fd64b912acdc
+  MP/M cold 0.946 (0.800-0.998); faster than M beyond |M2/M-1| in 2/5; ready 0.940 (0.833-1.223); rss 1.048 (0.983-1.111)
+  P /M cold 0.774 (0.737-0.916); faster than M beyond |M2/M-1| in 5/5; ready 0.940 (0.810-0.967); rss 1.081 (1.023-1.142)
+  PP/M cold 0.854 (0.681-0.932); faster than M beyond |M2/M-1| in 5/5; ready 0.910 (0.818-1.103); rss 1.065 (1.015-1.144)
+  M2/M cold 1.034 (0.971-1.060); ready 1.014 (0.922-1.108); rss 1.005 (0.921-1.076)
+  PP/MP cold 0.903 (0.759-1.123); PP/P cold 0.978 (0.924-1.190)
+
+/blog: excluded 0, complete rounds 5, bytes 272331
+  M  n=5 cold ms med 23246 (24773,26207,22842,23246,21915) ready 11486 rss MiB 2990
+     transforms {"ssr":2555,"starter":52,"chat":128,"recovery":4,"og":30} | {"og":30,"starter":52,"ssr":2555,"chat":128,"recovery":4} | {"recovery":4,"og":30,"starter":52,"ssr":2555,"chat":128} | {"recovery":4,"ssr":2555,"starter":52,"chat":128,"og":30} | {"og":30,"ssr":2555,"starter":52,"recovery":4,"chat":128}; fetches {"ssr":7196} | {"ssr":7195}; pre.ssr false; cf runner 61457ffef589
+  M2 n=5 cold ms med 24647 (25965,24647,25413,22316,22593) ready 11426 rss MiB 2969
+     transforms {"og":30,"ssr":2555,"recovery":4,"starter":52,"chat":128} | {"recovery":4,"ssr":2555,"og":30,"starter":52,"chat":128} | {"og":30,"starter":52,"ssr":2555,"chat":128,"recovery":4}; fetches {"ssr":7195} | {"ssr":7196}; pre.ssr false; cf runner 61457ffef589
+  MP n=5 cold ms med 19355 (19355,18920,20581,21038,19154) ready 11100 rss MiB 3234
+     transforms {"og":30,"ssr":2555,"recovery":4,"chat":128,"starter":52} | {"recovery":4,"og":30,"starter":52,"ssr":2555,"chat":128} | {"og":30,"ssr":2555,"starter":52,"recovery":4,"chat":128} | {"starter":52,"chat":128,"ssr":2555,"og":30,"recovery":4} | {"og":30,"ssr":2555,"recovery":4,"starter":52,"chat":128}; fetches {"ssr":7197} | {"ssr":7195}; pre.ssr true; cf runner 61457ffef589
+  P  n=5 cold ms med 18224 (20271,18224,18128,17384,20093) ready 10600 rss MiB 3289
+     transforms {"og":30,"ssr":2555,"starter":52,"chat":128,"recovery":4} | {"og":30,"ssr":2555,"recovery":4,"starter":52,"chat":128} | {"starter":52,"ssr":2555,"og":30,"chat":128,"recovery":4} | {"ssr":2555,"og":30,"starter":52,"chat":128,"recovery":4} | {"og":30,"starter":52,"ssr":2555,"recovery":4,"chat":128}; fetches {"ssr":6916} | {"ssr":6814} | {"ssr":6818} | {"ssr":6817} | {"ssr":6889}; pre.ssr false; cf runner fd64b912acdc
+  PP n=5 cold ms med 18590 (19468,21902,18590,17690,16645) ready 10451 rss MiB 3189
+     transforms {"recovery":4,"ssr":2554,"starter":52,"chat":128,"og":30} | {"og":30,"ssr":2554,"recovery":4,"starter":52,"chat":128} | {"ssr":2554,"og":30,"starter":52,"recovery":4,"chat":128}; fetches {"ssr":6986} | {"ssr":6999} | {"ssr":6964} | {"ssr":6961} | {"ssr":6971}; pre.ssr true; cf runner fd64b912acdc
+  MP/M cold 0.874 (0.722-0.905); faster than M beyond |M2/M-1| in 4/5; ready 0.946 (0.905-1.011); rss 1.080 (1.003-1.131)
+  P /M cold 0.794 (0.695-0.917); faster than M beyond |M2/M-1| in 5/5; ready 0.933 (0.822-0.969); rss 1.076 (1.013-1.174)
+  PP/M cold 0.786 (0.760-0.836); faster than M beyond |M2/M-1| in 5/5; ready 0.917 (0.852-1.065); rss 1.067 (1.028-1.128)
+  M2/M cold 1.031 (0.940-1.113); ready 1.004 (0.915-1.084); rss 0.996 (0.981-1.032)
+  PP/MP cold 0.903 (0.841-1.158); PP/P cold 1.018 (0.828-1.202)
