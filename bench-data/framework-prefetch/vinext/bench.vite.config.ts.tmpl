@@ -1,0 +1,32 @@
+// Wraps the app's Vite config. BENCH_PT=1 adds server.preTransformRequests: true, the fallback
+// for every environment without its own setting (what vitejs/vite#24094 makes the default).
+// Counts fetchModule calls and transforms per environment; GET /__bench returns them.
+import type { Plugin } from 'vite'
+import userConfig from './__USER_CONFIG__'
+const on = process.env.BENCH_PT === '1'
+const transforms: Record<string, Set<string>> = {}
+const fetches: Record<string, number> = {}
+const bench: Plugin = {
+  name: 'bench',
+  enforce: 'post',
+  config: () => (on ? { server: { preTransformRequests: true } } : undefined),
+  transform(_c, id) { (transforms[this.environment.name] ??= new Set()).add(id) },
+  configureServer(server) {
+    for (const [name, env] of Object.entries(server.environments) as any) {
+      const orig = env.fetchModule?.bind(env)
+      if (orig) env.fetchModule = (...a: any[]) => { fetches[name] = (fetches[name] ?? 0) + 1; return orig(...a) }
+    }
+    server.middlewares.use('/__bench', (_req, res) => {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({
+        pre: Object.fromEntries(Object.entries(server.environments).map(([n, e]: any) => [n, e.config.dev.preTransformRequests])),
+        transforms: Object.fromEntries(Object.entries(transforms).map(([n, s]) => [n, s.size])),
+        fetches,
+      }))
+    })
+  },
+}
+const cfg: any = userConfig
+export default typeof cfg === 'function'
+  ? async (env: any) => { const c = await cfg(env); return { ...c, plugins: [...(c.plugins ?? []), bench] } }
+  : { ...cfg, plugins: [...(cfg.plugins ?? []), bench] }
