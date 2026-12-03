@@ -283,7 +283,7 @@ Confirmation runs of 435ab59 (cold first response, rotated, warm-up + 5 rounds; 
 - The pre-transform skip works through `@cloudflare/vite-plugin`'s transport: every server environment reports `_runnerPrefetches` true, so explicitly enabling pre-transform adds no transforms and no measurable change (+ PT / 435ab59: 1.02 and 1.09 on tanstack.com, 1.01 on vinext). The browser environment keeps pre-transform.
 - tanstack.com peak RSS is now within the A/A spread (P1 was 1.08).
 - The vinext run has no A/A side; the earlier A/A on `/` was 0.94–1.05.
-- Cost of the cap on svelte.dev (one 1,244-import module), same run, 5 rounds, no A/A side: main 3.72 s, 7dff772 2.76 s (0.74), 435ab59 2.97 s (0.80). 435ab59 was slower than 7dff772 in 4 of 5 rounds (median +6%, range −14% to +20%). Not established without a noise control; a few percent is possible on pages with very wide modules (`bench-data/waterfall-svelte.dev/runs5/`).
+- Cost of the cap on svelte.dev (one 1,244-import module), same run, 5 rounds, no A/A side: main 3.72 s, 7dff772 2.76 s, 435ab59 2.97 s (medians); per-round ratio vs main 7dff772 0.743 (0.561–1.004), 435ab59 0.865 (0.596–0.889). 435ab59 was slower than 7dff772 in 4 of 5 rounds (median +6%, range −14% to +20%). Not established without a noise control; a few percent is possible on pages with very wide modules (`bench-data/waterfall-svelte.dev/runs5/`).
 
 Data: `bench-data/framework-prefetch/{tanstack,vinext}/final/` (from `wip/framework-prefetch-tanstack` 30917c3 and `-vinext` 828d5bb).
 
