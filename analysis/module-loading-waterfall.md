@@ -260,7 +260,7 @@ Sides: A (main), A2 (main, A/A control), B (P1, plus the passthrough patch where
   - elk's tests import modules lazily while they run. Its gain is in the tests phase: fetch wait during tests is 1,406 → 1,086 ms per file.
   - tanstack.com's chat suite has about 11 module requests per file and spends its load time running externalized dependencies, so there's nothing to overlap.
 - **Import time drops on every suite** (−18 to −372 ms per file), and fetch wait rises by part of that: the waiting moves into the prefetch.
-- **Correctness:** test results are identical on every side of every suite (238 runs in total), with no flaky tests. Failures that exist at the project's commit occur on every side, including the project's own Vite.
+- **Correctness:** test results are identical on every side of every suite (218 runs in total), with no flaky tests. Failures that exist at the project's commit occur on every side, including the project's own Vite.
 - **Costs:**
   - **elk:** test environment setup is +91 ms per file on B in every round, beyond A/A. Not investigated; a guess is other workers' prefetches queuing on the shared server.
   - **vinext integration:** main is bimodal (6 of 24 A/A2 runs at 68–75 s instead of 86–94 s) while B is always 72.5–78 s. So B mostly removes main's slow mode; it doesn't beat its fast mode.
