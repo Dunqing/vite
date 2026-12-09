@@ -21,8 +21,8 @@ Written 2026-12-09 by the coordinator session that ran the benchmarks (session_0
 
 ## Artifacts (claude.ai)
 
-- Full page: https://claude.ai/artifact/RD4VDnYPaUV2hfZPzSVFPk (v23, shared "anyone with the link"). Source `handoff/artifacts/page.tmpl.html` + `phases.svg` + `cumulative.svg`; `python3 handoff/artifacts/build.py` writes the published HTML (verified byte-identical to v23). Republish with the Artifact tool using `url` after an `action: "read"`.
-- Pre-transform-only page: https://claude.ai/artifact/AeUuznuUrB1Rz4aYicsddk (v2, private). Source `handoff/artifacts/pretransform-benchmarks.html` (self-contained).
+- Full page: https://claude.ai/artifact/RD4VDnYPaUV2hfZPzSVFPk (v23, shared "anyone with the link"). Sources are in `handoff/artifacts.tgz` (a tarball so the repo's formatter doesn't rewrite them): `tar -xzf handoff/artifacts.tgz` gives `artifacts/page.tmpl.html`, `phases.svg`, `cumulative.svg` and `build.py`; `python3 artifacts/build.py` writes the published HTML (verified byte-identical to v23). Don't commit the extracted HTML: the pre-commit formatter rewrites it. Republish with the Artifact tool using `url` after an `action: "read"`.
+- Pre-transform-only page: https://claude.ai/artifact/AeUuznuUrB1Rz4aYicsddk (v2, private). Source `artifacts/pretransform-benchmarks.html` in the same tarball (self-contained, byte-identical to v2).
 - The user's wording preferences on these pages: "first page request time" (not cold/TTFB), "limit" (not cap), "beyond noise", plain English, no mention of "stall", full-width text, project names linked to repos, `#` anchors on headings.
 
 ## Other sessions
