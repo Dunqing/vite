@@ -4,6 +4,8 @@
 # N: Rolldown module runner, Vite M, vitest.runner.config.mts, VITEST_ROLLDOWN_MODULE_RUNNER=1.
 # Every Vite build's rolldown is the same Rolldown build; Vitest 5.1.2 carries both patches on every side.
 W=/home/user/w; S=$W/scripts; out=${OUT:-$W/out/runs}; mkdir -p $out
+# FILES=<list>: time only these test files (one path per line, relative to the app); default: the whole project
+filters=""; [ -n "$FILES" ] && filters=$(cat "$FILES" | tr "\n" " ")
 SIDES=${SIDES:-"C C2 P N"}
 VITE_DIR=$(ls -d $W/app/node_modules/.pnpm/vite@8.4.0*/node_modules/vite)
 export ROLLDOWN_MODULE_RUNNER_PATH=/home/user/rolldown/packages/rolldown/dist/experimental-module-runner.mjs
@@ -17,7 +19,7 @@ run() { # side label
   if [ $side = N ]; then extra="--config vitest.runner.config.mts"; rr=1; else extra=""; rr=0; fi
   log=$out/$label-$side.log; s=$(date +%s%N)
   (cd $W/app && VITEST_ROLLDOWN_MODULE_RUNNER=$rr BENCH_STATS=$out/$label-$side.stats.json PHASE_OUT=$out/$label-$side.phase.json \
-    timeout 1200 ./node_modules/.bin/vitest run $extra --project unit --maxWorkers=4 --no-fsModuleCache \
+    timeout 1200 ./node_modules/.bin/vitest run $extra --project unit --maxWorkers=4 --no-fsModuleCache $filters \
     --reporter=dot --reporter=$S/phase.mjs > $log 2>&1)
   rc=$?; ms=$(( ($(date +%s%N)-s)/1000000 ))
   clean=$(sed 's/\x1b\[[0-9;]*m//g' $log)
