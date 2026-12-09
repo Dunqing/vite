@@ -37,6 +37,12 @@ Written 2026-12-09 by the coordinator session that ran the benchmarks (session_0
 - Nested `pnpm` inside pnpm 12 scripts fails ("Exec format error") in the cloud container; call `node_modules/.bin/*` directly (e.g. `build-types-roll`, `build-types-check`).
 - Vitest 4.1 drops `staticImports` in `getCachedResult` and the fs-cache metadata; the passthrough patch is in `bench-data/vitest-prefetch/*/scripts/`. Vitest 5.1.2 still defaults `fsModuleCache` to false.
 
+## Vitest rerun (2026-12-09, not started)
+
+The user asked to rerun the Vitest benchmarks on 435ab59, one worker session per project, on the Sonnet model. Session session_018ogydarkrXaFvQ7yVdEoPN couldn't start them (session depth limit 8). Briefs are in `handoff/briefs/vitest-rerun-*.md` (svelte.dev, which also measures the limit's cost on the dev server; vinext; elk; react-router; tanstack). A coordinator started from the app creates one session per brief with model `sonnet`, source Dunqing/vite at this branch, the brief's title, and `{COORDINATOR_SESSION_ID}` replaced by its own id. Workers push to `wip/vitest-prefetch-final-<project>`. When they report, update the Vitest table in `handoff/drafts/issue-prefetch.md` and drop its "These Vitest runs were done before I added the limit of 64" sentence.
+
+`handoff/drafts/issue-prefetch.md` is the current issue text (simple English, linked project names, reviewed against the data). Not posted.
+
 ## Next steps
 
 1. Wait for the team's reply on Discord. If positive, open the issue from `handoff/drafts/issue-prefetch.md` (user confirms the exact text first; no agent posting without that).
