@@ -1,10 +1,12 @@
 // Vitest 5.1.x (ported from patch-vitest4-rolldown-module-runner.mjs): import test files through Rolldown's ModuleRunner (rolldown/experimental/module-runner)
 // when VITEST_ROLLDOWN_MODULE_RUNNER=1. ROLLDOWN_MODULE_RUNNER_PATH points at experimental-module-runner.mjs.
 // 1. server RPC: rolldownRunnerFetch / rolldownRunnerDelivered on the environment's bundled dev engine
-// 2. TestRunner.importFile: test files (not setup files) go through a ModuleRunner per test file
+// 2. TestRunner.importFile: files of the bundled environment (ssr) go through a ModuleRunner per test file,
+//    setup files included (they run in the runner of the test file they set up); other environments stay classic
 // 3. vi.resetModules also resets that runner
 // 4. Vite's stack trace interceptor maps positions in payloads with the runner's source maps
 // 5. the reporter's code frame: files the Rolldown engine transformed are not in Vite's module graph
+// 7. Vitest's resolve RPC (the mocker's resolver) applies resolve.alias in a bundled environment
 // 6. vi.mock / vi.doMock / vi.importActual / vi.importMock through the runner (VitestRolldownRunner)
 //   node patch-vitest5-rolldown-module-runner.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
@@ -48,7 +50,7 @@ const edits = [
   [
     test,
     '\t\treturn this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`',
-    '\t\tif (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && source !== "setup") return rolldownImportFile(this, filepath); /*rmr4*/\n\t\treturn this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`',
+    '\t\tif (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && this.viteEnvironment === (process.env.VITEST_ROLLDOWN_ENVIRONMENT || "ssr")) return rolldownImportFile(this, filepath, source); /*rmr4*/\n\t\treturn this._otel.$(`vitest.module.import_${source === "setup" ? "setup" : "spec"}`',
   ],
   [
     test,
@@ -75,6 +77,13 @@ class TestRunner {`,
     test,
     '\t\tresetModules() {\n\t\t\tresetModules(state().evaluatedModules);',
     '\t\tresetModules() {\n\t\t\tresetModules(state().evaluatedModules);\n\t\t\tglobalThis.__vitestRolldownRunner?.reset(); /*rmr4*/',
+  ],
+  [
+    cli,
+    '\t\t\tconst resolved = await environment.pluginContainer.resolveId(id, importer);',
+    // a bundled environment runs resolve.alias as a native Rolldown plugin, which the JS plugin
+    // container (and so the mocker's resolve) skips: apply the aliases here
+    '\t\t\tif (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && environment.config.isBundled) for (const { find, replacement } of environment.config.resolve.alias) { if (typeof find === "string" ? id === find || id.startsWith(find + "/") : find.test(id)) { id = typeof find === "string" ? replacement + id.slice(find.length) : id.replace(find, replacement); break; } } /*rmr4*/\n\t\t\tconst resolved = await environment.pluginContainer.resolveId(id, importer);',
   ],
 ]
 for (const file of new Set(edits.map((e) => e[0]))) {

@@ -8,7 +8,8 @@ import { builtinModules } from 'node:module'
 import path from 'node:path'
 const builtins = new Set(builtinModules)
 // `include`: the project's test globs (default: every test file under root)
-export function runner(base, root, include) {
+// `setupFiles`: absolute paths of setup files, which run through the same runner and so need to be entries too
+export function runner(base, root, include, setupFiles = []) {
   // test files, and the __mocks__ files a `vi.mock` redirect imports
   const tests = globSync(
     [
@@ -25,7 +26,9 @@ export function runner(base, root, include) {
         f === '.nuxt' ||
         f === 'fixtures',
     },
-  ).map((f) => path.join(root, f))
+  )
+    .map((f) => path.join(root, f))
+    .concat(setupFiles)
   const entry = path.join(root, '.vitest-rolldown-entry.js')
   writeFileSync(
     entry,
