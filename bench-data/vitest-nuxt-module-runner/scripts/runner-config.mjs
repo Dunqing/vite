@@ -11,7 +11,7 @@ import path from 'node:path'
 const MagicString = createRequire(
   '/home/user/w/app/node_modules/.pnpm/magic-string@0.30.21/node_modules/magic-string/package.json',
 )('magic-string')
-// From bench-data/vitest-rolldown-module-runner/scripts/runner-config.mjs (e6e59411b): the two ssr-env plugins.
+// From bench-data/vitest-rolldown-module-runner/scripts/runner-config.mjs (c86d3cf9c): the ssr-env plugins.
 const builtins = new Set(builtinModules)
 const relative = /^\.\.?(\/|$)/
 // `vi.mock('./x')` and friends with a string literal path
@@ -41,6 +41,40 @@ const plugins = [
         )
       }
       if (s) return { code: s.toString(), map: s.generateMap({ hires: true }) }
+    },
+  },
+  {
+    // Vite's resolver throws for a package import (`#x`) that is missing from the package's
+    // "imports", instead of returning null, so the last resort below never sees it. Ask the other
+    // resolvers here and leave such an import to the runtime too: it fails only if it runs
+    // unmocked (a module only its mock replaces, like nuxt's `#build/*`).
+    name: 'vitest-rolldown:throwing-package-imports-to-runtime',
+    enforce: 'pre',
+    applyToEnvironment: (env) => env.name === 'ssr',
+    async resolveId(id, importer, options) {
+      if (!importer || id[0] !== '#') return
+      try {
+        const resolved = await this.resolve(id, importer, {
+          skipSelf: true,
+          kind: options?.kind,
+          isEntry: options?.isEntry,
+          attributes: options?.attributes,
+          custom: options?.custom,
+        })
+        if (resolved) return resolved
+      } catch (error) {
+        // Only "not in the package's imports"; a broken mapping or a plugin error still fails the
+        // build. Rolldown wraps an error thrown in `this.resolve`: the resolver's is the cause.
+        const cause = error?.cause ?? error
+        if (
+          cause?.code !== 'ERR_PACKAGE_IMPORT_NOT_DEFINED' &&
+          !/^Missing "#[^"]*" specifier in "[^"]*" package/.test(
+            String(cause?.message),
+          )
+        )
+          throw error
+      }
+      return { id, external: true }
     },
   },
   {
