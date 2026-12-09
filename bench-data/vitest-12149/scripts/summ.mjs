@@ -50,6 +50,8 @@ console.log(
 console.log('| --- | --- | --- | --- | --- |')
 const pairs = sides.filter((s) => s !== 'C').map((s) => [s, 'C'])
 if (sides.includes('N') && sides.includes('P')) pairs.push(['N', 'P'])
+if (sides.includes('V') && sides.includes('P')) pairs.push(['V', 'P'])
+if (sides.includes('N') && sides.includes('V')) pairs.push(['N', 'V'])
 for (const [a, b] of pairs) {
   const dw = [],
     dl = []
