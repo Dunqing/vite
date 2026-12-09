@@ -1,0 +1,18 @@
+M mean 4856 median 4761 min 4612 max 5404 status [ 200 ] evals [ 1614 ] fetches 2037 2037
+M2 mean 4810 median 4795 min 4610 max 5020 status [ 200 ] evals [ 1614 ] fetches 2037 2037
+U mean 3407 median 3401 min 3241 max 3604 status [ 200 ] evals [ 1614 ] fetches 1979 1996
+P mean 3514 median 3555 min 3262 max 3760 status [ 200 ] evals [ 1614 ] fetches 1983 1989
+round M M2 U P | P-U | M2-M
+1 5404 4905 3387 3543 | 156 | -499
+2 4656 4720 3306 3636 | 330 | 64
+3 4714 4783 3392 3370 | -22 | 69
+4 4688 4764 3297 3262 | -35 | 76
+5 4761 4610 3241 3421 | 180 | -151
+6 4612 4795 3444 3555 | 111 | 183
+7 4728 4914 3401 3413 | 12 | 186
+8 4945 4790 3446 3593 | 147 | -155
+9 5143 4802 3604 3760 | 156 | -341
+10 4906 5020 3552 3587 | 35 | 114
+P-U mean 107 median 147 beyond A/A: rounds where |P-U|>|M2-M|: 2
+M2-M abs mean 184 max 499
+P vs M mean -1342 U vs M -1449
