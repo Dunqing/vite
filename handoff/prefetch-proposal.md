@@ -65,5 +65,5 @@ Coordinator session_018ogyda5U4UsKe3Ro43LZRg ("👑 vite prefetch proposal (r2)"
 
 ## Next steps
 
-1. Wait for the team's reply on Discord. If positive, open the issue from `handoff/drafts/issue-prefetch.md` (user confirms the exact text first; no agent posting without that).
+1. The team agreed on Discord; the user opened vitejs/vite#24373 on 2026-12-09 from `handoff/drafts/issue-prefetch.md`. Related and not linked from it: vitejs/vite#23821 (same problem, open, no maintainer comments) and its draft PR vitejs/vite#23822 (runner scans code for `__vite_ssr_import__`, limit 16, HMR-based reuse; rejected a server-side import list over runner/server version skew). Keep the `wip/vitest-prefetch-final-*` and `-data` branches while #24373 is open: the issue links them.
 2. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}, wip/vitest-prefetch-final-{tanstack,vinext,react-router,elk,svelte.dev}.
