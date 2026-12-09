@@ -52,7 +52,7 @@ integration in every round. Unit is a small gain cold and none warm.
 
   Every measured B run also passed the per-run check (`prefetchImports` in the Vite and the bundled runner; patch line counts).
 
-- **Test results** identical on all sides and all 72 measured runs: unit 267 files passed, 2659 passed | 34 skipped (2693);
+- **Test results** identical on all sides and all 60 measured runs (and the w0 warm-ups): unit 267 files passed, 2659 passed | 34 skipped (2693);
   integration 57 files passed, 577 passed | 12 skipped (589). Every run exited 0.
 
 ## Comparison with the earlier B (7dff772) numbers
