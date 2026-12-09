@@ -1,0 +1,106 @@
+From 1f268ae39d2ef5f48083da741b7ab464b98c5e6e Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Wed, 9 Dec 2026 09:42:09 +0000
+Subject: [PATCH] fix(dev): wait for top-level await in the module runner's
+ computed `import()`
+
+`ModuleRunner#dynamicImport` returned as soon as the module's factory
+started, so an `import()` with a computed specifier of a module with
+top-level await resolved before its body finished, and reading an
+export threw a TDZ error. It now waits for the body, as
+`ModuleRunner#import` does.
+
+Both also rethrow the error of a body whose top-level await rejected on
+every later import, as Node does. Before, the first import rejected and
+a later one returned the half-run exports.
+---
+ .../src/runtime/module-runner.js              | 23 ++++++++++++++++---
+ internal-docs/module-runner/design.md         |  2 +-
+ .../tests/dev/dev-module-runner.test.ts       |  7 ++++++
+ 3 files changed, 28 insertions(+), 4 deletions(-)
+
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index 82b5dc71..714a860f 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -76,11 +76,22 @@ export class ModuleRunner extends DevRuntime {
+   async import(file) {
+     const id = this.toStableId(file);
+     const exports = await this.requestLazy(id, `${file}?rolldown-lazy=1`, 1);
+-    // A module with top-level await has an async factory: wait for its body.
+-    await this.evaluating.get(id);
++    await this.#evaluated(id);
+     return exports;
+   }
+ 
++  /**
++   * Waits for the body of a module with top-level await (an async factory), like a native
++   * `import()`, and throws the error of a body that threw, on this import and every later one.
++   * Only the module's own body: a dependency with top-level await is not waited for.
++   * See internal-docs/module-runner/design.md.
++   * @param {string} id
++   */
++  async #evaluated(id) {
++    await this.evaluating.get(id);
++    if (this.moduleErrors.has(id)) throw this.moduleErrors.get(id);
++  }
++
+   /** @type {Map<string, Promise<unknown>>} */
+   #loadingChunks = new Map();
+ 
+@@ -302,7 +313,13 @@ export class ModuleRunner extends DevRuntime {
+     if (!resolved.proxyModuleId) {
+       throw new Error(`No lazy proxy for \`${request}\` imported from \`${importer}\``);
+     }
+-    return this.requestLazy(resolved.id, resolved.proxyModuleId, resolved.isNodeMode ? 1 : 0);
++    const exports = await this.requestLazy(
++      resolved.id,
++      resolved.proxyModuleId,
++      resolved.isNodeMode ? 1 : 0,
++    );
++    await this.#evaluated(resolved.id);
++    return exports;
+   }
+ 
+   /** @type {Map<string, (id: string) => Promise<any>>} */
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 5c51e339..04b8965b 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -19,7 +19,7 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ 
+ - **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
+ - **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
+-- **Top-level await.** `ModuleRunner.import()` waits for the imported module's async factory. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
++- **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
+ - **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
+ - **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
+ - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 8db99f7c..642a9834 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -328,6 +328,8 @@ test(
+         // Each specifier resolves only from `nested/`, not from the payload's directory.
+         'nested/loader.js': `export const load = (specifier) => import(specifier);`,
+         'nested/target.js': `export const value = 'target';`,
++        'nested/tla.js': `await new Promise((r) => setTimeout(r, 50)); export const value = 'tla';`,
++        'nested/tla-throws.js': `await new Promise((_, reject) => setTimeout(() => reject(new Error('tla failed')), 10)); export const value = 1;`,
+         'nested/package.json': `{ "imports": { "#inner": "./inner.js" } }`,
+         'nested/inner.js': `export const value = 'inner';`,
+         'nested/legacy.cjs': `module.exports = { value: 'cjs' };`,
+@@ -374,6 +376,11 @@ test(
+     // A module of the static graph: the instance a test spies on, not a second, native one.
+     expect(await load(pathToFileURL(path.join(dir, 'nested/shared.js')).href)).toBe(shared);
+     expect(payloads).toHaveLength(2);
++    // Like `import()`, it waits for the body of a module with top-level await.
++    expect((await load('./tla.js')).value).toBe('tla');
++    // A body that threw rejects every import, not only the first one.
++    await expect(load('./tla-throws.js')).rejects.toThrow('tla failed');
++    await expect(load('./tla-throws.js')).rejects.toThrow('tla failed');
+     // A package import of the importer's package.
+     expect((await load('#inner')).value).toBe('inner');
+     // CommonJS interop as for a static `import()` in the importer.
+-- 
+2.43.0
+

@@ -97,6 +97,8 @@ Known limit: an external keeps its specifier, and the runner loads it natively f
 
 **Computed `import()` and `vi.spyOn`** (added 2026-12-09, Rolldown `feat/dev-module-runner` `7003419a`). The Vitest 4 patch adds a `rolldownRunnerResolve` RPC (the engine's `resolveDynamicImport`) and passes it to the runner as `transport.resolveDynamicImport`, so an `import()` with a specifier computed at runtime resolves from its importer through the ssr environment's plugins. Namespace exports are configurable, so `vi.spyOn(ns, 'fn')` works. The mock fixture still passes 10/10 under N and C. A scratch test file (not committed) with a computed relative `import()` of a `.ts` file and a `vi.spyOn` on a namespace passed under both N and C.
 
+**CommonJS interop of externals** (2026-12-09). Classic Vitest loads an external through its evaluator, which unwraps a CommonJS module with `exports.__esModule` and `exports.default` (`deps.interopDefault`). Vite's module runner does no such interop, so Rolldown's runner does not either. The runner subclass overrides `importNative` to load an absolute external through Vitest's evaluator (`runExternalModule`), as classic does. `mock-fixture/src/cjs-interop.test.ts` (with a committed `fixtures/node_modules/cjs-interop`) checks it: 11/11 pass under N and C; without the override, N fails it (`mod.default is not a function`).
+
 No mock-heavy suite has been benchmarked yet.
 
 ## Lazy evaluation (L)

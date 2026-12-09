@@ -18,8 +18,7 @@ async function rolldownImportFile(testRunner, filepath) {
     // the id Vitest's mocker knows a module by: the resolved file of a bundled module, the id of an external
     fileOf(id) {
       // Vitest's mocker drops the `node:` prefix of builtins
-      if (this.isExternal(id))
-        return id.startsWith('node:') ? id.slice(5) : id
+      if (this.isExternal(id)) return id.startsWith('node:') ? id.slice(5) : id
       return nodePath.resolve(root, id)
     }
     idOf(file) {
@@ -79,6 +78,15 @@ async function rolldownImportFile(testRunner, filepath) {
         return this.loadExports(id)
       }
       return super.initModule(id)
+    }
+    // Externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
+    // (`deps.interopDefault`) unwraps `exports.__esModule` + `exports.default`. Vite's own runner
+    // does no such interop, so Rolldown's runner does not either.
+    importNative(id) {
+      const evaluator = testRunner.moduleRunner.evaluator
+      if (!evaluator?.runExternalModule || !nodePath.isAbsolute(id))
+        return super.importNative(id)
+      return evaluator.runExternalModule(id)
     }
     reset() {
       super.reset()
