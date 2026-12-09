@@ -51,7 +51,7 @@ Only the 323 test files that pass on C, C2, P and N are timed (`scripts/timed-fi
 | C    | `trial/t1-C.log` | 326 passed, 1 skipped           | 4900 passed, 10 skipped           |
 | N    | `trial/t9-N.log` | 323 passed, 3 failed, 1 skipped | 4894 passed, 6 failed, 10 skipped |
 
-C2 and P run the same classic runner as C (P adds the prefetch); they were not run on the full suite separately, and
+The `t9` build is the one timed. After the rounds, `t10` (Rolldown runtime of `1f268ae3`, C's external interop, lazy throwing mocks; not timed) matches C exactly. C2 and P run the same classic runner as C (P adds the prefetch); they were not run on the full suite separately, and
 passed all 323 timed files in every round. History of N's failures and their causes: `CHECKPOINT-N-failures.md`.
 
 ## Builds and commits measured

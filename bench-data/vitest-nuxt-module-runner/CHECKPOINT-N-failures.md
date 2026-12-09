@@ -99,3 +99,12 @@ N: 3 failed, 323 passed, 1 skipped (327); 6 tests failed, 4894 passed (4910).
 
 Timed set for the rounds: `scripts/timed-files.txt`, 323 files = 327 minus these 3 and the skipped
 `packages/nuxt/test/vapor-slot.test.ts` (`describe.skipIf`, skipped on every side).
+
+## Correctness rerun on the final fixes (t10, no timing)
+
+Rolldown: cabdc773 + patches 0001–0009 (runtime of Dunqing/rolldown feat/dev-module-runner 1f268ae3), release
+binding, linked from both Vite builds. Vitest side: + C's `importNative` override (externals through Vitest's
+evaluator, bce55a19), and mocks of externals that the modules about to run do not load are prepared tolerantly: a
+factory that throws there runs again at the `import()` that needs the module (it may run twice). Log: `trial/t10-N.log`.
+
+N: 326 passed, 1 skipped (327); 4900 tests passed, 10 skipped (4910) — the same as C (`trial/t1-C.log`).

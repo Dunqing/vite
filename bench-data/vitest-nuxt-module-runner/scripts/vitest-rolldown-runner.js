@@ -41,21 +41,28 @@ async function rolldownImportFile(testRunner, filepath, source) {
     async beforeRun(ids) {
       if (!mocker) return
       await mocker.resolveMocks()
-      // Mocks are created where the module is first needed, as with Vitest's mocker: the modules about
-      // to run and the externals their payloads load (`loadExternal`), not every external this runner
-      // knows. An external that only `import()` reaches gets its mock at that import
-      // (`importExternal` → `beforeRun([id])`), so a factory that throws, throws there.
-      const staticExternals = new Set(this.loadedExternals)
+      // The modules about to run and the externals their payloads load (`loadExternal`) need their
+      // mocks now. Other known externals may be reached by these modules too (Rolldown's graph lists
+      // no external edges), so their mocks are prepared as well, but a factory that throws there is
+      // left for the import that needs the module (`importExternal` → `beforeRun([id])`), where
+      // Vitest's mocker would run it: code that catches a failing `import()` then sees the error.
+      const needed = new Set([...ids, ...this.loadedExternals])
       this.loadedExternals.clear()
-      // and the externals they import statically (no payload when their factories are held already)
-      for (const id of ids)
-        for (const dep of this.staticImports.get(id)?.edges ?? [])
-          if (this.isExternal(dep)) staticExternals.add(dep)
-      for (const id of new Set([...ids, ...staticExternals])) {
+      for (const id of new Set([
+        ...needed,
+        ...this.externals.keys(),
+        ...this.externalErrors.keys(),
+      ])) {
         if (this.moduleCache.has(id) || this.creating.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
-        if (mock) await this.prepareMock(id, mock)
-        else this.mocked.delete(id)
+        if (!mock) this.mocked.delete(id)
+        else if (needed.has(id)) await this.prepareMock(id, mock)
+        else
+          try {
+            await this.prepareMock(id, mock)
+          } catch {
+            this.mocked.delete(id)
+          }
       }
     }
     // externals that payloads loaded since the last `beforeRun`
