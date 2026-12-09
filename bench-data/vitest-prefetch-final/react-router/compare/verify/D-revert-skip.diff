@@ -1,0 +1,13 @@
+diff --git a/packages/vite/src/node/server/environment.ts b/packages/vite/src/node/server/environment.ts
+index 72b2e66..8d584c0 100644
+--- a/packages/vite/src/node/server/environment.ts
++++ b/packages/vite/src/node/server/environment.ts
+@@ -79,7 +79,7 @@ export class DevEnvironment extends BaseEnvironment {
+    * @internal
+    */
+   get _preTransformRequests(): boolean {
+-    return this.config.dev.preTransformRequests && !this._runnerPrefetches
++    return this.config.dev.preTransformRequests
+   }
+ 
+   get pluginContainer(): EnvironmentPluginContainer<DevEnvironment> {
