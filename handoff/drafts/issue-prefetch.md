@@ -29,20 +29,20 @@ Vitest 4.1, time for the whole test suite (mean of 5 rounds). Vitest needs a 6-l
 
 | Suite                                                                                                                     | Test files | main   | With prefetch |
 | ------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ | ------------- |
-| [vinext template](https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template), integration (workerd pool) | 57         | 91.0 s | 17% faster    |
-| [svelte.dev](https://github.com/sveltejs/svelte.dev)                                                                      | 10         | 12.0 s | 16% faster    |
-| [elk](https://github.com/elk-zone/elk)                                                                                    | 7          | 10.2 s | 12% faster    |
-| [vinext template](https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template), unit                       | 267        | 28.0 s | 7% faster     |
-| [react-router-website](https://github.com/remix-run/react-router-website)                                                 | 15         | 4.2 s  | within noise  |
-| [tanstack.com](https://github.com/TanStack/tanstack.com) chat                                                             | 238        | 33.3 s | no change     |
+| [vinext template](https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template), integration (workerd pool) | 57         | 82.2 s | 17% faster    |
+| [svelte.dev](https://github.com/sveltejs/svelte.dev)                                                                      | 10         | 8.8 s  | 16% faster    |
+| [elk](https://github.com/elk-zone/elk)                                                                                    | 7          | 8.0 s  | 12% faster    |
+| [vinext template](https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template), unit                       | 267        | 24.9 s | within noise  |
+| [react-router-website](https://github.com/remix-run/react-router-website)                                                 | 15         | 3.4 s  | within noise  |
+| [tanstack.com](https://github.com/TanStack/tanstack.com) chat                                                             | 238        | 36.3 s | no change     |
 
-Suites that load more code per test file gain more. For example, each svelte.dev test file spends about 1.4 s loading modules and only 60 ms running tests. The tanstack.com chat suite loads only about 11 modules per file, so there is little to speed up. On vinext integration, main is sometimes fast (68–75 s); prefetch is about as fast as that, not faster. Test results were the same in every run. These Vitest runs were done before I added the limit of 64.
+Suites that load more code per test file gain more. For example, each svelte.dev test file spends about 1.4 s loading modules and only 60 ms running tests. The tanstack.com chat suite loads only about 11 modules per file, so there is little to speed up. On vinext integration, main took under 76 s in only 4 of 24 runs (fastest 62 s), and every prefetch run took 54–71 s. Test results were the same in every run.
 
 Other details:
 
 - **Compatibility:** if the server doesn't send `staticImports`, the runner works as it does today. Older runners ignore the new field.
 - **Changed files:** a prefetched module is only used by the import that fetched it, or by imports that started before it was fetched. So an import never gets an old version of a module that changed after the import started. Dynamic imports are not prefetched.
-- **Limit of 64:** without a limit, one module with 3,453 imports sent about 3,500 requests at once, and workerd lost some of them. The limit may make svelte.dev a few percent slower (one of its modules has 1,244 imports), but I haven't confirmed that.
+- **Limit of 64:** without a limit, one module with 3,453 imports sent about 3,500 requests at once, and workerd lost some of them. On the svelte.dev dev server (one of its modules has 1,244 imports), the limit made the first page request 3% slower over 10 rounds, which is within the noise between two runs of main.
 - **Pre-transform:** the runner sends `prefetch: true`. Then the environment turns off pre-transform, because the runner already fetches those imports. The browser environment, and runners that don't send the flag, still use pre-transform.
 - **Size:** the module runner bundle grows from 73 kB to 74 kB.
 
