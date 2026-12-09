@@ -95,6 +95,8 @@ Known limit: an external keeps its specifier, and the runner loads it natively f
 
 **svelte.dev re-check with these changes** (2026-12-09, `runs-fix-check/`, release binding of `a2d652a8`, sides C and N only, warm-up plus 5 rotated rounds). Test results are the same on both sides in every round: the same 3 svelte.dev tests fail as before. (`static/svelte-template.json` must be generated first with `node scripts/get_svelte_template.js` in apps/svelte.dev; without it, 6 playground-download tests fail on both sides.) Timing is not established by this run: it has no A/A side, and wall time followed each side's position in the round, not the side. N's load per file was below C's in all 5 rounds (−755 to −1041 ms), but the absolute numbers are about 2.5× those of the 12-03 run.
 
+**Computed `import()` and `vi.spyOn`** (added 2026-12-09, Rolldown `feat/dev-module-runner` `7003419a`). The Vitest 4 patch adds a `rolldownRunnerResolve` RPC (the engine's `resolveDynamicImport`) and passes it to the runner as `transport.resolveDynamicImport`, so an `import()` with a specifier computed at runtime resolves from its importer through the ssr environment's plugins. Namespace exports are configurable, so `vi.spyOn(ns, 'fn')` works. The mock fixture still passes 10/10 under N and C. A scratch test file (not committed) with a computed relative `import()` of a `.ts` file and a `vi.spyOn` on a namespace passed under both N and C.
+
 No mock-heavy suite has been benchmarked yet.
 
 ## Lazy evaluation (L)

@@ -1,0 +1,808 @@
+From 7e4841c12e30fc6ad68e470e06b311db384f013c Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Wed, 9 Dec 2026 09:08:49 +0000
+Subject: [PATCH 6/7] feat(dev): resolve computed `import()` in the module
+ runner from the importer
+
+A module runner payload left `import(specifier)` with a specifier
+computed at runtime as a native `import()`, so Node resolved it from
+the payload's file (`<out dir>/lazy_compile_N.js`) instead of the
+importing module. Packages installed only for the importer's package,
+package `imports`, and modules that need the bundler's transforms then
+failed to load.
+
+In module runner mode such an `import()` now becomes
+`__rolldown_runtime__.dynamicImport(specifier, <module id>)`. The runner
+asks the server through `transport.resolveDynamicImport`
+(`DevEngine#resolveDynamicImport`), which resolves the specifier from
+the importer the way the build resolves a dynamic import: `resolveId`
+hooks, `external` and lazy compilation. An external loads like any
+other external; a bundled module comes as the payload of its lazy
+proxy, as Vite's module runner fetches `import(x)` through the server.
+
+Nothing in the graph imports that proxy, so `compileEntry` now scans a
+missing proxy if `resolveDynamicImport` handed it out, and still
+rejects any other id (#9969). Only a trusted server-side runner may
+call `resolveDynamicImport`. Without
+`resolveDynamicImport`, the runner imports natively from the importer's
+file.
+---
+ .../rolldown/src/bundler/impl_bundler_hmr.rs  | 95 ++++++++++++++++++-
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  | 39 +++++++-
+ crates/rolldown/src/hmr/hmr_stage.rs          | 60 ++++++++----
+ .../src/binding_dev_engine.rs                 | 51 ++++++++++
+ .../src/hmr/dynamic_import_resolution.rs      | 16 ++++
+ crates/rolldown_common/src/hmr/mod.rs         |  1 +
+ crates/rolldown_common/src/lib.rs             |  1 +
+ crates/rolldown_dev/src/dev_engine.rs         | 13 +++
+ .../src/runtime/module-runner.js              | 51 ++++++++++
+ .../src/lazy_compilation_plugin.rs            | 28 +++++-
+ internal-docs/lazy-compilation/design.md      |  4 +-
+ .../lazy-compilation/implementation.md        |  8 +-
+ internal-docs/module-runner/design.md         |  3 +-
+ packages/rolldown/src/api/dev/dev-engine.ts   | 16 ++++
+ packages/rolldown/src/binding.d.cts           | 17 ++++
+ .../tests/dev/dev-module-runner.test.ts       | 63 ++++++++++++
+ 16 files changed, 433 insertions(+), 33 deletions(-)
+ create mode 100644 crates/rolldown_common/src/hmr/dynamic_import_resolution.rs
+
+diff --git a/crates/rolldown/src/bundler/impl_bundler_hmr.rs b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
+index 4303212a..f10d4744 100644
+--- a/crates/rolldown/src/bundler/impl_bundler_hmr.rs
++++ b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
+@@ -8,7 +8,8 @@ use arcstr::ArcStr;
+ use rolldown_common::WatcherChangeKind;
+ #[cfg(feature = "experimental")]
+ use rolldown_common::{
+-  ClientHmrInput, ClientHmrUpdate, HmrLazyChunkOutput, HmrStampTable, ImportKind, Module, Output,
++  ClientHmrInput, ClientHmrUpdate, DynamicImportResolution, HmrLazyChunkOutput, HmrStampTable,
++  ImportAttributes, ImportKind, Module, Output, is_lazy_proxy,
+ };
+ #[cfg(feature = "experimental")]
+ use rolldown_error::BuildResult;
+@@ -212,6 +213,96 @@ impl Bundler {
+       next_hmr_patch_id,
+       persistent_cache: self.bundle_factory.persistent_cache.clone(),
+     });
+-    hmr_stage.compile_lazy_entry(&module_id, shipped, evaluated, stamp_table, merged).await
++    let scan_unknown_proxy = self
++      .bundle_factory
++      .lazy_compilation_context
++      .as_ref()
++      .is_some_and(|ctx| ctx.is_runtime_entry(&module_id));
++    hmr_stage
++      .compile_lazy_entry(&module_id, shipped, evaluated, stamp_table, scan_unknown_proxy, merged)
++      .await
++  }
++
++  /// Resolves `import(specifier)` with a specifier computed at runtime in the module with the
++  /// stable id `importer`, as the build resolves a dynamic import: through the `resolveId` hooks,
++  /// `external` and the lazy compilation plugin, which gives a bundled module its lazy proxy.
++  /// The proxy needs no importer in the graph: `compile_lazy_entry` scans it. That opens the
++  /// #9969 gate for the resolved file, so this must only be reachable from a trusted server-side
++  /// runner, never from a network client.
++  /// See internal-docs/module-runner/design.md.
++  #[expect(
++    clippy::needless_pass_by_ref_mut,
++    reason = "a future that holds `&Bundler` is not `Send`, and the dev engine spawns it"
++  )]
++  pub async fn resolve_dynamic_import(
++    &mut self,
++    specifier: &str,
++    importer: &str,
++  ) -> BuildResult<DynamicImportResolution> {
++    let error = |message: String| -> BuildResult<DynamicImportResolution> {
++      Err(vec![anyhow::anyhow!(message).into()].into())
++    };
++    let plugin_driver = self.last_bundle_handle.as_ref().map(|ctx| &ctx.plugin_driver);
++    let Some(plugin_driver) = plugin_driver.filter(|_| self.cache.has_snapshot()) else {
++      return error(format!(
++        "Cannot resolve `{specifier}` from `{importer}`: no successful build is available, so there is no module graph."
++      ));
++    };
++    let modules = &self.cache.get_snapshot().module_table.modules;
++    let Some(Module::Normal(importer_module)) =
++      self.cache.module_idx_by_stable_id.get(importer).map(|idx| &modules[*idx])
++    else {
++      return error(format!("Cannot resolve `{specifier}`: no module `{importer}` in the graph."));
++    };
++    let options = &self.bundle_factory.options;
++    let resolved = crate::module_loader::resolve_utils::resolve_id(
++      options,
++      &self.bundle_factory.resolver,
++      plugin_driver,
++      &importer_module.originative_resolved_id,
++      specifier,
++      ImportKind::DynamicImport,
++      &ImportAttributes::default(),
++      None,
++    )
++    .await
++    .map_err(|err| vec![err.into()])?;
++    let resolved = match resolved {
++      Ok(resolved) => resolved,
++      // Like the build: a bare specifier that nothing resolves is an external. (With lazy
++      // compilation, its plugin turns a failed resolution into a hook error first, as in the
++      // build.)
++      Err(rolldown_resolver::ResolveError::NotFound(..))
++        if !rolldown_utils::ecmascript::is_path_like_specifier(specifier) =>
++      {
++        return Ok(DynamicImportResolution::External { id: specifier.to_string() });
++      }
++      Err(err) => {
++        return error(format!(
++          "Cannot find module `{specifier}` imported from `{}`: {err}",
++          importer_module.id
++        ));
++      }
++    };
++    if resolved.external.is_external() {
++      return Ok(DynamicImportResolution::External { id: resolved.id.to_string() });
++    }
++    let proxy_module_id = resolved.id.as_str();
++    let Some(target) = rolldown_common::lazy_proxy_target(proxy_module_id)
++      .filter(|_| is_lazy_proxy(proxy_module_id))
++    else {
++      return error(format!(
++        "Cannot load `{specifier}` imported from `{}`: `{proxy_module_id}` is not a lazy proxy (`experimental.devMode.lazy` is required).",
++        importer_module.id
++      ));
++    };
++    if let Some(ctx) = &self.bundle_factory.lazy_compilation_context {
++      ctx.mark_as_runtime_entry(proxy_module_id);
++    }
++    Ok(DynamicImportResolution::Bundled {
++      stable_id: rolldown_common::ModuleId::new(target).stabilize(&options.cwd).to_string(),
++      proxy_module_id: proxy_module_id.to_string(),
++      is_node_mode: importer_module.should_consider_node_esm_spec_for_dynamic_import(),
++    })
+   }
+ }
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index fa3c9c23..2dfc880d 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -1,4 +1,4 @@
+-use oxc::allocator::GetAllocator;
++use oxc::allocator::{GetAllocator, TakeIn};
+ use oxc::ast::ast::Str;
+ use oxc::{
+   allocator::IntoIn,
+@@ -748,6 +748,40 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     vec![decl_stmt]
+   }
+ 
++  /// Module runner mode: `import(specifier)` with a specifier computed at runtime becomes
++  /// `__rolldown_runtime__.dynamicImport(specifier, __rolldown_module_id__)`, so the runner
++  /// resolves it from this module, through the bundler, as the build resolves a dynamic import.
++  /// Left as `import()`, it would resolve from the payload's file.
++  /// See internal-docs/module-runner/design.md.
++  fn rewrite_runtime_dynamic_import(&self, it: &mut ast::Expression<'ast>) {
++    let ast::Expression::ImportExpression(import_expr) = it else {
++      return;
++    };
++    let mut arguments = oxc::allocator::Vec::from_array_in(
++      [
++        ast::Argument::from(import_expr.source.take_in(self)),
++        ast::Argument::from(Expression::new_id_ref_expr(
++          SPAN,
++          crate::hmr::utils::MODULE_ID_PARAM_FOR_HMR,
++          self,
++        )),
++      ],
++      self,
++    );
++    // Kept for their side effects; the runner reads no import attributes.
++    if let Some(options) = import_expr.options.take() {
++      arguments.push(ast::Argument::from(options));
++    }
++    *it = ast::Expression::new_call_expression(
++      SPAN,
++      Expression::new_member_access_expr("__rolldown_runtime__", "dynamicImport", self),
++      None,
++      arguments,
++      false,
++      self,
++    );
++  }
++
+   // Rewrite `import(...)` to sensible form.
+   pub fn try_rewrite_dynamic_import(&self, it: &mut ast::Expression<'ast>) {
+     let ast::Expression::ImportExpression(import_expr) = it else {
+@@ -755,6 +789,9 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     };
+ 
+     let Some(rec_idx) = self.module.imports.get(&import_expr.node_id()) else {
++      if self.module_runner && import_expr.phase.is_none() {
++        self.rewrite_runtime_dynamic_import(it);
++      }
+       return;
+     };
+ 
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index 5340db44..fd76e611 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -14,8 +14,8 @@ use oxc::ast::builder::AstBuilder;
+ use oxc_traverse::traverse_mut;
+ use rolldown_common::{
+   ClientHmrInput, ClientHmrUpdate, ExportsKind, HmrLazyChunkOutput, HmrPatch, HmrStampTable,
+-  HmrUpdate, ImportKind, Module, ModuleIdx, ModuleTable, NormalModule, ScanMode, WatcherChangeKind,
+-  is_lazy_proxy, lazy_proxy_target, write_lazy_proxy_id,
++  HmrUpdate, ImportKind, Module, ModuleId, ModuleIdx, ModuleTable, NormalModule, ResolvedId,
++  ScanMode, WatcherChangeKind, is_lazy_proxy, lazy_proxy_target, write_lazy_proxy_id,
+ };
+ use rolldown_ecmascript::{EcmaAst, EcmaCompiler, PrintCommentsOptions, PrintOptions};
+ use rolldown_error::BuildResult;
+@@ -707,6 +707,7 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     shipped: &FxHashMap<ArcStr, u32>,
+     evaluated: &FxHashMap<ArcStr, u32>,
+     stamp_table: &HmrStampTable,
++    scan_unknown_proxy: bool,
+     merged: &mut bool,
+   ) -> BuildResult<HmrLazyChunkOutput> {
+     tracing::debug!(
+@@ -735,23 +736,33 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     }
+ 
+     // 1. Get the originative resolved_id from the cached module
+-    // The proxy module should already be in the cache from the initial build.
+-    let (entry_module_idx, resolved_id) = self
+-      .cache
+-      .module_id_to_idx
+-      .get(module_id)
+-      .and_then(|state| {
+-        let idx = state.idx();
+-        let module = &self.module_table().modules[idx];
+-        if let Module::Normal(module) = module {
+-          Some((idx, module.originative_resolved_id.clone()))
+-        } else {
+-          None
+-        }
+-      })
+-      .ok_or_else(|| {
++    // The proxy module is in the cache from the build that resolved it, unless no module imports
++    // it: a module runner's `import()` with a specifier computed at runtime resolves its proxy
++    // with `resolve_dynamic_import`. The caller passes `scan_unknown_proxy` only for a proxy that
++    // `resolve_dynamic_import` handed out, so any other id stays rejected (#9969).
++    // See internal-docs/module-runner/design.md.
++    let not_found = || -> BuildResult<HmrLazyChunkOutput> {
++      Err(
+         vec![anyhow::anyhow!("Lazy entry module not found in cache. module_id={module_id}").into()]
+-      })?;
++          .into(),
++      )
++    };
++    let cached = self.cache.module_id_to_idx.get(module_id).and_then(|state| {
++      let idx = state.idx();
++      let module = &self.module_table().modules[idx];
++      if let Module::Normal(module) = module {
++        Some((idx, module.originative_resolved_id.clone()))
++      } else {
++        None
++      }
++    });
++    let (entry_module_idx, resolved_id) = match cached {
++      Some((idx, resolved_id)) => (Some(idx), resolved_id),
++      None if scan_unknown_proxy && is_lazy_proxy(module_id) => {
++        (None, ResolvedId { id: ModuleId::new(module_id), ..Default::default() })
++      }
++      None => return not_found(),
++    };
+ 
+     // 2. Scan the route into the graph, unless the graph holds it already. Only the fetched
+     // template has an `import()`, and a failed scan never reaches `merge`, so a resolved
+@@ -759,13 +770,14 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     // or a build after the proxy was marked fetched). A route whose own proxy
+     // waits for a rescan scans again, so a deleted route file reports its error.
+     // See internal-docs/lazy-compilation/design.md ("Repeat Visits").
+-    let route_merged =
+-      self.module_table().modules[entry_module_idx].as_normal().is_some_and(|proxy| {
++    let route_merged = entry_module_idx.is_some_and(|idx| {
++      self.module_table().modules[idx].as_normal().is_some_and(|proxy| {
+         proxy
+           .import_records
+           .iter()
+           .any(|rec| rec.kind == ImportKind::DynamicImport && rec.resolved_module.is_some())
+-      });
++      })
++    });
+     let needs_scan =
+       !route_merged || self.cache.pending_rescans.iter().any(|queued| queued.id == resolved_id.id);
+ 
+@@ -815,6 +827,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     }
+     let side_effects_time = phase_start.elapsed();
+ 
++    let Some(entry_module_idx) = entry_module_idx
++      .or_else(|| self.cache.module_id_to_idx.get(module_id).map(|state| state.idx()))
++    else {
++      return not_found();
++    };
++
+     let phase_start = Instant::now();
+     // The proxy is only the walk root: it never runs in the client, so the payload does not
+     // carry it.
+diff --git a/crates/rolldown_binding/src/binding_dev_engine.rs b/crates/rolldown_binding/src/binding_dev_engine.rs
+index 0a3b3874..186bc3ef 100644
+--- a/crates/rolldown_binding/src/binding_dev_engine.rs
++++ b/crates/rolldown_binding/src/binding_dev_engine.rs
+@@ -298,6 +298,45 @@ impl BindingDevEngine {
+     })
+   }
+ 
++  /// Resolves `import(specifier)` with a specifier computed at runtime in the module with the
++  /// stable id `importer`, for a module runner: an external, or a bundled module with the lazy
++  /// proxy that `compileEntry` compiles.
++  #[napi]
++  pub fn resolve_dynamic_import<'env>(
++    &self,
++    env: &'env Env,
++    specifier: String,
++    importer: String,
++  ) -> napi::Result<PromiseRaw<'env, BindingResult<BindingDynamicImportResolution>>> {
++    let inner = Arc::clone(&self.inner);
++    let cwd = Arc::<Path>::clone(&self.cwd);
++    spawn_boxed_future(env, async move {
++      Ok(match inner.resolve_dynamic_import(&specifier, &importer).await {
++        Ok(rolldown_common::DynamicImportResolution::Bundled {
++          stable_id,
++          proxy_module_id,
++          is_node_mode,
++        }) => Either::B(BindingDynamicImportResolution {
++          id: stable_id,
++          external: false,
++          proxy_module_id: Some(proxy_module_id),
++          is_node_mode,
++        }),
++        Ok(rolldown_common::DynamicImportResolution::External { id }) => {
++          Either::B(BindingDynamicImportResolution {
++            id,
++            external: true,
++            proxy_module_id: None,
++            is_node_mode: false,
++          })
++        }
++        Err(errors) => Either::A(BindingErrors::new(
++          errors.iter().map(|diagnostic| to_binding_error(diagnostic, cwd.to_path_buf())).collect(),
++        )),
++      })
++    })
++  }
++
+   /// Same data the plugin-context `getModuleInfo` returns, readable from the engine
+   /// handle at any time (no hook context needed).
+   #[napi]
+@@ -311,6 +350,18 @@ impl BindingDevEngine {
+   }
+ }
+ 
++/// Where a module runner's `import()` with a specifier computed at runtime goes.
++#[napi(object)]
++pub struct BindingDynamicImportResolution {
++  /// The registry id: the stable id of a bundled module, or the id of an external.
++  pub id: String,
++  pub external: bool,
++  /// The lazy proxy of a bundled module, for `compileEntry`.
++  pub proxy_module_id: Option<String>,
++  /// `isNodeMode` of `requestLazy`: the importer follows Node's interop for a CommonJS importee.
++  pub is_node_mode: bool,
++}
++
+ /// The client-facing slice of a lazy-compile result. The carried modules and
+ /// stamps stay server-side as the engine's pending-payload entry.
+ #[napi(object)]
+diff --git a/crates/rolldown_common/src/hmr/dynamic_import_resolution.rs b/crates/rolldown_common/src/hmr/dynamic_import_resolution.rs
+new file mode 100644
+index 00000000..53009911
+--- /dev/null
++++ b/crates/rolldown_common/src/hmr/dynamic_import_resolution.rs
+@@ -0,0 +1,16 @@
++/// How a module runner loads `import(specifier)` with a specifier computed at runtime, resolved
++/// from its importer like a static import. See internal-docs/module-runner/design.md.
++#[derive(Debug)]
++pub enum DynamicImportResolution {
++  /// A bundled module: the runner fetches the payload of `proxy_module_id` and runs the module
++  /// registered as `stable_id`.
++  Bundled {
++    stable_id: String,
++    proxy_module_id: String,
++    /// Whether the importer follows Node's interop for a CommonJS importee (`isNodeMode` of
++    /// `requestLazy`).
++    is_node_mode: bool,
++  },
++  /// An external: the runner loads it by `id`, like an external of a static import.
++  External { id: String },
++}
+diff --git a/crates/rolldown_common/src/hmr/mod.rs b/crates/rolldown_common/src/hmr/mod.rs
+index f18a1227..d49dda74 100644
+--- a/crates/rolldown_common/src/hmr/mod.rs
++++ b/crates/rolldown_common/src/hmr/mod.rs
+@@ -1,5 +1,6 @@
+ pub mod client_hmr_input;
+ pub mod client_hmr_update;
++pub mod dynamic_import_resolution;
+ pub mod hmr_patch;
+ pub mod hmr_stamp_table;
+ pub mod hmr_update;
+diff --git a/crates/rolldown_common/src/lib.rs b/crates/rolldown_common/src/lib.rs
+index 6dde55c2..b29b6da8 100644
+--- a/crates/rolldown_common/src/lib.rs
++++ b/crates/rolldown_common/src/lib.rs
+@@ -145,6 +145,7 @@ pub use crate::{
+   hmr::{
+     client_hmr_input::ClientHmrInput,
+     client_hmr_update::ClientHmrUpdate,
++    dynamic_import_resolution::DynamicImportResolution,
+     hmr_patch::HmrPatch,
+     hmr_stamp_table::HmrStampTable,
+     hmr_update::HmrUpdate,
+diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
+index 14e9113f..0c8e8dd7 100644
+--- a/crates/rolldown_dev/src/dev_engine.rs
++++ b/crates/rolldown_dev/src/dev_engine.rs
+@@ -494,6 +494,19 @@ impl DevEngine {
+     result
+   }
+ 
++  /// Resolves `import(specifier)` with a specifier computed at runtime in the module with the
++  /// stable id `importer`, for a module runner. A bundled module comes back with its lazy proxy,
++  /// which `compile_lazy_entry` compiles. See internal-docs/module-runner/design.md.
++  pub async fn resolve_dynamic_import(
++    &self,
++    specifier: &str,
++    importer: &str,
++  ) -> BuildResult<rolldown_common::DynamicImportResolution> {
++    self.create_error_if_closed()?;
++    let mut bundler = self.bundler.lock().await;
++    bundler.resolve_dynamic_import(specifier, importer).await
++  }
++
+   /// Notify the coordinator that a lazy compile ran. It always watches the compile's files,
+   /// and queues a rebuild only when `rebuild` is true.
+   fn notify_module_changed(
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index c95f4555..240d46d6 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -18,9 +18,13 @@ import { DevRuntime } from './runtime-extra-dev-common.js';
+  * The payload's `filename` and the `sources` of its `map` are relative to `dir`, the directory the
+  * bundler would write the payload to (its `out_dir`); `dir` defaults to the root.
+  * @typedef {{ code: string, filename?: string, map?: string, dir?: string }} ModuleRunnerPayload
++ * Where `import(specifier)` with a specifier computed at runtime goes (`DevEngine#resolveDynamicImport`):
++ * an external by `id`, or the bundled module `id` (a stable id) through the lazy proxy `proxyModuleId`.
++ * @typedef {{ id: string, external: boolean, proxyModuleId?: string | null, isNodeMode: boolean }} ModuleRunnerDynamicImport
+  * @typedef {{
+  *   fetchPayload(proxyModuleId: string, clientId: string): Promise<ModuleRunnerPayload>,
+  *   payloadDelivered?(filename: string): void | Promise<void>,
++ *   resolveDynamicImport?(specifier: string, importer: string): Promise<ModuleRunnerDynamicImport>,
+  * }} ModuleRunnerTransport
+  * @typedef {{
+  *   transport: ModuleRunnerTransport,
+@@ -275,6 +279,53 @@ export class ModuleRunner extends DevRuntime {
+     return this.loadExports(id);
+   }
+ 
++  /**
++   * `import(specifier)` with a specifier computed at runtime in the module `importer` (a stable
++   * id). Like Vite's module runner, it resolves from the importer, through the server: the
++   * bundler resolves it as it resolves a dynamic import in the build (`resolveId` hooks,
++   * `external`), and a bundled module comes as one payload like a lazy `import()`. Without
++   * `transport.resolveDynamicImport`, Node resolves it from the importer's file.
++   * @param {unknown} specifier
++   * @param {string} importer
++   * @returns {Promise<any>}
++   */
++  async dynamicImport(specifier, importer) {
++    // Like `import()`, which converts its argument to a string.
++    const request = String(specifier);
++    if (!this.transport.resolveDynamicImport) {
++      return this.#importFrom(nodePath.resolve(this.root, importer), request);
++    }
++    const resolved = await this.transport.resolveDynamicImport(request, importer);
++    if (resolved.external) return this.importExternal(resolved.id);
++    if (!resolved.proxyModuleId) {
++      throw new Error(`No lazy proxy for \`${request}\` imported from \`${importer}\``);
++    }
++    return this.requestLazy(resolved.id, resolved.proxyModuleId, resolved.isNodeMode ? 1 : 0);
++  }
++
++  /** @type {Map<string, (id: string) => Promise<any>>} */
++  #importers = new Map();
++
++  /**
++   * A native `import(specifier)` resolved from `file`, like an `import()` in that file.
++   * @param {string} file
++   * @param {string} specifier
++   * @returns {Promise<any>}
++   */
++  #importFrom(file, specifier) {
++    let importFrom = this.#importers.get(file);
++    if (!importFrom) {
++      importFrom = /** @type {(id: string) => Promise<any>} */ (
++        vm.runInThisContext('(id) => import(id)', {
++          filename: file,
++          importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
++        })
++      );
++      this.#importers.set(file, importFrom);
++    }
++    return importFrom(specifier);
++  }
++
+   /**
+    * Errors thrown by module bodies, by id, until the module is evicted (`removeModuleCache`,
+    * `reset()`).
+diff --git a/crates/rolldown_plugin_lazy_compilation/src/lazy_compilation_plugin.rs b/crates/rolldown_plugin_lazy_compilation/src/lazy_compilation_plugin.rs
+index bab22ecc..845059c4 100644
+--- a/crates/rolldown_plugin_lazy_compilation/src/lazy_compilation_plugin.rs
++++ b/crates/rolldown_plugin_lazy_compilation/src/lazy_compilation_plugin.rs
+@@ -15,9 +15,23 @@ pub type SharedLazyEntries = Arc<FxDashSet<ArcStr>>;
+ #[derive(Clone)]
+ pub struct LazyCompilationContext {
+   pub fetched_entries: SharedLazyEntries,
++  /// Proxies of `import()` calls with a specifier computed at runtime, which a module runner
++  /// resolved (`Bundler::resolve_dynamic_import`). No module in the graph imports them.
++  pub runtime_entries: SharedLazyEntries,
+ }
+ 
+ impl LazyCompilationContext {
++  pub fn mark_as_runtime_entry(&self, proxy_module_id: &str) {
++    self.runtime_entries.insert(proxy_module_id.into());
++  }
++
++  /// Whether a compile may scan `proxy_module_id` into the graph although no module there
++  /// imports it. Only a proxy that a module runner resolved qualifies, so the #9969 gate stays
++  /// for every other id. See internal-docs/lazy-compilation/implementation.md.
++  pub fn is_runtime_entry(&self, proxy_module_id: &str) -> bool {
++    self.runtime_entries.contains(proxy_module_id)
++  }
++
+   pub fn mark_as_fetched(&self, proxy_module_id: &str) {
+     self.fetched_entries.insert(proxy_module_id.into());
+   }
+@@ -38,6 +52,8 @@ struct OriginalResolveCall {
+ pub struct LazyCompilationPlugin {
+   lazy_entries: SharedLazyEntries,
+   fetched_entries: SharedLazyEntries,
++  /// Shared with the bundler through `LazyCompilationContext`; the plugin itself never reads it.
++  runtime_entries: SharedLazyEntries,
+   /// Keyed by proxy id. Each resolution of the proxy replaces the call. Like `lazy_entries`, it is
+   /// never cleaned up.
+   original_calls: FxDashMap<ArcStr, OriginalResolveCall>,
+@@ -47,11 +63,19 @@ impl LazyCompilationPlugin {
+   pub fn new() -> Self {
+     let lazy_entries: SharedLazyEntries = Arc::new(FxDashSet::default());
+     let fetched_entries: SharedLazyEntries = Arc::new(FxDashSet::default());
+-    LazyCompilationPlugin { lazy_entries, fetched_entries, original_calls: FxDashMap::default() }
++    LazyCompilationPlugin {
++      lazy_entries,
++      fetched_entries,
++      runtime_entries: Arc::default(),
++      original_calls: FxDashMap::default(),
++    }
+   }
+ 
+   pub fn context(&self) -> LazyCompilationContext {
+-    LazyCompilationContext { fetched_entries: Arc::clone(&self.fetched_entries) }
++    LazyCompilationContext {
++      fetched_entries: Arc::clone(&self.fetched_entries),
++      runtime_entries: Arc::clone(&self.runtime_entries),
++    }
+   }
+ }
+ 
+diff --git a/internal-docs/lazy-compilation/design.md b/internal-docs/lazy-compilation/design.md
+index 5cea0bfa..5453c1b1 100644
+--- a/internal-docs/lazy-compilation/design.md
++++ b/internal-docs/lazy-compilation/design.md
+@@ -40,7 +40,7 @@ export default {
+ ```
+ 
+ - `devMode` alone enables the dev/HMR machinery (`HmrPlugin`); `lazy: true` additionally prepends `LazyCompilationPlugin` before user plugins (`crates/rolldown/src/utils/apply_inner_plugins.rs`).
+-- The plugin's `context()` exposes the shared `fetched_entries` set as a `LazyCompilationContext`, which is handed to the `DevEngine` so it can call `mark_as_fetched` before each lazy compile.
++- The plugin's `context()` exposes the shared `fetched_entries` set as a `LazyCompilationContext`, which is handed to the `DevEngine` so it can call `mark_as_fetched` before each lazy compile. It also carries `runtime_entries`, the proxies a module runner resolved for an `import()` with a computed specifier (see [module-runner/design.md](../module-runner/design.md)).
+ - rolldown-vite's bundled dev mode enables `lazy: true` by default.
+ 
+ ## Scope
+@@ -169,7 +169,7 @@ The dev server handles these requests:
+ 1. Receive request with the **proxy module ID** (absolute path with `?rolldown-lazy=1`) and the client's UUID
+ 2. Call `DevEngine.compileEntry(moduleId, clientId)` (TS) / `DevEngine::compile_lazy_entry` (Rust)
+ 3. `DevEngine::compile_lazy_entry` copies that client's ship map and boot-evaluated map out of its `ClientSession` and marks the proxy as fetched
+-4. **Security gate**: the id is only a lookup key into the build cache — an id not already in the module graph is rejected with `Lazy entry module not found in cache` (never resolved from the filesystem, so a malicious request cannot bundle arbitrary files; analogous to Vite's `server.fs.strict`, pinned by test, #9969)
++4. **Security gate**: the id is only a lookup key into the build cache — an id not already in the module graph is rejected with `Lazy entry module not found in cache` (except a proxy that a module runner's `resolveDynamicImport` handed out, see [module-runner/design.md](../module-runner/design.md)) (never resolved from the filesystem, so a malicious request cannot bundle arbitrary files; analogous to Vite's `server.fs.strict`, pinned by test, #9969)
+ 5. Partial scan from the proxy module - plugin returns the fetched template, whose `import($MODULE_ID)` triggers compilation of the actual module. A repeat visit skips this scan (see [Repeat Visits](#6-repeat-visits)). The chunk carries `registerFactory` calls only; `requestLazy` runs the module once the chunk has evaluated
+ 6. Assets emitted during the compile are delivered via the `onAdditionalAssets` callback **before** the code is returned, so they are servable when the chunk executes (#9815). A compile that fails after its merge delivers them too
+ 7. **Return compiled JS directly** (`Content-Type: application/javascript`) - the browser loads it as an ES module; compile failures answer HTTP 500. Vite appends a `__rolldown_runtime__.payloadDelivered(filename)` line to the chunk (`payloadDeliveredAck` in `bundledDev.ts`); when the client runs it, `DevEngine::notify_payload_delivered` records the chunk's modules in that client's ship map
+diff --git a/internal-docs/lazy-compilation/implementation.md b/internal-docs/lazy-compilation/implementation.md
+index 0a5fe603..247a1f74 100644
+--- a/internal-docs/lazy-compilation/implementation.md
++++ b/internal-docs/lazy-compilation/implementation.md
+@@ -146,7 +146,7 @@ Absolute paths survive in exactly two places: the proxy id in `requestLazy(...,
+ 
+ ### Fetched State Tracking
+ 
+-The `LazyCompilationPlugin` maintains two sets. Only `fetched_entries` is shared with the `DevEngine`, through the `LazyCompilationContext` that `plugin.context()` returns.
++The `LazyCompilationPlugin` maintains two sets. Only `fetched_entries` is shared with the `DevEngine`, through the `LazyCompilationContext` that `plugin.context()` returns. The context also carries `runtime_entries`, which only the bundler uses: `Bundler::resolve_dynamic_import` adds the proxies it hands to a module runner, and `Bundler::compile_lazy_entry` lets the compile scan those when they are missing from the graph.
+ 
+ - `lazy_entries` - All proxy module IDs created during resolution
+ - `fetched_entries` - Proxy module IDs that have been fetched (requested at runtime via `/lazy`)
+@@ -167,13 +167,13 @@ When `load` is called for a proxy module:
+ 2. If in `fetched_entries` → return fetched template; otherwise → return stub template
+ 3. User-land build hooks (`resolve_id`, `load`, `transform`, `transform_ast`, `module_parsed`) are skipped for proxy ids (`?rolldown-lazy=1`) so plugins only see real modules; the lazy plugin itself still runs to serve the stub/fetched template.
+ 
+-**Security gate — unknown module rejection (#9969)**: the id passed to `compileEntry` / `compile_lazy_entry` is treated purely as a lookup key into the build cache, never resolved as a filesystem path. An id not present from a prior build is rejected in `HmrStage::compile_lazy_entry` with `Lazy entry module not found in cache` — so a malicious `/@vite/lazy` request cannot bundle an arbitrary file (analogous to Vite's `server.fs.strict`; pinned by `packages/rolldown/tests/dev/dev-lazy-compile.test.ts`). Note the ordering: `DevEngine::compile_lazy_entry` calls `mark_as_fetched` unconditionally **before** this validation, so an unknown id still lands in `fetched_entries` (harmless, but worth knowing when debugging).
++**Security gate — unknown module rejection (#9969)**: the id passed to `compileEntry` / `compile_lazy_entry` is treated purely as a lookup key into the build cache, never resolved as a filesystem path. An id not present from a prior build is rejected in `HmrStage::compile_lazy_entry` with `Lazy entry module not found in cache` (the one exception: a proxy that `Bundler::resolve_dynamic_import` handed to a module runner for an `import()` with a specifier computed at runtime, which no module imports; `LazyCompilationContext::is_runtime_entry` lets the compile scan it, see [module-runner/design.md](../module-runner/design.md)) — so a malicious `/@vite/lazy` request cannot bundle an arbitrary file (analogous to Vite's `server.fs.strict`; pinned by `packages/rolldown/tests/dev/dev-lazy-compile.test.ts`). Note the ordering: `DevEngine::compile_lazy_entry` calls `mark_as_fetched` unconditionally **before** this validation, so an unknown id still lands in `fetched_entries` (harmless, but worth knowing when debugging).
+ 
+ ### Lazy Chunk Rendering
+ 
+-`Bundler::compile_lazy_entry(module_id, shipped, evaluated, stamp_table, next_hmr_patch_id, merged)` (`impl_bundler_hmr.rs`) → `HmrStage::compile_lazy_entry(module_id, shipped, evaluated, stamp_table, merged)`. Per-client tailoring comes only from the two maps:
++`Bundler::compile_lazy_entry(module_id, shipped, evaluated, stamp_table, next_hmr_patch_id, merged)` (`impl_bundler_hmr.rs`) → `HmrStage::compile_lazy_entry(module_id, shipped, evaluated, stamp_table, scan_unknown_proxy, merged)`. Per-client tailoring comes only from the two maps:
+ 
+-1. Look the proxy up in the module cache (the #9969 gate), then run `ScanMode::Partial([proxy's resolved id])`, `merge` and `apply_module_side_effects_overrides`. The loader runs with `set_retry_pending_rescans(false)`, so it takes from `pending_rescans` only the proxy. A repeat visit skips all three: the proxy already has a resolved `import()` record (only the fetched template has one), and the proxy does not wait in `pending_rescans` (see [design.md](./design.md#6-repeat-visits)). The out-parameter `merged` becomes `true` just before `merge`, so `DevEngine` can tell a compile that failed after its `merge` from one that failed before it. After the merge it still delivers the emitted assets and sends `ModuleChanged` (see [Notifying the Coordinator](#notifying-the-coordinator)).
++1. Look the proxy up in the module cache (the #9969 gate; with `scan_unknown_proxy`, a missing proxy is scanned instead), then run `ScanMode::Partial([proxy's resolved id])`, `merge` and `apply_module_side_effects_overrides`. The loader runs with `set_retry_pending_rescans(false)`, so it takes from `pending_rescans` only the proxy. A repeat visit skips all three: the proxy already has a resolved `import()` record (only the fetched template has one), and the proxy does not wait in `pending_rescans` (see [design.md](./design.md#6-repeat-visits)). The out-parameter `merged` becomes `true` just before `merge`, so `DevEngine` can tell a compile that failed after its `merge` from one that failed before it. After the merge it still delivers the emitted assets and sends `ModuleChanged` (see [Notifying the Coordinator](#notifying-the-coordinator)).
+ 2. `collect_unheld_sync_deps` walks the proxy's static deps plus the proxy's own dynamic import. A module whose current copy is in `evaluated` (a stamp that `stamp_table.is_stale` reports as current) **stops** the walk. A module whose current copy is in `shipped` is not carried, but the walk goes through it: a patch may have carried it to a client that never ran it, so its deps may be missing (see [hmr/design.md](../hmr/design.md), principle 2). Every other module is carried; external modules are dropped and the rest sorted by id. The proxy is only the walk root and is never carried: it never runs in the client, because `requestLazy` runs the real module
+ 3. Each module is rendered by `HmrAstFinalizer` into a factory registration (`impl_traverse_for_hmr_ast_finalizer.rs`):
+ 
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 0d456dc6..28de60a0 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -9,7 +9,7 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ ## Design principles
+ 
+ 1. **Reuse lazy compilation; add no second payload format.** A lazy chunk already has the shape a runner needs: one payload per graph, per-module factories, a registry gate (`initModule`), and per-client possession tracking, so a second graph leaves out modules the client holds. The flag only changes what a browser payload cannot do on a server. Externals are the first case, and `import.meta` is the second.
+-2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
++2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the server (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes as the payload of its lazy proxy. That proxy has no importer in the graph, so `compileEntry` scans it, but only a proxy that `resolveDynamicImport` handed out: any other id missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** A payload runs under `<dir>/<filename>`, where `dir` is the directory the bundler would write it to, so the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+ 5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+@@ -22,6 +22,7 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ - **Top-level await.** `ModuleRunner.import()` waits for the imported module's async factory. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
+ - **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
+ - **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
++- **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
+ - **A module id outside the root** has a stable id that `toStableId` does not produce.
+ 
+ ## Related
+diff --git a/packages/rolldown/src/api/dev/dev-engine.ts b/packages/rolldown/src/api/dev/dev-engine.ts
+index 0bd732ba..eacc5cd7 100644
+--- a/packages/rolldown/src/api/dev/dev-engine.ts
++++ b/packages/rolldown/src/api/dev/dev-engine.ts
+@@ -3,6 +3,7 @@ import {
+   type BindingClientHmrUpdate,
+   BindingDevEngine,
+   type BindingDevOptions,
++  type BindingDynamicImportResolution,
+   type BindingLazyChunkOutput,
+   type BindingModuleInfo,
+   BindingRebuildStrategy,
+@@ -223,4 +224,19 @@ export class DevEngine {
+   async compileEntry(moduleId: string, clientId: string): Promise<BindingLazyChunkOutput> {
+     return unwrapBindingResult(await this.#inner.compileEntry(moduleId, clientId));
+   }
++
++  /**
++   * Resolves `import(specifier)` with a specifier computed at runtime, for a module runner
++   * (`experimental.devMode.moduleRunner`): from the module with the stable id `importer`, the
++   * way the build resolves a dynamic import. A bundled module comes back with the lazy proxy
++   * that {@link compileEntry} compiles; an external with the id to load it by.
++   * {@link compileEntry} then serves that file even though no module imports it, so only a
++   * trusted server-side runner may call this, never a network client.
++   */
++  async resolveDynamicImport(
++    specifier: string,
++    importer: string,
++  ): Promise<BindingDynamicImportResolution> {
++    return unwrapBindingResult(await this.#inner.resolveDynamicImport(specifier, importer));
++  }
+ }
+diff --git a/packages/rolldown/src/binding.d.cts b/packages/rolldown/src/binding.d.cts
+index 2ce64e3a..8680d45a 100644
+--- a/packages/rolldown/src/binding.d.cts
++++ b/packages/rolldown/src/binding.d.cts
+@@ -1738,6 +1738,12 @@ export declare class BindingDevEngine {
+    * id instead of flattening both into a message.
+    */
+   compileEntry(moduleId: string, clientId: string): Promise<BindingResult<BindingLazyChunkOutput>>
++  /**
++   * Resolves `import(specifier)` with a specifier computed at runtime in the module with the
++   * stable id `importer`, for a module runner: an external, or a bundled module with the lazy
++   * proxy that `compileEntry` compiles.
++   */
++  resolveDynamicImport(specifier: string, importer: string): Promise<BindingResult<BindingDynamicImportResolution>>
+   /**
+    * Same data the plugin-context `getModuleInfo` returns, readable from the engine
+    * handle at any time (no hook context needed).
+@@ -2348,6 +2354,17 @@ export interface BindingDevWatchOptions {
+   exclude?: Array<BindingStringOrRegex>
+ }
+ 
++/** Where a module runner's `import()` with a specifier computed at runtime goes. */
++export interface BindingDynamicImportResolution {
++  /** The registry id: the stable id of a bundled module, or the id of an external. */
++  id: string
++  external: boolean
++  /** The lazy proxy of a bundled module, for `compileEntry`. */
++  proxyModuleId?: string
++  /** `isNodeMode` of `requestLazy`: the importer follows Node's interop for a CommonJS importee. */
++  isNodeMode: boolean
++}
++
+ export interface BindingEmittedAsset {
+   name?: string
+   fileName?: string
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 2de08e7f..be7ea563 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -316,3 +316,66 @@ test(
+     await engine.close();
+   },
+ );
++
++test(
++  'import() with a specifier computed at runtime resolves from the importer, through the bundler',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, engine, ModuleRunner, transport, payloads } = await setup(
++      {
++        'computed.test.js': `export { load } from './nested/loader.js';`,
++        // Each specifier resolves only from `nested/`, not from the payload's directory.
++        'nested/loader.js': `export const load = (specifier) => import(specifier);`,
++        'nested/target.js': `export const value = 'target';`,
++        'nested/package.json': `{ "imports": { "#inner": "./inner.js" } }`,
++        'nested/inner.js': `export const value = 'inner';`,
++        'nested/legacy.cjs': `module.exports = { value: 'cjs' };`,
++        'nested/node_modules/only-here/package.json': `{ "name": "only-here", "type": "module", "exports": "./index.js" }`,
++        'nested/node_modules/only-here/index.js': `export const value = 'only-here';`,
++      },
++      ['computed.test.js'],
++      onTestFinished,
++      {},
++      [
++        {
++          // What a test runner's `external` does: the resolved package stays external.
++          name: 'external-package',
++          async resolveId(this: any, id: string, importer: string) {
++            if (id !== 'only-here') return null;
++            const resolved = await this.resolve(id, importer, { skipSelf: true });
++            return resolved && { id: resolved.id, external: true };
++          },
++        },
++      ],
++    );
++    const runner = new ModuleRunner({
++      transport: {
++        ...transport,
++        resolveDynamicImport: (specifier: string, importer: string) =>
++          engine.resolveDynamicImport(specifier, importer),
++      },
++      root: dir,
++      clientId: 'runner-computed',
++    });
++    await engine.registerClient(runner.clientId);
++    const { load } = await runner.import(path.join(dir, 'computed.test.js'));
++    expect(payloads[0]).toContain('__rolldown_runtime__.dynamicImport(specifier, ');
++
++    // A relative path to a module that nothing imports: one payload, like a lazy `import()`.
++    expect((await load('./' + 'target.js')).value).toBe('target');
++    expect(payloads).toHaveLength(2);
++    expect(payloads[1]).toMatch(/registerFactory\("nested\/target\.js"/);
++    expect(await load('./target.js')).toBe(await load('./target.js'));
++    expect(payloads).toHaveLength(2);
++    // A package import of the importer's package.
++    expect((await load('#inner')).value).toBe('inner');
++    // CommonJS interop as for a static `import()` in the importer.
++    expect((await load('./legacy.cjs')).default).toEqual({ value: 'cjs' });
++    // An external goes through the registry, loaded from where the bundler resolved it.
++    expect((await load('only-here')).value).toBe('only-here');
++    expect(runner.externals.has(path.join(dir, 'nested/node_modules/only-here/index.js'))).toBe(
++      true,
++    );
++    await expect(load('./missing.js')).rejects.toThrow(/missing\.js/);
++  },
++);
+-- 
+2.43.0
+

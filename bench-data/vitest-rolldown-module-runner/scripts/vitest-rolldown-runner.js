@@ -94,6 +94,9 @@ async function rolldownImportFile(testRunner, filepath) {
         state.rpc.rolldownRunnerFetch(environment, proxyId, clientId),
       payloadDelivered: (filename) =>
         state.rpc.rolldownRunnerDelivered(environment, filename),
+      // `import(x)` with a specifier computed at runtime, resolved from its importer
+      resolveDynamicImport: (specifier, importer) =>
+        state.rpc.rolldownRunnerResolve(environment, specifier, importer),
     },
   })
   globalThis.__vitestRolldownRunner = runner
