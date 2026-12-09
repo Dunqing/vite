@@ -20,15 +20,18 @@ async function rolldownImportFile(testRunner, filepath, source) {
   const root = process.cwd()
   class VitestRolldownRunner extends ModuleRunner {
     mocked = new Map()
+    // an external, loaded or failed to load (a module that does not exist, which a test may mock)
+    isExternal(id) {
+      return this.externals.has(id) || this.externalErrors.has(id)
+    }
     // the id Vitest's mocker knows a module by: the resolved file of a bundled module, the id of an external
     fileOf(id) {
       // Vitest's mocker drops the `node:` prefix of builtins
-      if (this.externals.has(id))
-        return id.startsWith('node:') ? id.slice(5) : id
+      if (this.isExternal(id)) return id.startsWith('node:') ? id.slice(5) : id
       return nodePath.resolve(root, id)
     }
     idOf(file) {
-      if (this.externals.has(file)) return file
+      if (this.isExternal(file)) return file
       // externals: node_modules files by path, builtins as `node:<name>`
       if (builtins.has(file) && !file.startsWith('node:')) return `node:${file}`
       return !nodePath.isAbsolute(file) || file.includes('/node_modules/')
@@ -38,24 +41,16 @@ async function rolldownImportFile(testRunner, filepath, source) {
     async beforeRun(ids) {
       if (!mocker) return
       await mocker.resolveMocks()
-      for (const id of new Set([...ids, ...this.externals.keys()])) {
+      for (const id of new Set([
+        ...ids,
+        ...this.externals.keys(),
+        ...this.externalErrors.keys(),
+      ])) {
         if (this.moduleCache.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
         if (mock) this.mocked.set(id, await this.createMock(id, mock))
         else this.mocked.delete(id)
       }
-    }
-    // `import('<external>')` (the test file's hoisted imports become these) runs after `beforeRun`,
-    // so look its mock up here
-    async importExternal(id) {
-      await this.loadExternal(id)
-      if (mocker && !this.moduleCache.has(id)) {
-        await mocker.resolveMocks()
-        const mock = mocker.getDependencyMock(this.fileOf(id))
-        if (mock) this.mocked.set(id, await this.createMock(id, mock))
-        else this.mocked.delete(id)
-      }
-      return super.importExternal(id)
     }
     async createMock(id, mock) {
       if (mock.type === 'manual')
@@ -81,7 +76,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     // `vi.importActual`/`importMock` of a module this test file's graph has not loaded yet
     async ensureLoaded(id, file) {
-      if (this.factories.has(id) || this.externals.has(id)) return
+      if (this.factories.has(id) || this.isExternal(id)) return
       if (nodePath.isAbsolute(file) && !file.includes('/node_modules/'))
         await this.import(file)
       else await this.loadExternal(id)
@@ -89,6 +84,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
     // the module itself, not its mock: its factory runs again under another id
     actual(id) {
       if (this.externals.has(id)) return this.externals.get(id)
+      if (this.externalErrors.has(id)) throw this.externalErrors.get(id)
       const actualId = `${id}?vitest_actual`
       if (!this.moduleCache.has(actualId)) {
         const factory = this.factories.get(id)
