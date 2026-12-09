@@ -1,0 +1,939 @@
+<title>SSR Pre-transform Benchmarks</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap"
+/>
+<style>
+  /* Layout: one reading column (~760px) with wide figure rows; verdict first, evidence after, data trail last. */
+  :root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --fg: #17191e;
+    --muted: #5d6371;
+    --hair: #dde1e8;
+    --grid: #e9ecf1;
+    --accent: #3a4fd6;
+    --s1: #257de0; /* pre-transform */
+    --s2: #f47230; /* runner prefetch */
+    --s3: #00b894; /* both */
+    --ref: #8a909c;
+    --crit: #c8302f;
+    --crit-bg: #fdeeee;
+    --good-bg: #ecf6ef;
+    --good: #1f7a3a;
+    --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+    --font-mono:
+      'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #111318;
+      --surface: #191c22;
+      --fg: #eceef2;
+      --muted: #a0a6b3;
+      --hair: #2c313b;
+      --grid: #242932;
+      --accent: #8e9bff;
+      --s1: #338ced;
+      --s2: #e76624;
+      --s3: #00a888;
+      --ref: #7b8290;
+      --crit: #f07172;
+      --crit-bg: #2d1b1d;
+      --good-bg: #16261b;
+      --good: #6fcf8a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #111318;
+    --surface: #191c22;
+    --fg: #eceef2;
+    --muted: #a0a6b3;
+    --hair: #2c313b;
+    --grid: #242932;
+    --accent: #8e9bff;
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --ref: #7b8290;
+    --crit: #f07172;
+    --crit-bg: #2d1b1d;
+    --good-bg: #16261b;
+    --good: #6fcf8a;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.6 var(--font-body);
+  }
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding-block: 40px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 48px;
+  }
+  .col {
+    max-width: 760px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    margin: 0;
+    line-height: 1.2;
+  }
+  h1 {
+    font-size: clamp(28px, 4.4vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: 22px;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+  }
+  .eyebrow {
+    font: 500 12px/1.4 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .lede {
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 68ch;
+  }
+  section {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .head {
+    display: grid;
+    gap: 10px;
+  }
+  code,
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  a {
+    color: var(--accent);
+  }
+  a:focus-visible,
+  summary:focus-visible,
+  .hit:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* figures */
+  .fig {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    padding: 18px;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .fig-scroll {
+    overflow-x: auto;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-size: 13px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend svg {
+    overflow: visible;
+  }
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .callout {
+    border: 1px solid var(--crit);
+    background: var(--crit-bg);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: grid;
+    gap: 6px;
+  }
+  .callout h3 {
+    color: var(--crit);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .callout p {
+    font-size: 14px;
+  }
+
+  svg text {
+    font-family: var(--font-body);
+  }
+  .axis-text {
+    fill: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .row-label {
+    fill: var(--fg);
+    font-size: 13px;
+  }
+  .row-sub {
+    fill: var(--muted);
+    font-size: 12px;
+  }
+  .gridline {
+    stroke: var(--grid);
+    stroke-width: 1;
+  }
+  .refline {
+    stroke: var(--ref);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+  .band {
+    fill: var(--grid);
+    opacity: 0.55;
+  }
+  .m1 {
+    fill: var(--s1);
+  }
+  .m2 {
+    fill: var(--s2);
+  }
+  .m3 {
+    fill: var(--s3);
+  }
+  .ring {
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .stall {
+    fill: var(--crit);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .bar-on {
+    fill: var(--s2);
+  }
+  .bar-noise {
+    fill: var(--ref);
+    opacity: 0.55;
+  }
+  .bar-label {
+    fill: var(--fg);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hit {
+    fill: transparent;
+    cursor: default;
+  }
+  .group-sep {
+    stroke: var(--hair);
+    stroke-width: 1;
+  }
+
+  #tip {
+    position: fixed;
+    z-index: 20;
+    pointer-events: none;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 12.5px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    border-radius: 6px;
+    max-width: 280px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  }
+  #tip b {
+    font-weight: 600;
+  }
+
+  /* phase and cumulative charts */
+  .ph-startup {
+    fill: var(--ref);
+    opacity: 0.55;
+  }
+  .ph-content {
+    fill: var(--accent);
+  }
+  .ph-other {
+    fill: var(--ref);
+    opacity: 0.3;
+  }
+  .ph-idle {
+    fill: none;
+    stroke: var(--ref);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 2;
+  }
+  .ph-text {
+    fill: var(--fg);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ph-text-on {
+    fill: var(--surface);
+    font-weight: 600;
+  }
+  .c-grid {
+    stroke: var(--grid);
+    stroke-width: 1;
+  }
+  .c-axis {
+    fill: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .c-label {
+    fill: var(--fg);
+    font-size: 13px;
+  }
+  .c-end {
+    fill: var(--fg);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .c-m-line {
+    stroke: var(--ref);
+  }
+  .c-t-line {
+    stroke: var(--s1);
+  }
+  .c-p-line {
+    stroke: var(--s2);
+  }
+  .c-m-dot {
+    fill: var(--ref);
+  }
+  .c-t-dot {
+    fill: var(--s1);
+  }
+  .c-p-dot {
+    fill: var(--s2);
+  }
+  .c-m-dot,
+  .c-t-dot,
+  .c-p-dot {
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .fig-scroll svg {
+    width: 100%;
+    min-width: 640px;
+    height: auto;
+    display: block;
+  }
+
+  /* tables */
+  details {
+    border-top: 1px solid var(--hair);
+    padding-top: 10px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .tbl {
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: 13px;
+    width: 100%;
+    min-width: 620px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--hair);
+    vertical-align: top;
+  }
+  th {
+    font-weight: 600;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td.n,
+  th.n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .chip {
+    display: inline-block;
+    font: 500 11px/1 var(--font-mono);
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: var(--grid);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .chip.crit {
+    background: var(--crit-bg);
+    color: var(--crit);
+  }
+  #pt-table .app-cell {
+    vertical-align: top;
+    min-width: 180px;
+    max-width: 260px;
+  }
+  #pt-table tr.grp td {
+    border-top: 1px solid var(--hair);
+  }
+  #pt-table td {
+    vertical-align: top;
+  }
+  .chip.good {
+    background: var(--good-bg);
+    color: var(--good);
+  }
+
+  .two {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+  ul.plain {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+  }
+  ul.plain li {
+    padding-left: 2px;
+  }
+  .lede b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  footer {
+    color: var(--muted);
+    font-size: 13px;
+    display: grid;
+    gap: 8px;
+    border-top: 1px solid var(--hair);
+    padding-top: 20px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      scroll-behavior: auto !important;
+    }
+  }
+  .m-noise {
+    fill: var(--ref);
+    opacity: 0.7;
+  }
+  .rng {
+    stroke: var(--s1);
+    stroke-width: 2;
+    opacity: 0.45;
+    stroke-linecap: round;
+  }
+  .rng-noise {
+    stroke: var(--ref);
+  }
+  #pt-table td {
+    vertical-align: top;
+  }
+  .svg-link .row-label {
+    fill: var(--accent);
+    text-decoration: underline;
+  }
+</style>
+
+<div class="wrap">
+  <header class="col head">
+    <div class="eyebrow">Measured 2026-12-03 · one 4-vCPU cloud container</div>
+    <h1>SSR pre-transform on real apps</h1>
+    <p class="lede">
+      <code>dev.preTransformRequests</code> makes the dev server transform a
+      module's imports as soon as it transforms the module. It is on by default
+      for the browser and off for server environments;
+      <a href="https://github.com/vitejs/vite/pull/24094">vitejs/vite#24094</a>
+      turns it on for all of them.
+    </p>
+    <p class="lede">
+      None of the apps below, and none of these frameworks, turns it on for SSR:
+      SvelteKit, Nuxt, Nitro, Astro, React Router, TanStack Start, SolidStart,
+      Qwik, Analog, Vike, Waku, vinext, <code>@cloudflare/vite-plugin</code>,
+      <code>@vitejs/plugin-rsc</code>, RedwoodSDK, Hono's dev server (default
+      branches, 2026-12-03).
+    </p>
+  </header>
+
+  <section>
+    <div class="head col">
+      <h2>First page request time, on vs off</h2>
+      <p class="lede">
+        The first page request after <code>vite dev</code> reports ready, with
+        dependencies already optimized, until the full HTML arrives. Each app on
+        its own installed Vite (8.0.8–8.4.0), 5 rounds after a warm-up. Each
+        value is "on" divided by "off": below 1.00 is faster. Each round also
+        ran a second, identical copy of "off"; the difference between the two is
+        that round's noise.
+      </p>
+    </div>
+    <div class="fig">
+      <div class="legend">
+        <span
+          ><svg width="12" height="12">
+            <circle cx="6" cy="6" r="5" class="m1" /></svg
+          >Faster beyond noise in 4 or 5 of 5 rounds</span
+        ><span
+          ><svg width="12" height="12">
+            <circle cx="6" cy="6" r="5" class="m-noise" /></svg
+          >Not established</span
+        ><span
+          ><svg width="18" height="10">
+            <line x1="0" y1="5" x2="18" y2="5" class="refline" /></svg
+          >Off (1.00)</span
+        >
+      </div>
+      <div class="fig-scroll">
+        <svg
+          id="pt-chart"
+          role="img"
+          aria-label="First page request time with pre-transform on, relative to off, per app and page"
+        ></svg>
+      </div>
+      <p class="note">
+        Dot: median of the 5 rounds; line: lowest to highest. Hover a dot for
+        details. svelte.dev was measured on Vite main with
+        <code>environments.ssr.dev.preTransformRequests: true</code>, on 2 pages
+        each with a fresh and a kept dependency cache.
+      </p>
+      <details>
+        <summary>Table view</summary>
+        <div class="tbl"><table id="pt-table"></table></div>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <div class="fig col">
+      <h3>Costs and side effects</h3>
+      <ul class="plain">
+        <li>
+          Peak memory: up to about +10% (vinext template +4 to +10%). elk's was
+          14–16% lower with it on, unexplained.
+        </li>
+        <li>
+          Server startup: Astro is ready 13% later (3.1 → 3.5 s), because
+          startup transforms now pull in their imports. tanstack.com and the
+          vinext template are ready 8–25% sooner.
+        </li>
+        <li>
+          Extra transforms: 2 client-only modules on SolidStart, none elsewhere.
+          No pre-transform errors on any app.
+        </li>
+        <li>Vitest forces the option off, so test runs are unaffected.</li>
+        <li>
+          elk (Nuxt): its server code runs in Nuxt's own runner, not through
+          Vite's module runner. react-router-website has about 70 server
+          modules, too few to matter.
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <div>
+      Data and scripts:
+      <a
+        href="https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/bench-data/framework-pretransform"
+        ><code>bench-data/framework-pretransform</code></a
+      >; svelte.dev:
+      <a
+        href="https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/bench-data/waterfall-analysis"
+        ><code>bench-data/waterfall-analysis</code></a
+      >. Peak memory is summed over the dev server's process tree, workerd
+      included.
+    </div>
+    <div>
+      Apps measured:
+      <a
+        href="https://github.com/TanStack/tanstack.com"
+        target="_blank"
+        rel="noopener"
+        >TanStack/tanstack.com</a
+      >
+      (668a8e5),
+      <a
+        href="https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template"
+        target="_blank"
+        rel="noopener"
+        >LubomirGeorgiev/cloudflare-workers-nextjs-saas-template</a
+      >
+      (c2d247d),
+      <a
+        href="https://github.com/sveltejs/svelte.dev"
+        target="_blank"
+        rel="noopener"
+        >sveltejs/svelte.dev</a
+      >
+      (7fb7bc77),
+      <a
+        href="https://github.com/solidjs/solid-docs"
+        target="_blank"
+        rel="noopener"
+        >solidjs/solid-docs</a
+      >
+      (6c3aad6),
+      <a href="https://github.com/withastro/docs" target="_blank" rel="noopener"
+        >withastro/docs</a
+      >
+      (42e4d7f),
+      <a href="https://github.com/elk-zone/elk" target="_blank" rel="noopener"
+        >elk-zone/elk</a
+      >
+      (dd8bd81),
+      <a
+        href="https://github.com/remix-run/react-router-website"
+        target="_blank"
+        rel="noopener"
+        >remix-run/react-router-website</a
+      >
+      (8186f93).
+    </div>
+  </footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+  // [app, where, note, rows: [page, median, min, max, beyond noise (of 5), ready on/off, peak memory on/off]]
+  const PT = [
+    [
+      'vinext template',
+      'workerd',
+      'cloudflare-workers-nextjs-saas-template',
+      [['/', 0.715, 0.647, 0.865, 5, '0.75', '1.08']],
+    ],
+    [
+      'tanstack.com',
+      'workerd',
+      '',
+      [
+        ['/', 0.795, 0.742, 0.819, 5, '0.89', '1.01'],
+        ['/blog', 0.812, 0.775, 0.855, 5, '0.92', '0.98'],
+      ],
+    ],
+    [
+      'svelte.dev',
+      'Node, in process',
+      'on Vite main',
+      [
+        ['/, fresh cache', 0.701, 0.6, 0.768, 5, '—', '1.01'],
+        ['/, kept cache', 0.681, 0.655, 0.766, 5, '—', '1.04'],
+        ['tutorial, fresh cache', 0.77, 0.65, 0.785, 5, '—', '1.02'],
+        ['tutorial, kept cache', 0.706, 0.645, 0.862, 4, '—', '1.05'],
+      ],
+    ],
+    [
+      'solid-docs',
+      'Nitro worker',
+      '',
+      [
+        ['/', 0.738, 0.67, 0.759, 5, '1.04', '1.02'],
+        ['/concepts/signals', 0.761, 0.741, 0.817, 5, '1.02', '1.03'],
+      ],
+    ],
+    [
+      'withastro/docs',
+      'Node, in process',
+      '',
+      [
+        ['/en/getting-started/', 0.832, 0.746, 0.859, 5, '1.14', '1.07'],
+        ['configuration reference', 0.831, 0.755, 0.84, 5, '1.13', '1.03'],
+      ],
+    ],
+    [
+      'elk',
+      "Nuxt's own runner",
+      '',
+      [
+        ['/', 0.98, 0.843, 1.053, 2, '1.00', '0.84'],
+        ['/settings', 0.877, 0.78, 1.078, 3, '0.99', '0.86'],
+      ],
+    ],
+    [
+      'react-router-website',
+      'Node, in process',
+      '',
+      [
+        ['/', 0.914, 0.791, 1.317, 2, '0.99', '0.98'],
+        ['/local/home', 0.939, 0.891, 0.978, 1, '0.92', '1.05'],
+      ],
+    ],
+  ]
+  const REPOS = [
+    [
+      'vinext template',
+      'LubomirGeorgiev/cloudflare-workers-nextjs-saas-template',
+    ],
+    [
+      'cloudflare-workers-nextjs-saas-template',
+      'LubomirGeorgiev/cloudflare-workers-nextjs-saas-template',
+    ],
+    ['tanstack.com', 'TanStack/tanstack.com'],
+    ['svelte.dev', 'sveltejs/svelte.dev'],
+    ['solid-docs', 'solidjs/solid-docs'],
+    ['Astro docs', 'withastro/docs'],
+    ['withastro/docs', 'withastro/docs'],
+    ['elk', 'elk-zone/elk'],
+    ['react-router-website', 'remix-run/react-router-website'],
+  ]
+  const repoUrl = (name) => {
+    const r = REPOS.find(([k]) => name.startsWith(k))
+    return r ? 'https://github.com/' + r[1] : null
+  }
+  const repoA = (name, inner = name) => {
+    const u = repoUrl(name)
+    return u
+      ? `<a href="${u}" target="_blank" rel="noopener">${inner}</a>`
+      : inner
+  }
+  // (el defined below)
+  function svgLabel(parent, name, attrs) {
+    const u = repoUrl(name)
+    const host = u
+      ? el(
+          'a',
+          { href: u, target: '_blank', rel: 'noopener', class: 'svg-link' },
+          parent,
+        )
+      : parent
+    const t = el('text', attrs, host)
+    t.textContent = name
+    return t
+  }
+  const NS = 'http://www.w3.org/2000/svg'
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag)
+    for (const k in attrs) n.setAttribute(k, attrs[k])
+    if (parent) parent.appendChild(n)
+    return n
+  }
+  const fmt = (v) => v.toFixed(2)
+
+  function marker(g, shape, x, y, cls, r = 5) {
+    if (shape === 'circle')
+      return el('circle', { cx: x, cy: y, r, class: cls + ' ring' }, g)
+    if (shape === 'square')
+      return el(
+        'rect',
+        {
+          x: x - r + 0.5,
+          y: y - r + 0.5,
+          width: 2 * r - 1,
+          height: 2 * r - 1,
+          rx: 1.5,
+          class: cls + ' ring',
+        },
+        g,
+      )
+    const d = r + 1.2
+    return el(
+      'path',
+      {
+        d: `M${x} ${y - d}L${x + d} ${y}L${x} ${y + d}L${x - d} ${y}Z`,
+        class: cls + ' ring',
+      },
+      g,
+    )
+  }
+
+  // tooltip
+  const tip = document.getElementById('tip')
+  function showTip(html, evt) {
+    tip.innerHTML = html
+    tip.hidden = false
+    const b = tip.getBoundingClientRect()
+    let x, y
+    if (evt && 'clientX' in evt && evt.type !== 'focus') {
+      x = evt.clientX + 14
+      y = evt.clientY + 14
+    } else {
+      const r = evt.target.getBoundingClientRect()
+      x = r.right + 10
+      y = r.top
+    }
+    x = Math.min(x, window.innerWidth - b.width - 12)
+    y = Math.min(y, window.innerHeight - b.height - 12)
+    tip.style.left = Math.max(8, x) + 'px'
+    tip.style.top = Math.max(8, y) + 'px'
+  }
+  const hideTip = () => {
+    tip.hidden = true
+  }
+
+  function bindTip(node, html) {
+    node.setAttribute('tabindex', '0')
+    node.addEventListener('mousemove', (e) => showTip(html, e))
+    node.addEventListener('mouseleave', hideTip)
+    node.addEventListener('focus', (e) => showTip(html, e))
+    node.addEventListener('blur', hideTip)
+  }
+
+  ;(function chart() {
+    const svg = document.getElementById('pt-chart')
+    const rows = PT.flatMap(([app, where, note, pages]) =>
+      pages.map((p, i) => ({ app, where, note, first: i === 0, p })),
+    )
+    const W = 1000,
+      left = 300,
+      right = 30,
+      top = 40,
+      rowH = 30,
+      bottom = 40
+    const H = top + rows.length * rowH + bottom
+    const xmin = 0.55,
+      xmax = 1.35
+    const X = (v) => left + ((v - xmin) / (xmax - xmin)) * (W - left - right)
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    svg.style.width = '100%'
+    svg.style.minWidth = '680px'
+    svg.style.height = 'auto'
+    for (let v = 0.6; v <= 1.3001; v += 0.1) {
+      el(
+        'line',
+        {
+          x1: X(v),
+          x2: X(v),
+          y1: top - 8,
+          y2: top + rows.length * rowH,
+          class: 'gridline',
+        },
+        svg,
+      )
+      const tx = el(
+        'text',
+        { x: X(v), y: H - 14, 'text-anchor': 'middle', class: 'axis-text' },
+        svg,
+      )
+      tx.textContent = v.toFixed(1)
+    }
+    el(
+      'line',
+      {
+        x1: X(1),
+        x2: X(1),
+        y1: top - 12,
+        y2: top + rows.length * rowH,
+        class: 'refline',
+      },
+      svg,
+    )
+    const lab = el(
+      'text',
+      { x: X(1), y: top - 18, 'text-anchor': 'middle', class: 'axis-text' },
+      svg,
+    )
+    lab.textContent = 'off'
+    const fl = el('text', { x: X(xmin), y: top - 18, class: 'axis-text' }, svg)
+    fl.textContent = '← faster'
+    const sl = el(
+      'text',
+      { x: X(xmax), y: top - 18, 'text-anchor': 'end', class: 'axis-text' },
+      svg,
+    )
+    sl.textContent = 'slower →'
+    rows.forEach(({ app, where, p, first }, i) => {
+      const [page, m, lo, hi, b, ready, mem] = p
+      const cy = top + i * rowH + rowH / 2
+      if (first && i > 0)
+        el(
+          'line',
+          {
+            x1: 0,
+            x2: W - 10,
+            y1: cy - rowH / 2,
+            y2: cy - rowH / 2,
+            class: 'group-sep',
+          },
+          svg,
+        )
+      if (first) svgLabel(svg, app, { x: 0, y: cy + 4, class: 'row-label' })
+      const pg = el('text', { x: 150, y: cy + 4, class: 'row-sub' }, svg)
+      pg.textContent = page
+      const est = b >= 4
+      el(
+        'line',
+        {
+          x1: X(lo),
+          x2: X(hi),
+          y1: cy,
+          y2: cy,
+          class: est ? 'rng' : 'rng rng-noise',
+        },
+        svg,
+      )
+      el(
+        'circle',
+        { cx: X(m), cy, r: 5.5, class: (est ? 'm1' : 'm-noise') + ' ring' },
+        svg,
+      )
+      const hit = el('circle', { cx: X(m), cy, r: 11, class: 'hit' }, svg)
+      bindTip(
+        hit,
+        `<b>${app}</b> · ${page} · ${where}<br>median <b>${fmt(m)}×</b> (range ${fmt(lo)}–${fmt(hi)})<br>faster beyond noise in ${b}/5 rounds`,
+      )
+    })
+  })()
+  ;(function table() {
+    const t = document.getElementById('pt-table')
+    t.innerHTML =
+      '<thead><tr><th>App</th><th>Page</th><th class="n">First page request</th><th class="n">Beyond noise</th><th class="n">Server ready</th><th class="n">Peak memory</th></tr></thead>'
+    const tb = document.createElement('tbody')
+    for (const [app, where, note, pages] of PT)
+      pages.forEach(([page, m, lo, hi, b, ready, mem], i) => {
+        const head =
+          i === 0
+            ? `<td rowspan="${pages.length}"><b>${repoA(app)}</b><br><span class="note">${where}${note ? ' · ' + note : ''}</span></td>`
+            : ''
+        tb.insertAdjacentHTML(
+          'beforeend',
+          `<tr>${head}<td><code>${page}</code></td><td class="n">${fmt(m)}<br><span class="note">${fmt(lo)}–${fmt(hi)}</span></td><td class="n">${b}/5</td><td class="n">${ready}</td><td class="n">${mem}</td></tr>`,
+        )
+      })
+    t.appendChild(tb)
+  })()
+</script>
