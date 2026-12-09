@@ -1,6 +1,6 @@
 # Handoff: Vite dev loading — pre-transform (#24094) and module runner prefetch
 
-Written 2026-12-09 by the coordinator session that ran the benchmarks (session_018ogydbRik5CKX1dSrKj4s7). Analysis: `analysis/module-loading-waterfall.md` and `analysis/vitest-12149-overlap.md` on this branch. History is in those files and the bench-data READMEs; this file only carries state and next steps.
+Written 2026-12-09 by the coordinator session that ran the benchmarks (session_018ogydbRik5CKX1dSrKj4s7), updated the same day by its successor (session_018ogydarkrXaFvQ7yVdEoPN, now idle). Start the next coordinator from the claude.ai app, not from another session: session_018ogydarkrXaFvQ7yVdEoPN sat at session depth 8 of 8 and could not start workers. Analysis: `analysis/module-loading-waterfall.md` and `analysis/vitest-12149-overlap.md` on this branch. History is in those files and the bench-data READMEs; this file only carries state and next steps.
 
 ## Landed state
 
@@ -29,6 +29,7 @@ Written 2026-12-09 by the coordinator session that ran the benchmarks (session_0
 
 - "👑 vite runner prefetch" (session_018ogydcJSiUjWvXWeU6YvEr): detached by the user on 2026-12-03, now a standalone coordinator for the Rolldown-bundled / Rolldown module runner prototypes (its own handoff: commit 481395e on this branch). Not tracked here; don't message or archive it.
 - All workers this session started are archived. No scheduled check-ins remain.
+- session_018ogydbRik5CKX1dSrKj4s7 and session_018ogydarkrXaFvQ7yVdEoPN: earlier coordinators, idle; nothing to adopt from them.
 
 ## Gotchas (dated 2026-12-03)
 
@@ -46,5 +47,5 @@ The user asked to rerun the Vitest benchmarks on 435ab59, one worker session per
 ## Next steps
 
 1. Wait for the team's reply on Discord. If positive, open the issue from `handoff/drafts/issue-prefetch.md` (user confirms the exact text first; no agent posting without that).
-2. Optional before the issue: rerun 2 Vitest suites (svelte.dev, vinext) on 435ab59, and a 10-round svelte.dev dev-server run with an A/A side to settle the limit's cost.
+2. Before the issue (the user asked for it): run the Vitest rerun above. Then update the Vitest table and the "Limit of 64" line in `handoff/drafts/issue-prefetch.md`, show the user the changed lines, and archive the workers once they have reported and are idle.
 3. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}.
