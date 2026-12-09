@@ -1,0 +1,55 @@
+From 2f5fd8a7f09f45127210ec158007fee0f46b9dd7 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Wed, 9 Dec 2026 09:26:28 +0000
+Subject: [PATCH] test(dev): pin computed `import()` of an absolute path or
+ `file:` URL
+
+nuxt loads a workspace package with `import(pathToFileURL(resolved).href)`.
+Through the module runner, an absolute path or a `file:` URL must load
+the module the runner already holds, so a test's `vi.spyOn` and mocks
+reach the code under test, not a second, native instance. The bundler
+resolves both forms; this pins that.
+---
+ .../rolldown/tests/dev/dev-module-runner.test.ts    | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index d1fa2fa6..8db99f7c 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -323,7 +323,8 @@ test(
+   async ({ onTestFinished }) => {
+     const { dir, engine, ModuleRunner, transport, payloads } = await setup(
+       {
+-        'computed.test.js': `export { load } from './nested/loader.js';`,
++        'computed.test.js': `export { load } from './nested/loader.js'; export * as shared from './nested/shared.js';`,
++        'nested/shared.js': `export const value = 'shared';`,
+         // Each specifier resolves only from `nested/`, not from the payload's directory.
+         'nested/loader.js': `export const load = (specifier) => import(specifier);`,
+         'nested/target.js': `export const value = 'target';`,
+@@ -358,14 +359,20 @@ test(
+       clientId: 'runner-computed',
+     });
+     await engine.registerClient(runner.clientId);
+-    const { load } = await runner.import(path.join(dir, 'computed.test.js'));
++    const { load, shared } = await runner.import(path.join(dir, 'computed.test.js'));
+     expect(payloads[0]).toContain('__rolldown_runtime__.dynamicImport(specifier, ');
+ 
+     // A relative path to a module that nothing imports: one payload, like a lazy `import()`.
+     expect((await load('./' + 'target.js')).value).toBe('target');
+     expect(payloads).toHaveLength(2);
+     expect(payloads[1]).toMatch(/registerFactory\("nested\/target\.js"/);
+-    expect(await load('./target.js')).toBe(await load('./target.js'));
++    const target = await load('./target.js');
++    // An absolute path and a `file:` URL load the same module through the runner, not natively.
++    expect(await load(path.join(dir, 'nested/target.js'))).toBe(target);
++    expect(await load(pathToFileURL(path.join(dir, 'nested/target.js')).href)).toBe(target);
++    expect(payloads).toHaveLength(2);
++    // A module of the static graph: the instance a test spies on, not a second, native one.
++    expect(await load(pathToFileURL(path.join(dir, 'nested/shared.js')).href)).toBe(shared);
+     expect(payloads).toHaveLength(2);
+     // A package import of the importer's package.
+     expect((await load('#inner')).value).toBe('inner');
+-- 
+2.43.0
+
