@@ -23,7 +23,7 @@ Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (on
 
 ## Open tasks (independent; good for two workers)
 
-A. **Unresolved mocks and the `vi.mock` importer.**
+A. **Unresolved mocks and the `vi.mock` importer.** Done 2026-12-09: Dunqing/rolldown `feat/dev-module-runner` `a2d652a8` (`0005`), Vitest side in `bench-data/vitest-rolldown-module-runner` (README, "Modules that do not resolve").
 
 - Runner: a failed `loadExternal` is recorded (`externalErrors`), and `initModule` throws it only if no mock replaced the module.
 - Vitest config: a last-resort `resolveId` returns `{ id, external: true }`.

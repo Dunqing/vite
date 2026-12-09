@@ -11,22 +11,30 @@ async function rolldownImportFile(testRunner, filepath) {
   const root = process.cwd()
   class VitestRolldownRunner extends ModuleRunner {
     mocked = new Map()
+    // an external, loaded or failed to load (a module that does not exist, which a test may mock)
+    isExternal(id) {
+      return this.externals.has(id) || this.externalErrors.has(id)
+    }
     // the id Vitest's mocker knows a module by: the resolved file of a bundled module, the id of an external
     fileOf(id) {
       // Vitest's mocker drops the `node:` prefix of builtins
-      if (this.externals.has(id))
+      if (this.isExternal(id))
         return id.startsWith('node:') ? id.slice(5) : id
       return nodePath.resolve(root, id)
     }
     idOf(file) {
-      return this.externals.has(file) || !nodePath.isAbsolute(file)
+      return this.isExternal(file) || !nodePath.isAbsolute(file)
         ? file
         : this.toStableId(file)
     }
     async beforeRun(ids) {
       if (!mocker) return
       await mocker.resolveMocks()
-      for (const id of new Set([...ids, ...this.externals.keys()])) {
+      for (const id of new Set([
+        ...ids,
+        ...this.externals.keys(),
+        ...this.externalErrors.keys(),
+      ])) {
         if (this.moduleCache.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
         if (mock) this.mocked.set(id, await this.createMock(id, mock))
@@ -53,6 +61,7 @@ async function rolldownImportFile(testRunner, filepath) {
     // the module itself, not its mock: its factory runs again under another id
     actual(id) {
       if (this.externals.has(id)) return this.externals.get(id)
+      if (this.externalErrors.has(id)) throw this.externalErrors.get(id)
       const actualId = `${id}?vitest_actual`
       if (!this.moduleCache.has(actualId)) {
         const factory = this.factories.get(id)

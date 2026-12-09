@@ -81,9 +81,16 @@ Test results were identical in every round on each side. Memory was not measured
 
 `initModule` serves the mocks. `vi.importActual` and `vi.importMock` go through the runner. Vitest's mock hoisting works as is: the hoisted imports are `await import()`, which is a lazy boundary.
 
-**Verified on `mock-fixture/`** (5 files, 7 tests): manual mocks of a bundled module, `node:fs` and a package (`marked`), a `__mocks__` redirect, `importOriginal`, automock, `vi.hoisted`, `vi.doMock` + `import()`, `vi.resetModules`, `vi.importActual`, and `vi.importMock`. 7/7 pass under the classic runner and under N; N without the mock wiring passed 1/7.
+**Verified on `mock-fixture/`** (5 files, 7 tests at the time; 7 files and 10 tests now, see below): manual mocks of a bundled module, `node:fs` and a package (`marked`), a `__mocks__` redirect, `importOriginal`, automock, `vi.hoisted`, `vi.doMock` + `import()`, `vi.resetModules`, `vi.importActual`, and `vi.importMock`. 7/7 pass under the classic runner and under N; N without the mock wiring passed 1/7.
 
-**Known gap.** Vitest takes the importer of `vi.mock` from the stack before source maps apply, so inside a payload it is the payload file. The patch resolves those calls from the current test file. That is right for `vi.mock` in a test file, hoisted or not, but not for a relative `vi.mock` path in an imported helper module. A fix would have Vitest's hoist transform pass the importer explicitly.
+**Modules that do not resolve, and the `vi.mock` importer** (added 2026-12-09, Rolldown `feat/dev-module-runner` `a2d652a8`). `scripts/runner-config.mjs` adds two plugins to the ssr environment:
+
+- `vitest-rolldown:unresolved-to-runtime` (`enforce: 'post'`): an import that nothing resolves becomes an external (a relative one with its absolute path), so a test can mock a module that does not exist, such as an app's virtual module. Rolldown's `ModuleRunner` records the failed load in `externalErrors` and throws it only if the module runs unmocked. `vitest-rolldown-runner.js` treats those ids as externals, so their mocks are found.
+- `vitest-rolldown:absolute-mock-paths`: Vitest takes the importer of `vi.mock` from the stack before source maps apply, so inside a payload it is the payload file. The plugin rewrites string-literal relative paths of `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.doUnmock`, `vi.importActual` and `vi.importMock` to absolute paths (`this.resolve`, magic-string), so the importer no longer matters. Other paths still go through the patch's fallback, which resolves them from the current test file. `magic-string` is installed in `/home/user/w/node_modules`.
+
+The fixture has 3 tests for these (`unresolved.test.ts`, `helper.test.ts`): a mock of a module that does not resolve; an unmocked import that does not resolve still fails; a relative `vi.doMock` path in a helper module. 10/10 pass under classic and under N. Without the path rewrite, N fails the helper test.
+
+**svelte.dev re-check with these changes** (2026-12-09, `runs-fix-check/`, release binding of `a2d652a8`, sides C and N only, warm-up plus 5 rotated rounds). Test results are the same on both sides in every round: the same 3 svelte.dev tests fail as before. (`static/svelte-template.json` must be generated first with `node scripts/get_svelte_template.js` in apps/svelte.dev; without it, 6 playground-download tests fail on both sides.) Timing is not established by this run: it has no A/A side, and wall time followed each side's position in the round, not the side. N's load per file was below C's in all 5 rounds (−755 to −1041 ms), but the absolute numbers are about 2.5× those of the 12-03 run.
 
 No mock-heavy suite has been benchmarked yet.
 

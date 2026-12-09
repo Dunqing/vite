@@ -1,0 +1,271 @@
+From a2d652a81d113bcc85275214bf926f0447272d73 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Wed, 9 Dec 2026 08:23:08 +0000
+Subject: [PATCH 5/5] feat(dev): let a module runner replace externals that fail to
+ load
+
+A test may mock a module that does not exist, such as an app's virtual
+module, when a resolver leaves it to the runtime as an external. The
+payload loads its externals before any module runs, so the failed
+import rejected the whole payload, even when the module was mocked.
+
+`loadExternal` now records the error in `externalErrors`, and
+`initModule` throws it only when the module runs without a
+replacement. `importExternal` also awaits `beforeRun([id])` before the
+external runs, so a runner can prepare a replacement for an external
+that `import()` loads, as with the imports that `vi.mock` hoisting
+turns into `await import()`.
+
+Because the error now surfaces while modules run, a module whose body
+threw stays registered with partial exports. As in Node, `initModule`
+now rethrows that error on every later import until the module is
+evicted (`removeModuleCache` or `reset()`).
+---
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  |  3 +-
+ .../src/runtime/module-runner.js              | 69 ++++++++++++++++---
+ internal-docs/module-runner/design.md         |  4 +-
+ .../tests/dev/dev-module-runner.test.ts       | 66 ++++++++++++++++++
+ 4 files changed, 129 insertions(+), 13 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index a1840cc4..fa3c9c23 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -444,7 +444,8 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+   /// no module in its static closure (`start` included) has side effects, is CommonJS, has
+   /// top-level await, or has synthesized exports. Externals are loaded before the payload runs,
+   /// so they never block it. Running such a module later, or never, changes nothing observable
+-  /// but the time it runs and the TDZ errors of a cycle.
++  /// but the time it runs, the TDZ errors of a cycle, and when the load error of an external it
++  /// imports is thrown.
+   /// See internal-docs/module-runner/design.md.
+   pub fn is_deferrable(&mut self, start: ModuleIdx) -> bool {
+     if !(self.lazy_evaluation && self.module_runner) {
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index dc46882e..c95f4555 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -40,6 +40,12 @@ export class ModuleRunner extends DevRuntime {
+    * @type {Map<string, any>}
+    */
+   externals = new Map();
++  /**
++   * Externals that failed to load, by id, with their error. A runner may replace such a module
++   * (a mock of a module that does not exist); `initModule` throws the error if it runs as is.
++   * @type {Map<string, unknown>}
++   */
++  externalErrors = new Map();
+   /** @type {Map<string, Promise<any>>} */
+   #loadingExternals = new Map();
+   /** @type {Map<string, object>} */
+@@ -122,9 +128,10 @@ export class ModuleRunner extends DevRuntime {
+   }
+ 
+   /**
+-   * Called before the modules of `ids` run for the first time (after their payload arrived),
+-   * so a subclass can prepare replacements asynchronously, for example mocks whose factories
+-   * are async. `initModule` itself is synchronous.
++   * Called before the modules of `ids` run for the first time (after their payload arrived,
++   * and before an external that `import()` loads runs; `ids` then holds only that external's
++   * specifier), so a subclass can prepare replacements asynchronously, for example mocks whose
++   * factories are async. `initModule` itself is synchronous.
+    * @param {string[]} _ids
+    * @returns {void | Promise<void>}
+    */
+@@ -235,13 +242,21 @@ export class ModuleRunner extends DevRuntime {
+    * @param {string} id
+    */
+   async loadExternal(id) {
+-    if (this.externals.has(id)) return;
++    if (this.externals.has(id) || this.externalErrors.has(id)) return;
+     let loading = this.#loadingExternals.get(id);
+     if (!loading) {
+-      loading = this.importNative(id).then((namespace) => {
+-        this.externals.set(id, namespace);
+-        this.#loadingExternals.delete(id);
+-      });
++      loading = this.importNative(id).then(
++        (namespace) => {
++          this.externals.set(id, namespace);
++          this.#loadingExternals.delete(id);
++        },
++        // Not fatal for the payload: a runner may replace the module (a mock of a module that
++        // does not exist). `initModule` throws the error if the module itself is run.
++        (error) => {
++          this.externalErrors.set(id, error);
++          this.#loadingExternals.delete(id);
++        },
++      );
+       this.#loadingExternals.set(id, loading);
+     }
+     await loading;
+@@ -253,10 +268,29 @@ export class ModuleRunner extends DevRuntime {
+    */
+   async importExternal(id) {
+     await this.loadExternal(id);
++    // Like a lazy boundary: a runner may replace the external (a mock registered after the
++    // importing module started, as `vi.mock` hoisting does).
++    if (!this.moduleCache.has(id)) await this.beforeRun([id]);
+     this.initModule(id);
+     return this.loadExports(id);
+   }
+ 
++  /**
++   * Errors thrown by module bodies, by id, until the module is evicted (`removeModuleCache`,
++   * `reset()`).
++   * @type {Map<string, unknown>}
++   */
++  moduleErrors = new Map();
++
++  /**
++   * @param {string} id
++   * @override
++   */
++  removeModuleCache(id) {
++    this.moduleErrors.delete(id);
++    return super.removeModuleCache(id);
++  }
++
+   /**
+    * The bodies of async factories (modules with top-level await) still running, by id.
+    * @type {Map<string, Promise<unknown>>}
+@@ -270,16 +304,31 @@ export class ModuleRunner extends DevRuntime {
+    * @override
+    */
+   initModule(id) {
++    // Like Node, a module whose body threw throws the same error on every later import, instead
++    // of handing out the exports it registered before it threw.
++    if (this.moduleErrors.has(id)) throw this.moduleErrors.get(id);
+     if (this.moduleCache.has(id)) return this.loadExports(id);
+     const factory = this.factories.get(id);
+     if (!factory && this.externals.has(id)) {
+       this.registerModule(id, { exports: this.externals.get(id) });
+       return this.loadExports(id);
+     }
++    if (!factory && this.externalErrors.has(id)) throw this.externalErrors.get(id);
+     if (!factory) return super.initModule(id);
+-    const result = /** @type {unknown} */ (factory(id));
++    let result;
++    try {
++      result = /** @type {unknown} */ (factory(id));
++    } catch (error) {
++      this.moduleErrors.set(id, error);
++      throw error;
++    }
+     if (result instanceof Promise) {
+-      const done = result.finally(() => this.evaluating.delete(id));
++      const done = result
++        .catch((error) => {
++          this.moduleErrors.set(id, error);
++          throw error;
++        })
++        .finally(() => this.evaluating.delete(id));
+       this.evaluating.set(id, done);
+     }
+     return this.loadExports(id);
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 65637893..0d456dc6 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -12,8 +12,8 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
+ 2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** A payload runs under `<dir>/<filename>`, where `dir` is the directory the bundler would write it to, so the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+-5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+-6. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs and in TDZ errors of a cycle. An `export *` source stays eager, because `__reExport` needs its exports.
++5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++6. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs, in TDZ errors of a cycle, and in when the load error of an external it imports is thrown (on first read, like any other error of the deferred module). An `export *` source stays eager, because `__reExport` needs its exports.
+ 
+ ## Unresolved Questions
+ 
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 5c7cc5f5..2de08e7f 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -29,6 +29,7 @@ async function setup(
+   entries: string[],
+   onFinished: any,
+   devMode: Record<string, boolean> = {},
++  plugins: any[] = [],
+ ) {
+   const dir = writeFixture({
+     ...files,
+@@ -40,6 +41,7 @@ async function setup(
+       input: path.join(dir, 'entry.js'),
+       cwd: dir,
+       platform: 'node',
++      plugins,
+       experimental: { devMode: { lazy: true, moduleRunner: true, ...devMode } },
+     },
+     { dir: path.join(dir, 'dist'), sourcemap: true },
+@@ -250,3 +252,67 @@ test(
+     expect(runner.isExecuted('unused.js')).toBe(false);
+   },
+ );
++
++test(
++  'an external that fails to load throws only when it runs, so a runner can replace it',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, engine, ModuleRunner, transport } = await setup(
++      {
++        'mocked.test.js': `import { value } from '#virtual/missing'; export const read = () => value;`,
++        'unmocked.test.js': `import { value } from './shared.js'; export const read = () => value;`,
++        'unmocked-2.test.js': `import { value } from './shared.js'; export const read = () => value;`,
++        'shared.js': `export { value } from '#virtual/missing';`,
++        // what Vitest's mock hoisting turns an import into
++        'dynamic.test.js': `export const read = async () => (await import('#virtual/missing')).value;`,
++      },
++      ['mocked.test.js', 'unmocked.test.js', 'unmocked-2.test.js', 'dynamic.test.js'],
++      onTestFinished,
++      {},
++      // What a test runner adds: an import that does not resolve is left to the runtime.
++      [
++        {
++          name: 'unresolved-to-runtime',
++          resolveId: (id: string) => (id.startsWith('#virtual/') ? { id, external: true } : null),
++        },
++      ],
++    );
++    // Replacements are prepared in `beforeRun`, as a test runner prepares mocks. `ids` has the
++    // bundled modules of a graph; its externals are in `externals` / `externalErrors`.
++    class ReplacingRunner extends ModuleRunner {
++      replacements = new Map<string, any>();
++      prepared = new Map<string, any>();
++      override async beforeRun(ids: string[]) {
++        for (const id of [...ids, ...this.externalErrors.keys()]) {
++          if (this.replacements.has(id)) this.prepared.set(id, this.replacements.get(id));
++        }
++      }
++      override initModule(id: string) {
++        if (this.prepared.has(id) && !this.moduleCache.has(id)) {
++          this.registerModule(id, { exports: this.prepared.get(id) });
++        }
++        return super.initModule(id);
++      }
++    }
++    const mocked = new ReplacingRunner({ transport, root: dir, clientId: 'runner-missing-1' });
++    mocked.replacements.set('#virtual/missing', { value: 42 });
++    expect((await mocked.import(path.join(dir, 'mocked.test.js'))).read()).toBe(42);
++
++    const dynamic = new ReplacingRunner({ transport, root: dir, clientId: 'runner-missing-3' });
++    const { read } = await dynamic.import(path.join(dir, 'dynamic.test.js'));
++    // registered after the importing module ran, before the `import()`
++    dynamic.replacements.set('#virtual/missing', { value: 43 });
++    expect(await read()).toBe(43);
++
++    const unmocked = new ReplacingRunner({ transport, root: dir, clientId: 'runner-missing-2' });
++    await expect(unmocked.import(path.join(dir, 'unmocked.test.js'))).rejects.toThrow(
++      /#virtual\/missing/,
++    );
++    expect(unmocked.externalErrors.has('#virtual/missing')).toBe(true);
++    // a module that threw keeps throwing, not handing out what it registered before
++    await expect(unmocked.import(path.join(dir, 'unmocked-2.test.js'))).rejects.toThrow(
++      /#virtual\/missing/,
++    );
++    await engine.close();
++  },
++);
+-- 
+2.43.0
+
