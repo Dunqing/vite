@@ -6,6 +6,23 @@ From session `👑 vite runner prefetch` (session_018ogydcJSiUjWvXWeU6YvEr). Tha
 
 Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (one fetch per graph, Rolldown doing the linking and analysis, lazy evaluation), so Vitest can use it instead of a JS re-implementation.
 
+## Update 2026-12-09 (coordinator session_018ogydaytUoHgQP5XiexKWm)
+
+Tasks A and B below are done; the State and Open tasks sections are the 2026-12-03 view.
+
+- Rolldown: Dunqing/rolldown `feat/dev-module-runner` = `1f268ae3` (cabdc773 + 0001–0009, also saved here as patches). 0005: failed externals replaced by mocks; 0006/0008: computed `import()` resolved from the importer (needs the `resolveDynamicImport` transport); 0007: configurable namespace exports; 0009: computed `import()` waits for top-level await.
+- Vitest side (4.1.8 in `bench-data/vitest-rolldown-module-runner/scripts`, 5.1.2 in `bench-data/vitest-nuxt-module-runner/scripts`): last-resort external resolveId, throwing `#` package imports to externals, absolute `vi.mock` paths, `resolveDynamicImport` RPC, CJS external interop via Vitest's `runExternalModule`.
+- Nuxt `unit` (bench-data/vitest-nuxt-module-runner/README.md): N load/file −13% vs classic (278 → 243 ms), wall unchanged, not ahead of the prefetch (P). Timed on 0001–0007, 323 files. On 0001–0009, N passes the full suite like classic (326 + 1 skipped).
+- Decisions: DECISIONS.md.
+- Open items: a deferred throwing doMock factory can run twice (nuxt harness); concurrent `import()` of one mocked external can run an async factory twice; externals load from the project root, not the importer's package; TLA edge cases listed in 0009's notes (immediate rejection also reported unhandled, dependency TLA not awaited, `reset()` during TLA); `beforeRun` gets no static externals.
+
+Gotchas (facts as of 2026-12-09):
+
+- A session resume reruns setup, which resets Vite's `node_modules/rolldown` symlink to npm rolldown 1.3.4; N then fails with "Cannot use import statement outside a module". Relink before each N run.
+- `git pull --rebase` rewrites the committer: export GIT_COMMITTER_* too, or the commit shows the agent as committer (1fe5491).
+- Rolldown wraps errors thrown inside `this.resolve`; the resolver's message is in `error.cause`.
+- svelte.dev: generate the template JSON first, or 6 extra tests fail on both sides.
+
 ## State (all on Dunqing/vite `wip/module-runner-reuse-prototype-data`)
 
 - `prototypes/rolldown-module-runner/`: 4 patches on rolldown/rolldown `cabdc773` (apply with `git am`; README has the steps). Not pushed anywhere as a branch: Dunqing/rolldown could not be attached next to rolldown/rolldown in the old session.
