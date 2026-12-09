@@ -16,6 +16,8 @@ Tasks A and B below are done; the State and Open tasks sections are the 2026-12-
 - Decisions: DECISIONS.md.
 - Open items: a deferred throwing doMock factory can run twice (nuxt harness); concurrent `import()` of one mocked external can run an async factory twice; externals load from the project root, not the importer's package; TLA edge cases listed in 0009's notes (immediate rejection also reported unhandled, dependency TLA not awaited, `reset()` during TLA); `beforeRun` gets no static externals.
 
+- vitest#12149 (`lazyImports`, 4e8041b) on the same harness (bench-data/vitest-12149/, all sides on #12149's Vitest, Node 24): svelte.dev load/file C 1008, V 836, P 671, N 447 ms (N fastest 5/5 rounds); nuxt C 223, V 178, P 193, N 220 ms (V lowest; N no gain). V fails 20 nuxt files that pass on classic (strict ESM link errors on incomplete mocks, `import` condition for vue-router, namespace `default` key, CJS interop). Open: N's −13% on nuxt in the 5.1.2/Node 22 run (278 → 243) is gone here (223 → 220) because classic got faster; not investigated.
+
 Gotchas (facts as of 2026-12-09):
 
 - A session resume reruns setup, which resets Vite's `node_modules/rolldown` symlink to npm rolldown 1.3.4; N then fails with "Cannot use import statement outside a module". Relink before each N run.
