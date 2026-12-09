@@ -54,10 +54,9 @@ Pre-transform alone (#24094) helps when the runner is in the same process, but t
 
 Questions:
 
-1. Would you accept this, together with #24094?
-2. Are `staticImports` and `prefetch` good names for the new `fetchModule` fields?
-3. Should the limit of 64 be configurable?
-4. Should prefetch turn off pre-transform automatically, or should that be an option?
+1. Are `staticImports` and `prefetch` good names for the new `fetchModule` fields?
+2. Should the limit of 64 be configurable?
+3. Should prefetch turn off pre-transform automatically, or should that be an option?
 
 Benchmark data and scripts: https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/bench-data
 
