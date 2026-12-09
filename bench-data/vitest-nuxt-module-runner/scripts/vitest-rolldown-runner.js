@@ -46,10 +46,20 @@ async function rolldownImportFile(testRunner, filepath, source) {
         ...this.externals.keys(),
         ...this.externalErrors.keys(),
       ])) {
-        if (this.moduleCache.has(id)) continue
+        if (this.moduleCache.has(id) || this.creating.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
-        if (mock) this.mocked.set(id, await this.createMock(id, mock))
+        if (mock) await this.prepareMock(id, mock)
         else this.mocked.delete(id)
+      }
+    }
+    // ids whose mock is being created (its factory may import modules that reach it again)
+    creating = new Set()
+    async prepareMock(id, mock) {
+      this.creating.add(id)
+      try {
+        this.mocked.set(id, await this.createMock(id, mock))
+      } finally {
+        this.creating.delete(id)
       }
     }
     async createMock(id, mock) {
@@ -61,7 +71,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
           [],
         )
       if (mock.type === 'redirect') return this.import(mock.redirect)
-      return this.automock(this.actual(id), mock.type)
+      return this.automock(await this.actual(id), mock.type)
     }
     automock(actual, type) {
       const Object = mocker.primitives.Object
@@ -82,7 +92,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       else await this.loadExternal(id)
     }
     // the module itself, not its mock: its factory runs again under another id
-    actual(id) {
+    async actual(id) {
       if (this.externals.has(id)) return this.externals.get(id)
       if (this.externalErrors.has(id)) throw this.externalErrors.get(id)
       const actualId = `${id}?vitest_actual`
@@ -92,6 +102,18 @@ async function rolldownImportFile(testRunner, filepath, source) {
           throw new Error(
             `[vitest] ${id} is not in the module graph of this test file`,
           )
+        // The actual module's dependencies run under their own ids: create their mocks first, as
+        // Vitest's mocker would when they are requested (a later mock in the same `beforeRun` batch
+        // would otherwise find its module already run).
+        if (mocker) {
+          await mocker.resolveMocks()
+          for (const dep of this.modulesToRun(id)) {
+            if (dep === id || this.mocked.has(dep) || this.creating.has(dep))
+              continue
+            const mock = mocker.getDependencyMock(this.fileOf(dep))
+            if (mock) await this.prepareMock(dep, mock)
+          }
+        }
         factory(actualId)
       }
       return this.loadExports(actualId)
@@ -105,6 +127,11 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     reset() {
       super.reset()
+      // externals stay loaded, but are registered again on next use, so a `vi.doMock` after
+      // `vi.resetModules()` reaches them (Vitest's mocker checks mocks on every request)
+      for (const id of [...this.externals.keys()])
+        if (this.moduleCache.has(id)) this.removeModuleCache(id)
+      this.mocked.clear()
       for (const id of [...this.moduleCache.keys()])
         if (id.endsWith('?vitest_actual')) this.removeModuleCache(id)
     }
@@ -151,7 +178,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       if (mock?.type === 'redirect') return runner.import(mock.redirect)
       const redirect = mocker.findMockRedirect(file, false)
       if (redirect) return runner.import(redirect)
-      return runner.automock(runner.actual(id), mock?.type ?? 'automock')
+      return runner.automock(await runner.actual(id), mock?.type ?? 'automock')
     }
   }
   return runner.import(filepath)

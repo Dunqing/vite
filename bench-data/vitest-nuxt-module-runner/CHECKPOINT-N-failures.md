@@ -51,3 +51,26 @@ Rolldown's namespace objects have non-configurable getters; Vite's SSR runner ma
 4. Vitest's `resolve` RPC applies `resolve.alias` for a bundled environment: Vite runs the alias as a native Rolldown
    plugin there, which the JS plugin container skips, so `vi.mock('#nuxt-compat/flags')` registered the raw specifier.
 5. `vi.importActual`/`importMock` of an external not loaded yet, or a builtin named without `node:`.
+
+## Rerun on the fix build (t8)
+
+Rolldown: cabdc773 + patches 0001–0005 (= Dunqing/rolldown feat/dev-module-runner a2d652a8), release binding.
+Vitest side: A's last-resort external resolveId, absolute `vi.mock` paths and externalErrors handling (e6e59411b),
+ported to `scripts/`. Log: `trial/t8-N.log`.
+
+N: 18 failed, 308 passed, 1 skipped (327); 104 tests failed, 4791 passed (4910, as C).
+
+- A (unresolvable mocked modules): 10 of 12 clear. Left (2): nuxt prerender-plugin, use-cookie-streaming. A mocked
+  module's original (`src/app/composables/ssr.ts`) imports `#build/fetch`; Vite's package-`imports` resolver _throws_
+  `Missing "#build/fetch" specifier in "nuxt" package` instead of returning null, so the last-resort resolveId never runs.
+- B (non-literal `import()` is native): 13 = the 11 above + nitro-server nitro-config and public-assets. Both load
+  `@nuxt/nitro-server` through nuxt's `loadServerBuilder` (`import(pathToFileURL(resolved).href)`), so the code under
+  test is a native instance: the test's `vi.spyOn(nitroBuildDiagnostics, …)` and its `@nuxt/kit/internal` mock never
+  reach it.
+- C (`vi.spyOn` on a namespace): 3, unchanged.
+- D: none left. error-handler and perf were bugs in the Vitest-side port, now fixed:
+  - error-handler: `importOriginal` in one mock factory ran the actual module's dependencies before a later mock in the
+    same `beforeRun` batch existed, so `renderer-config.ts` ran unmocked and its mock was skipped. `actual()` now
+    creates the mocks of the subgraph it runs first (Vitest's mocker checks mocks on every request).
+  - perf: `vi.resetModules()` + `vi.doMock('node:async_hooks')`: `reset()` kept externals registered, so the doMock
+    never applied. `reset()` now re-registers externals on next use (the loaded namespaces stay).
