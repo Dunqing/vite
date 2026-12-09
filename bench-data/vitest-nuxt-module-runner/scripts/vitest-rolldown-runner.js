@@ -41,16 +41,28 @@ async function rolldownImportFile(testRunner, filepath, source) {
     async beforeRun(ids) {
       if (!mocker) return
       await mocker.resolveMocks()
-      for (const id of new Set([
-        ...ids,
-        ...this.externals.keys(),
-        ...this.externalErrors.keys(),
-      ])) {
+      // Mocks are created where the module is first needed, as with Vitest's mocker: the modules about
+      // to run and the externals their payloads load (`loadExternal`), not every external this runner
+      // knows. An external that only `import()` reaches gets its mock at that import
+      // (`importExternal` → `beforeRun([id])`), so a factory that throws, throws there.
+      const staticExternals = new Set(this.loadedExternals)
+      this.loadedExternals.clear()
+      // and the externals they import statically (no payload when their factories are held already)
+      for (const id of ids)
+        for (const dep of this.staticImports.get(id)?.edges ?? [])
+          if (this.isExternal(dep)) staticExternals.add(dep)
+      for (const id of new Set([...ids, ...staticExternals])) {
         if (this.moduleCache.has(id) || this.creating.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
         if (mock) await this.prepareMock(id, mock)
         else this.mocked.delete(id)
       }
+    }
+    // externals that payloads loaded since the last `beforeRun`
+    loadedExternals = new Set()
+    loadExternal(id) {
+      this.loadedExternals.add(id)
+      return super.loadExternal(id)
     }
     // ids whose mock is being created (its factory may import modules that reach it again)
     creating = new Set()
@@ -124,6 +136,16 @@ async function rolldownImportFile(testRunner, filepath, source) {
         return this.loadExports(id)
       }
       return super.initModule(id)
+    }
+    // From bench-data/vitest-rolldown-module-runner/scripts/vitest-rolldown-runner.js (bce55a19):
+    // externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
+    // (`deps.interopDefault`) unwraps `exports.__esModule` + `exports.default`. Vite's own runner
+    // does no such interop, so Rolldown's runner does not either.
+    importNative(id) {
+      const evaluator = testRunner.moduleRunner.evaluator
+      if (!evaluator?.runExternalModule || !nodePath.isAbsolute(id))
+        return super.importNative(id)
+      return evaluator.runExternalModule(id)
     }
     reset() {
       super.reset()
