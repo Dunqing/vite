@@ -34,7 +34,7 @@ Measured 2026-12-09, 5 rounds (r1-r5) after a discarded warm-up, five sides rota
 | warm  | A2   | 3.47 (3.27-3.87)      | 99.3         | 44.4           | 12.5               |
 | warm  | B    | 3.36 (3.02-3.86)      | 94.7         | 26.8           | 26.2               |
 | warm  | C    | 3.49 (3.29-3.64)      | 99.1         | 28.0           | 26.1               |
-| warm  | D    | 3.30 (3.13-3.54)      | 90.0         | 26.2           | 26.2               |
+| warm  | D    | 3.30 (3.13-3.54)      | 90.0         | 26.2           | 24.8               |
 
 Paired differences (mean of r1-r5; per-round values in `runs/{cold,warm}/pairs.txt`), against the A/A spread:
 
