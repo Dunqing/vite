@@ -39,6 +39,40 @@ const plugins = [
     },
   },
   {
+    // Vite's resolver throws for a package import (`#x`) that is missing from the package's
+    // "imports", instead of returning null, so the last resort below never sees it. Ask the other
+    // resolvers here and leave such an import to the runtime too: it fails only if it runs
+    // unmocked (a module only its mock replaces, like nuxt's `#build/*`).
+    name: 'vitest-rolldown:throwing-package-imports-to-runtime',
+    enforce: 'pre',
+    applyToEnvironment: (env) => env.name === 'ssr',
+    async resolveId(id, importer, options) {
+      if (!importer || id[0] !== '#') return
+      try {
+        const resolved = await this.resolve(id, importer, {
+          skipSelf: true,
+          kind: options?.kind,
+          isEntry: options?.isEntry,
+          attributes: options?.attributes,
+          custom: options?.custom,
+        })
+        if (resolved) return resolved
+      } catch (error) {
+        // Only "not in the package's imports"; a broken mapping or a plugin error still fails the
+        // build. Rolldown wraps an error thrown in `this.resolve`: the resolver's is the cause.
+        const cause = error?.cause ?? error
+        if (
+          cause?.code !== 'ERR_PACKAGE_IMPORT_NOT_DEFINED' &&
+          !/^Missing "#[^"]*" specifier in "[^"]*" package/.test(
+            String(cause?.message),
+          )
+        )
+          throw error
+      }
+      return { id, external: true }
+    },
+  },
+  {
     // Last resort: an import that nothing resolves is left to the runtime, so a test can mock a module
     // that does not exist (a virtual module of the app). Rolldown's ModuleRunner throws the load error
     // only if the module runs unmocked.
