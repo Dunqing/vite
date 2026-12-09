@@ -3,11 +3,13 @@ packages/kit/test/app-config.test.ts
 packages/kit/test/async-nuxt-storage.test.ts
 packages/kit/test/build-report.test.ts
 packages/kit/test/build.test.ts
+packages/kit/test/components.test.ts
 packages/kit/test/constants.test.ts
 packages/kit/test/dependency.test.ts
 packages/kit/test/diagnostics-reporter.test.ts
 packages/kit/test/diagnostics.test.ts
 packages/kit/test/generate-types.test.ts
+packages/kit/test/ignore.test.ts
 packages/kit/test/jiti.test.ts
 packages/kit/test/load-nuxt-config.test.ts
 packages/kit/test/load-nuxt.test.ts
@@ -24,6 +26,7 @@ packages/kit/test/renderer.test.ts
 packages/kit/test/resolve.test.ts
 packages/kit/test/route-rules.test.ts
 packages/kit/test/runtime-config-schema.test.ts
+packages/kit/test/runtime-config.test.ts
 packages/kit/test/server-build.test.ts
 packages/kit/test/spa-loading-template.test.ts
 packages/kit/test/templates.test.ts
@@ -33,12 +36,14 @@ packages/kit/test/url-pattern.test.ts
 packages/kit/test/utils.test.ts
 packages/kit/test/watch.fs.test.ts
 packages/kit/test/watch.test.ts
+packages/nitro-server/test/auto-imports.test.ts
 packages/nitro-server/test/base-url.test.ts
 packages/nitro-server/test/cache-compat.test.ts
 packages/nitro-server/test/cache-driver.test.ts
 packages/nitro-server/test/cache.test.ts
 packages/nitro-server/test/cached-handler-cache-control.test.ts
 packages/nitro-server/test/cached-handler-integrity.test.ts
+packages/nitro-server/test/compat.test.ts
 packages/nitro-server/test/dev-errors-plugin.test.ts
 packages/nitro-server/test/dev-hooks-plugin.test.ts
 packages/nitro-server/test/dev-request.test.ts
@@ -57,11 +62,14 @@ packages/nitro-server/test/host.test.ts
 packages/nitro-server/test/island-head.test.ts
 packages/nitro-server/test/island-prerender.test.ts
 packages/nitro-server/test/island-props.test.ts
+packages/nitro-server/test/legacy-storage.test.ts
 packages/nitro-server/test/legacy.test.ts
+packages/nitro-server/test/nitro-config.test.ts
 packages/nitro-server/test/nitro-types.spec.ts
 packages/nitro-server/test/nitro-v2-compat.test.ts
 packages/nitro-server/test/nitro-v2-types.test.ts
 packages/nitro-server/test/prerender.test.ts
+packages/nitro-server/test/public-assets.test.ts
 packages/nitro-server/test/registrations.test.ts
 packages/nitro-server/test/render-response.test.ts
 packages/nitro-server/test/renderer-options.test.ts
@@ -71,6 +79,7 @@ packages/nitro-server/test/route-rules-encoded-slash.test.ts
 packages/nitro-server/test/route-rules.test.ts
 packages/nitro-server/test/runtime-config.test.ts
 packages/nitro-server/test/scan-suffixes.test.ts
+packages/nitro-server/test/server.test.ts
 packages/nitro-server/test/sourcemap.test.ts
 packages/nitro-server/test/ssr-reuse.test.ts
 packages/nitro-server/test/unhead.test.ts
@@ -84,8 +93,10 @@ packages/nuxt/test/app-utils.test.ts
 packages/nuxt/test/app.test.ts
 packages/nuxt/test/auto-imports.test.ts
 packages/nuxt/test/builder-load.test.ts
+packages/nuxt/test/builder.test.ts
 packages/nuxt/test/builtin-module-options.test.ts
 packages/nuxt/test/bundled-vue.test.ts
+packages/nuxt/test/cache.test.ts
 packages/nuxt/test/chunk-reload-crawler.test.ts
 packages/nuxt/test/client-head.test.ts
 packages/nuxt/test/close-retention.test.ts
@@ -133,7 +144,7 @@ packages/nuxt/test/keyed-functions.test.ts
 packages/nuxt/test/layer-aliasing.test.ts
 packages/nuxt/test/lazy-hydrated-component.test.ts
 packages/nuxt/test/lazy-hydration-macro-transform.test.ts
-packages/nuxt/test/load-nuxt.test.ts
+packages/nuxt/test/manifest.test.ts
 packages/nuxt/test/module-id-utils.test.ts
 packages/nuxt/test/modules.test.ts
 packages/nuxt/test/naming.test.ts
@@ -161,6 +172,7 @@ packages/nuxt/test/plugin-utils.test.ts
 packages/nuxt/test/prefetch-scheduler.test.ts
 packages/nuxt/test/prefetch-util.test.ts
 packages/nuxt/test/prehydrate.test.ts
+packages/nuxt/test/prerender-plugin.test.ts
 packages/nuxt/test/proxy.test.ts
 packages/nuxt/test/public-assets.test.ts
 packages/nuxt/test/remove-server-head-composables.test.ts
@@ -191,6 +203,7 @@ packages/nuxt/test/server-app-config.test.ts
 packages/nuxt/test/server-cors.test.ts
 packages/nuxt/test/server-fetch.test.ts
 packages/nuxt/test/server-hooks.test.ts
+packages/nuxt/test/server-parity.test.ts
 packages/nuxt/test/server-routes.test.ts
 packages/nuxt/test/server-secret.test.ts
 packages/nuxt/test/server-session.test.ts
@@ -210,6 +223,7 @@ packages/nuxt/test/unhead-client-eager.test.ts
 packages/nuxt/test/unhead-imports.test.ts
 packages/nuxt/test/unique-by.test.ts
 packages/nuxt/test/update-runtime-config.test.ts
+packages/nuxt/test/use-cookie-streaming.test.ts
 packages/nuxt/test/utils.test.ts
 packages/nuxt/test/vfor.test.ts
 packages/nuxt/test/virtual.test.ts
@@ -230,6 +244,7 @@ packages/schema/test/nitro-types.test.ts
 packages/schema/test/options-types.test.ts
 packages/schema/test/public-types.test.ts
 packages/schema/test/server-types.test.ts
+packages/ui-templates/test/templates.test.ts
 packages/vite-server/test/base-url.test.ts
 packages/vite-server/test/build-environments.test.ts
 packages/vite-server/test/dev-error-access.test.ts

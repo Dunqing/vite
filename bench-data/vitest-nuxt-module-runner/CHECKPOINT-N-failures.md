@@ -74,3 +74,28 @@ N: 18 failed, 308 passed, 1 skipped (327); 104 tests failed, 4791 passed (4910, 
     creates the mocks of the subgraph it runs first (Vitest's mocker checks mocks on every request).
   - perf: `vi.resetModules()` + `vi.doMock('node:async_hooks')`: `reset()` kept externals registered, so the doMock
     never applied. `reset()` now re-registers externals on next use (the loaded namespaces stay).
+
+## Rerun on worker C's fixes (t9)
+
+Rolldown: cabdc773 + patches 0001–0007 (0006/0007 = Dunqing/rolldown 7e4841c1 and 7003419a, runtime identical to
+2f5fd8a7), release binding. Vitest side: + `rolldownRunnerResolve` / `resolveDynamicImport` (f94ee142c), A's
+throwing-package-imports plugin (cb6c2caf9), and N's `external` now inlines non-JS files under node_modules as
+Vitest's classic externalization does (only `.js/.mjs/.cjs/.node/.wasm` stay external). Log: `trial/t9-N.log`.
+
+N: 3 failed, 323 passed, 1 skipped (327); 6 tests failed, 4894 passed (4910).
+
+- kit/internal-esm (2 tests): `vi.doMock(parser, () => { throw … })`. The runner subclass creates the mocks of all
+  known externals eagerly in `beforeRun` when `exports.ts` is imported, so the throwing factory runs there, outside the
+  `try { await import(parser) }` that handles it. Classic Vitest runs the factory only at that `import()`.
+  (Vitest-side integration: eager mock creation for externals.)
+- kit/module "loads cjs-interop-module": a CJS module with `exports.__esModule = true; exports.default = fn` loaded with
+  `import(src)` as an external. The runner hands out Node's namespace (`default` = the whole `module.exports`), while
+  classic Vitest's external interop (`interopDefault`) unwraps `__esModule` defaults. (Runner/integration: no Vitest
+  interop on externals.)
+- nuxt/load-nuxt "profiles CLI startup and config loading": config load measured 9 ms, the test's `nuxt.config.ts`
+  awaits 50 ms at top level. `ModuleRunner#dynamicImport` returns `requestLazy(...)` without awaiting
+  `this.evaluating.get(id)` (which `import(file)` does), so a computed `import()` of a module with top-level await
+  likely resolves before its body finishes. (Likely in 0006; not verified with a reduced case.)
+
+Timed set for the rounds: `scripts/timed-files.txt`, 323 files = 327 minus these 3 and the skipped
+`packages/nuxt/test/vapor-slot.test.ts` (`describe.skipIf`, skipped on every side).
