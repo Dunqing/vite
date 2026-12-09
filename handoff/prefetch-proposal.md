@@ -38,14 +38,32 @@ Written 2026-12-09 by the coordinator session that ran the benchmarks (session_0
 - Nested `pnpm` inside pnpm 12 scripts fails ("Exec format error") in the cloud container; call `node_modules/.bin/*` directly (e.g. `build-types-roll`, `build-types-check`).
 - Vitest 4.1 drops `staticImports` in `getCachedResult` and the fs-cache metadata; the passthrough patch is in `bench-data/vitest-prefetch/*/scripts/`. Vitest 5.1.2 still defaults `fsModuleCache` to false.
 
-## Vitest rerun (2026-12-09, not started)
+## Gotchas (dated 2026-12-09)
 
-The user asked to rerun the Vitest benchmarks on 435ab59, one worker session per project, on the Sonnet model. Session session_018ogydarkrXaFvQ7yVdEoPN couldn't start them (session depth limit 8). Briefs are in `handoff/briefs/vitest-rerun-*.md` (svelte.dev, which also measures the limit's cost on the dev server; vinext; elk; react-router; tanstack). A coordinator started from the app creates one session per brief with model `sonnet`, source Dunqing/vite at this branch, the brief's title, and `{COORDINATOR_SESSION_ID}` replaced by its own id. Workers push to `wip/vitest-prefetch-final-<project>`. When they report, update the Vitest table in `handoff/drafts/issue-prefetch.md` and drop its "These Vitest runs were done before I added the limit of 64" sentence.
+- Worker sessions start with git config naming Claude; three of five workers pushed commits as Claude before a reminder. Rewriting them needed a force-push that the auto-mode check refused in two workers; the user approved it in each worker's session.
+- svelte.dev's dev server returns 500 unless `donors.{js,jpg}` are copied to `contributors.{js,jpg}`; it also needs Node 24 (the container has 22).
+- The Vitest fetch-timing patch takes two arguments (the vitest dir and the @vitest/runner dir).
 
-`handoff/drafts/issue-prefetch.md` is the current issue text (simple English, linked project names, reviewed against the data). Not posted.
+## Vitest rerun on 435ab59 (2026-12-09, done)
+
+Coordinator session_018ogyda5U4UsKe3Ro43LZRg ("👑 vite prefetch proposal (r2)") ran one Sonnet worker per brief. Numbers are worker-reported; branches and commit identities were checked. Each container differs, so compare only within a branch. `handoff/drafts/issue-prefetch.md` already carries these results (fb8e4a5).
+
+| Suite                           | main   | B−A                                               | Branch @ SHA                                     |
+| ------------------------------- | ------ | ------------------------------------------------- | ------------------------------------------------ |
+| vinext integration, cold / warm | 82.2 s | −16.6% / −15.1%, all rounds beyond A/A            | wip/vitest-prefetch-final-vinext @ 42237fa       |
+| svelte.dev, cache off / warm    | 8.82 s | −16% (5/5 beyond A/A) / −10% (not established)    | wip/vitest-prefetch-final-svelte.dev @ 4017de7   |
+| elk, cold / warm                | 7.95 s | −11.8% (4/5 beyond A/A) / −5.9% (not established) | wip/vitest-prefetch-final-elk @ 77c673b          |
+| vinext unit, cold               | 24.9 s | −3.5%, 3/5 rounds inside A/A                      | (vinext branch)                                  |
+| react-router-website            | 3.4 s  | within noise                                      | wip/vitest-prefetch-final-react-router @ d521e9e |
+| tanstack.com chat               | 36.3 s | −0.3%, within noise                               | wip/vitest-prefetch-final-tanstack @ fbdc3a9     |
+
+- Limit of 64 on the svelte.dev dev server (cold `/`, 10 rounds): 435ab59 3,514 ms vs 7dff772 3,407 ms (+3%), beyond the main/main spread in only 2 of 10 rounds; main 4,856 ms. Data in the svelte.dev branch.
+- react-router comparison (`compare/` in its branch): 7dff772 and 435ab59 without the pre-transform skip are both within A/A of 435ab59. Vitest sets `preTransformRequests: false` itself, so the skip is a no-op under Vitest (worker-reported, not checked in Vitest's source); max in-flight prefetches was 16, so the limit is never reached. The earlier −11.3 ms/file gain was noise.
+- vinext integration: main was rarely in its fast mode this time (4 of 24 runs under 76 s); every B run took 54–71 s.
+- Open: the earlier vinext README doesn't describe the @cloudflare/vite-plugin module-runner swap; the rerun applied it to all sides. The earlier integration numbers were similar (−15.7 s), so it likely had it.
+- The issue draft's sentence "each svelte.dev test file spends about 1.4 s loading modules and only 60 ms running tests" is from the earlier, slower container (the rerun measured about 1.0 s load per file on main); left unchanged.
 
 ## Next steps
 
 1. Wait for the team's reply on Discord. If positive, open the issue from `handoff/drafts/issue-prefetch.md` (user confirms the exact text first; no agent posting without that).
-2. Before the issue (the user asked for it): run the Vitest rerun above. Then update the Vitest table and the "Limit of 64" line in `handoff/drafts/issue-prefetch.md`, show the user the changed lines, and archive the workers once they have reported and are idle.
-3. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}.
+2. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}, wip/vitest-prefetch-final-{tanstack,vinext,react-router,elk,svelte.dev}.
