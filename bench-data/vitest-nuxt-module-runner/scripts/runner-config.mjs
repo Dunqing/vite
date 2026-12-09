@@ -128,6 +128,9 @@ export function runner(base, root, include, setupFiles = []) {
     builtins.has(id) ||
     (isResolved &&
       id.includes('/node_modules/') &&
+      // like Vitest's classic externalization: only files Node can load as they are (no .ts,
+      // assets or queries, which Vitest inlines)
+      /\.(m?js|cjs|node|wasm)$/.test(id) &&
       !/\/node_modules\/(svelte|@sveltejs\/[^/]+)\//.test(id))
   base.plugins = [...(base.plugins ?? []), ...plugins]
   const ssr = ((base.environments ??= {}).ssr ??= {})

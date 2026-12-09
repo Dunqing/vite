@@ -1,6 +1,6 @@
 // Vitest 5.1.x (ported from patch-vitest4-rolldown-module-runner.mjs): import test files through Rolldown's ModuleRunner (rolldown/experimental/module-runner)
 // when VITEST_ROLLDOWN_MODULE_RUNNER=1. ROLLDOWN_MODULE_RUNNER_PATH points at experimental-module-runner.mjs.
-// 1. server RPC: rolldownRunnerFetch / rolldownRunnerDelivered on the environment's bundled dev engine
+// 1. server RPC: rolldownRunnerFetch / rolldownRunnerDelivered / rolldownRunnerResolve on the environment's bundled dev engine
 // 2. TestRunner.importFile: files of the bundled environment (ssr) go through a ModuleRunner per test file,
 //    setup files included (they run in the runner of the test file they set up); other environments stay classic
 // 3. vi.resetModules also resets that runner
@@ -44,6 +44,9 @@ const edits = [
 \t\t},
 \t\tasync rolldownRunnerDelivered(environmentName, filename) { /*rmr4*/
 \t\t\tawait (await rolldownEngine(environmentName)).notifyPayloadDelivered(filename);
+\t\t},
+\t\tasync rolldownRunnerResolve(environmentName, specifier, importer) { /*rmr4*/
+\t\t\treturn (await rolldownEngine(environmentName)).resolveDynamicImport(specifier, importer);
 \t\t},
 \t\tasync fetch(url, importer, environmentName, options, otelCarrier) {`,
   ],
