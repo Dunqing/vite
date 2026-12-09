@@ -36,13 +36,13 @@ Vitest 4.1, time for the whole test suite (mean of 5 rounds). Vitest needs a 6-l
 | [react-router-website](https://github.com/remix-run/react-router-website)                                                 | 15         | 3.4 s  | within noise  |
 | [tanstack.com](https://github.com/TanStack/tanstack.com) chat                                                             | 238        | 36.3 s | no change     |
 
-Suites that load more code per test file gain more. For example, each svelte.dev test file spends about 1.4 s loading modules and only 60 ms running tests. The tanstack.com chat suite loads only about 11 modules per file, so there is little to speed up. On vinext integration, main took under 76 s in only 4 of 24 runs (fastest 62 s), and every prefetch run took 54–71 s. Test results were the same in every run.
+Suites that load more code per test file gain more. For example, each svelte.dev test file spends about 1 s loading modules, much more than it spends running tests. The tanstack.com chat suite loads only about 11 modules per file, so there is little to speed up. On vinext integration, main took under 76 s in only 4 of 24 runs (fastest 62 s), and every prefetch run took 54–71 s. Test results were the same in every run.
 
 Other details:
 
 - **Compatibility:** if the server doesn't send `staticImports`, the runner works as it does today. Older runners ignore the new field.
 - **Changed files:** a prefetched module is only used by the import that fetched it, or by imports that started before it was fetched. So an import never gets an old version of a module that changed after the import started. Dynamic imports are not prefetched.
-- **Limit of 64:** without a limit, one module with 3,453 imports sent about 3,500 requests at once, and workerd lost some of them. On the svelte.dev dev server (one of its modules has 1,244 imports), the limit made the first page request 3% slower over 10 rounds, which is within the noise between two runs of main.
+- **Limit of 64:** without a limit, one module with 3,453 imports sent about 3,500 requests at once, and workerd lost some of them. On the svelte.dev dev server (one of its modules has 1,244 imports), the first page request was 3% slower with the limit than without it over 10 rounds. That is within the noise between two runs of main.
 - **Pre-transform:** the runner sends `prefetch: true`. Then the environment turns off pre-transform, because the runner already fetches those imports. The browser environment, and runners that don't send the flag, still use pre-transform.
 - **Size:** the module runner bundle grows from 73 kB to 74 kB.
 
@@ -60,3 +60,5 @@ Questions:
 4. Should prefetch turn off pre-transform automatically, or should that be an option?
 
 Benchmark data and scripts: https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/bench-data
+
+Vitest data for the table above: [vinext](https://github.com/Dunqing/vite/tree/wip/vitest-prefetch-final-vinext), [svelte.dev](https://github.com/Dunqing/vite/tree/wip/vitest-prefetch-final-svelte.dev), [elk](https://github.com/Dunqing/vite/tree/wip/vitest-prefetch-final-elk), [react-router-website](https://github.com/Dunqing/vite/tree/wip/vitest-prefetch-final-react-router), [tanstack.com](https://github.com/Dunqing/vite/tree/wip/vitest-prefetch-final-tanstack)
