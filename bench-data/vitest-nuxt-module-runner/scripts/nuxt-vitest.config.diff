@@ -1,0 +1,22 @@
+diff --git a/vitest.config.ts b/vitest.config.ts
+index 7138dddf1..8c9c0093a 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -8,6 +8,8 @@ import codspeedPlugin from '@codspeed/vitest-plugin'
+ import type { NuxtConfig } from 'nuxt/schema'
+ import type { Plugin } from 'vite'
+ import { defu } from 'defu'
++// @ts-expect-error bench-only plugin
++import benchPlugin from '/home/user/w/scripts/bench-plugin.mjs'
+ 
+ // vitest evaluates `define` entries for `import.meta.*` once when the worker starts, so a value
+ // referencing a global no longer tracks changes made by a test. Replace the flags in source instead,
+@@ -268,7 +270,7 @@ export default defineConfig({
+         },
+       },
+       {
+-        plugins: [runtimeImportMeta({ dev: '(globalThis.__TEST_DEV__ ?? false)', server: '(globalThis.__TEST_SERVER__ ?? false)', test: '(globalThis.__TEST_TEST__ ?? false)', prerender: '(globalThis.__TEST_PRERENDER__ ?? false)', hot: '(globalThis.__TEST_HOT__ ?? undefined)' })],
++        plugins: [benchPlugin(), runtimeImportMeta({ dev: '(globalThis.__TEST_DEV__ ?? false)', server: '(globalThis.__TEST_SERVER__ ?? false)', test: '(globalThis.__TEST_TEST__ ?? false)', prerender: '(globalThis.__TEST_PRERENDER__ ?? false)', hot: '(globalThis.__TEST_HOT__ ?? undefined)' })],
+         resolve: {
+           alias: {
+             '#build/nuxt.config.mjs': resolve('./test/mocks/nuxt-config'),
