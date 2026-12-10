@@ -30,6 +30,11 @@ source map; the `absolute-mock-paths` rewrite is gone). Left: the 9 files below 
 runs on this harness (`scripts-pull/fixture.sh`): 10 files / 15 tests pass under N and C (a bad runner path fails all
 10 under N); `domock-cached.test.ts` is new (A).
 
+External rule fix (upstream-drafts worker, 2026-12-10, Rolldown `5c4ad564` release binding unchanged): scripts-pull
+`6c2de10f` decides whether a CommonJS file in node_modules is external with Vitest's own es-module-lexer instead of a
+line regex, which took `typescript.js` for ESM and bundled it. N on all three suites (`pull-lexer/`) fails exactly the
+same files as `pull-mock/final` (Vitest 8 of 225, Vite 4 of 86, vue 0 of 185), so the 9 N-only files are unchanged.
+
 `5c4ad564` (second compatibility worker, 2026-12-10): C was rerun on a freshly set up `/home/user/w` (same SHAs) and
 matches the earlier C exactly (Vitest 224/1, Vite 84/2, vue 185/0). Of the 26, these 5 now pass and nothing new fails:
 top-level-this (runner option `globalThisAsTopLevelThis`), reset-modules-imports (`import()` waits for pending TLA of its
