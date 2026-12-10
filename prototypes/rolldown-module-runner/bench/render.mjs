@@ -91,6 +91,14 @@ async function visit(f) {
   const t0 = performance.now()
   await engine.registerClient(c)
   const out = await engine.compileEntry(`${f}?rolldown-lazy=1`, c)
+  // DUMP=<dir>: write each payload (code and map) for a byte comparison between builds.
+  if (process.env.DUMP) {
+    fs.mkdirSync(process.env.DUMP, { recursive: true })
+    const n = `${String(cid).padStart(4, '0')}-${path.basename(f)}`
+    fs.writeFileSync(path.join(process.env.DUMP, `${n}.js`), out.code)
+    if (out.sourcemap)
+      fs.writeFileSync(path.join(process.env.DUMP, `${n}.map`), out.sourcemap)
+  }
   await engine.notifyPayloadDelivered(out.filename)
   const ms = performance.now() - t0
   await engine.removeClient(c)

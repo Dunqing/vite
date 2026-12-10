@@ -1,0 +1,42 @@
+From a0cb2b9c43be5d4a49929d5b15c6695752e95234 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 03:43:57 +0000
+Subject: [PATCH] perf(dev): clone module ASTs in parallel when rendering a
+ lazy chunk
+
+`compile_lazy_entry` cloned every carried module's AST into a new arena
+serially, then rendered the modules in parallel. The clone is a large
+part of the render: on a 53-module TypeScript graph with source maps it
+took about 2.7 ms of the 8.3 ms render. A module runner's fresh client
+pays the render for each payload, so a test file in Vitest pays it once
+per file.
+
+Clone each AST on the rayon thread that renders it. The rendered
+payloads are byte-identical.
+---
+ crates/rolldown/src/hmr/hmr_stage.rs | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index fd76e6116..85eba0177 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -859,11 +859,13 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+       .map(|&idx| {
+         let stamp =
+           stamp_table.render_time_stamp(self.module_table().modules[idx].stable_id().as_str());
+-        (idx, stamp, self.module_render_input(idx))
++        (idx, stamp)
+       })
+       .collect::<Vec<_>>()
+       .into_par_iter()
+-      .map(|(idx, stamp, render_input)| {
++      .map(|(idx, stamp)| {
++        // Clone the AST on the rayon thread, not serially before the parallel render.
++        let render_input = self.module_render_input(idx);
+         let (code, map) = self.render_module_code(render_input, stamp, true);
+         (idx, stamp, code, map)
+       })
+-- 
+2.43.0
+

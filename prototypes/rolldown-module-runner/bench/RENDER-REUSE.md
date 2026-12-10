@@ -98,3 +98,11 @@ It reads nothing about the client.
 - **Source maps on demand:** `sourcemap: false` saves 36% of render here (8.3 → 5.3 ms). It removes codegen mappings, the collapse and map output.
   - Sending maps only when a stack trace needs them needs a server API that renders a module's or payload's map later, plus a runner/RPC change. That is about the "lazy source maps" item in INVESTIGATION.md, a bit more on the Rolldown side.
   - Without the cache it saves about 6 ms per nuxt file. With the cache it would remove most of the remaining ~1.4 ms per payload left on a hit.
+
+## Landed: parallel clone (`0010`, `a0cb2b9c`)
+
+The user chose the parallel clone only. On `render.mjs` with `TRANSFORM=1` (103 entries, 53 modules each), the
+618 payloads of 3 rounds, code and maps, are byte-identical between `1f268ae3` and `a0cb2b9c`. Each is a release
+binding, selected with `NAPI_RS_NATIVE_LIBRARY_PATH`. Whole `compileEntry` per repeat visit by a fresh client
+(JS-side, rounds 1–2), 5 interleaved pairs: `1f268ae3` 11.00–11.80 ms (mean 11.26), `a0cb2b9c` 8.30–8.95 ms
+(mean 8.68), −23%. The new build is faster in every pair (`parallel-clone-timing.txt`).
