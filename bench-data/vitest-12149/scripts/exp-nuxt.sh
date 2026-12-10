@@ -21,7 +21,7 @@ run() { # variant rep
   local tag=$v-$rep log=$out/$v-$rep.log s=$(date +%s%N)
   (cd $W/app && PATH=/opt/node$nodev/bin:$W/tools/node_modules/.bin:$PATH VITEST_ROLLDOWN_MODULE_RUNNER=$rr \
     BENCH_STATS=$out/$tag.stats.json PHASE_OUT=$out/$tag.phase.json \
-    env ${nocc:+NODE_DISABLE_COMPILE_CACHE=1} timeout 1200 ./node_modules/.bin/vitest run $cfg --project unit --maxWorkers=4 $cache $filters \
+    env ${nocc:+NODE_DISABLE_COMPILE_CACHE=1} timeout 1200 ./node_modules/.bin/vitest run $cfg --project unit --maxWorkers=4 $cache $EXTRA_ARGS $filters \
     --reporter=dot --reporter=$S/phase.mjs > $log 2>&1)
   local rc=$? ms=$(( ($(date +%s%N)-s)/1000000 ))
   local files=$(sed 's/\x1b\[[0-9;]*m//g' $log | grep -E '^ +Test Files ' | tail -1 | sed 's/^ *Test Files *//')
