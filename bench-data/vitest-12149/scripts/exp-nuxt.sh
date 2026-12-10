@@ -2,6 +2,7 @@
 # Usage: OUT=<dir> REPS=<n> bash exp-nuxt.sh <variant>...   variant = <side>-<node>-<vitest>[-<extra>]
 #   side: C | C2 (same as C, A/A) | N | V;  node: 22 | 24;  vitest: 12149 (the #12149 build) | 512 (the app's npm Vitest 5.1.2, C only)
 #   extra: prescan (RMR_PRESCAN=$PRESCAN_LIST, N only: patch-vitest-prescan.mjs) | cache (drop --no-fsModuleCache) | nocc (NODE_DISABLE_COMPILE_CACHE=1: Vitest 5.2 then leaves Node's compile cache off)
+# LOCK=1 sets ROLLDOWN_DEV_LOCK_TIMING=<out>/<variant>-<rep>.lock.jsonl (Rolldown lock-timing build).
 # PROFILE=1 records N's runner phases (RMR_PROFILE) in <out>/<variant>-<rep>.prof/.
 # Variants run interleaved, REPS times. Links: Vite M, rolldown = /home/user/rolldown (checked before each run).
 W=/home/user/w; S=$W/scripts; out=${OUT:-$W/out/exp}; mkdir -p $out
@@ -23,6 +24,7 @@ run() { # variant rep
   [ -n "$nocc" ] && envs+=(NODE_DISABLE_COMPILE_CACHE=1)
   [ "$extra" = prescan ] && envs+=(RMR_PRESCAN=$PRESCAN_LIST RMR_PRESCAN_OUT=$out/$tag.prescan.json)
   [ -n "$PROFILE" ] && [ $side = N ] && { mkdir -p $out/$tag.prof; envs+=(RMR_PROFILE=$out/$tag.prof); }
+  [ -n "$LOCK" ] && envs+=(ROLLDOWN_DEV_LOCK_TIMING=$out/$tag.lock.jsonl)
   (cd $W/app && PATH=/opt/node$nodev/bin:$W/tools/node_modules/.bin:$PATH VITEST_ROLLDOWN_MODULE_RUNNER=$rr \
     BENCH_STATS=$out/$tag.stats.json PHASE_OUT=$out/$tag.phase.json \
     env "${envs[@]}" timeout 1200 ./node_modules/.bin/vitest run $cfg --project unit --maxWorkers=4 $cache $EXTRA_ARGS $filters \
