@@ -6,6 +6,7 @@ Drafts for review. Nothing here is posted.
 | -------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [rolldown.md](rolldown.md) | rolldown/rolldown | Issue first, then a PR stack. Rolldown's contribution guide asks for an issue before a PR for new features and public APIs, and asks for AI usage to be disclosed.                                                                  |
 | [vitest.md](vitest.md)     | vitest-dev/vitest | Issue (feature request) first. The Vitest side is a patch on built dist and overlaps #12149. Vitest's AI policy requires issue and PR text in the author's own voice, so this file is an outline to write up, not paste-ready text. |
+| [vite-tdz.md](vite-tdz.md) | vitejs/vite       | Later, the user's proposal: remove the SSR transform's `undefined` fallback for uninitialized exports, then the runner's `uninitializedExportsAsUndefined`. Outline (Vite's AI policy also asks for the author's own words).        |
 | [perf/](perf/)             | both              | Timing data behind every number in the drafts.                                                                                                                                                                                      |
 
 Code: Dunqing/rolldown `feat/dev-module-runner` = `5c4ad564`, 13 commits on rolldown/rolldown main `8f03933d` (v1.5.0).

@@ -42,6 +42,10 @@ prototyped in `bench-data/vitest-compat/scripts-pull/` (a patch on Vitest's buil
 7. Runner options Vitest turns on for drop-in compatibility: `commonJsGlobalsInEsm`,
    `uninitializedExportsAsUndefined`, `globalThisAsTopLevelThis`; `import.meta.vitest` for the test file;
    `import.meta.resolve` through Vite's `createNodeImportMeta`.
+   `uninitializedExportsAsUndefined` is a temporary shim for Vite's try/catch around SSR export getters
+   (vitejs/vite#19959, added for Vitest users after #18983, with "We'll revisit whether we should remove `try/catch`").
+   Later proposal (the user's, not in this issue's ask): remove that fallback in Vite, then the runner option; see
+   `vite-tdz.md`.
 
 As a real Vitest change, items 1–4 and 7 are small; 5 is the bulk (the harness subclass is ~400 lines) and today
 depends on runtime internals (`moduleCache`, `lazyRequests`, `factories`). See "Before a Vitest PR" below.

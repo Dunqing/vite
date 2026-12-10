@@ -41,7 +41,9 @@ differ from Node; Vitest turns all three on:
 
 - `commonJsGlobalsInEsm`: ES modules get `require`, `__filename` and `__dirname`.
 - `uninitializedExportsAsUndefined`: reading an export before its declaration ran (an import cycle) gives `undefined`
-  instead of a `ReferenceError`, as Vite's export getters do.
+  instead of a `ReferenceError`, as Vite's export getters do. This one is a temporary compatibility shim: the default
+  (throwing) is native ESM and what vitejs/vite#18983 intended; Vite added its try/catch in vitejs/vite#19959 for
+  Vitest users and said it would revisit removing it. The plan is to remove Vite's fallback, then this option.
 - `globalThisAsTopLevelThis`: top-level `this` is `globalThis`, not `undefined`.
 
 The factory text is the same either way; the runner decides at run time.
