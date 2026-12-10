@@ -2,6 +2,7 @@
 # Usage: OUT=<dir> REPS=<n> bash exp-nuxt.sh <variant>...   variant = <side>-<node>-<vitest>[-<extra>]
 #   side: C | C2 (same as C, A/A) | N | V;  node: 22 | 24;  vitest: 12149 (the #12149 build) | 512 (the app's npm Vitest 5.1.2, C only)
 #   extra: prescan (RMR_PRESCAN=$PRESCAN_LIST, N only: patch-vitest-prescan.mjs) | cache (drop --no-fsModuleCache) | nocc (NODE_DISABLE_COMPILE_CACHE=1: Vitest 5.2 then leaves Node's compile cache off)
+# BINDING=<name> or variant extra rd<name>: copy $W/out/bindings/<name>.node into Rolldown's dist before the run.
 # LOCK=1 sets ROLLDOWN_DEV_LOCK_TIMING=<out>/<variant>-<rep>.lock.jsonl (Rolldown lock-timing build).
 # PROFILE=1 records N's runner phases (RMR_PROFILE) in <out>/<variant>-<rep>.prof/.
 # Variants run interleaved, REPS times. Links: Vite M, rolldown = /home/user/rolldown (checked before each run).
@@ -15,6 +16,13 @@ run() { # variant rep
   local v=$1 rep=$2; IFS=- read -r side nodev vt extra <<< "$v"
   if [ $vt = 512 ]; then ln -sfn "$VT_DIR.orig" "$VT_DIR"; else ln -sfn $W/vitest/packages/vitest "$VT_DIR"; fi
   [ "$(readlink -f $VITE_DIR/node_modules/rolldown)" = /home/user/rolldown/packages/rolldown ] || { echo VERIFY-FAIL rolldown; exit 3; }
+  # extra rd<name>: Rolldown's binding is $W/out/bindings/<name>.node for this run (other variants: $BINDING if set)
+  local bind=""; case "$extra" in rd*) bind=${extra#rd} ;; *) bind=$BINDING ;; esac
+  if [ -n "$bind" ]; then
+    local bsrc=$W/out/bindings/$bind.node bdst=/home/user/rolldown/packages/rolldown/dist/rolldown-binding.linux-x64-gnu.node
+    cmp -s $bsrc $bdst || cp $bsrc $bdst
+    cmp -s $bsrc $bdst || { echo VERIFY-FAIL binding $bind; exit 3; }
+  fi
   local cfg="" rr=0 cache="--no-fsModuleCache"
   [ $side = V ] && cfg="--config vitest.lazy.config.mts"
   [ $side = N ] && { cfg="--config vitest.runner.config.mts"; rr=1; }
@@ -32,7 +40,7 @@ run() { # variant rep
   local rc=$? ms=$(( ($(date +%s%N)-s)/1000000 ))
   local files=$(sed 's/\x1b\[[0-9;]*m//g' $log | grep -E '^ +Test Files ' | tail -1 | sed 's/^ *Test Files *//')
   local nv=$(cd $W/app && /opt/node$nodev/bin/node -v) vv=$(node -p "require('$W/app/node_modules/vitest/package.json').version")
-  echo "{\"variant\":\"$v\",\"rep\":$rep,\"node\":\"$nv\",\"vitest\":\"$vv\",\"exit\":$rc,\"wallMs\":$ms,\"files\":\"$files\"}" | tee -a $out/results.jsonl
+  echo "{\"variant\":\"$v\",\"rep\":$rep,\"binding\":\"$bind\",\"node\":\"$nv\",\"vitest\":\"$vv\",\"exit\":$rc,\"wallMs\":$ms,\"files\":\"$files\"}" | tee -a $out/results.jsonl
 }
 for rep in $(seq 1 ${REPS:-3}); do for v in "$@"; do run $v $rep; done; done
 ln -sfn $W/vitest/packages/vitest "$VT_DIR"
