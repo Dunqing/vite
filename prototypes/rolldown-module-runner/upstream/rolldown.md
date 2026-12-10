@@ -61,7 +61,8 @@ warm-up plus 5 rotated rounds; an A/A pair (classic against itself) gives the no
 
 On svelte.dev, wall time falls from 8.5 to 6.3 s. On nuxt, whose test files load small graphs, wall time does not
 change beyond noise, and `lazyImports` is slightly ahead of the runner (not settled). Test results are identical on
-every side. Data and setup: `perf/` in the prototype branch.
+every side. Data and setup:
+[perf/](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf).
 
 Compatibility, on Vitest's own unit tests, Vite's unit tests and vuejs/core, with Vitest running test files through
 the runner: 9 test files fail that pass on Vitest's classic runner (down from 97 before the compatibility work), and
@@ -94,3 +95,8 @@ none of them are mocks:
 Design notes: `internal-docs/module-runner/design.md`. Tests: `packages/rolldown/tests/dev/dev-module-runner.test.ts`
 (one payload per graph, externals, `import.meta`, `reset()`, a mocking subclass, edits through forwarded pushes, the
 entry gate, TLA). Rust HMR, lazy and dev-mode tests, and the Node suites pass.
+
+Code: [Dunqing/rolldown `feat/dev-module-runner`](https://github.com/Dunqing/rolldown/tree/feat/dev-module-runner), 13
+commits on main.
+
+AI disclosure: written with Claude Code (Claude Opus 5.5; reasoning effort not recorded).
