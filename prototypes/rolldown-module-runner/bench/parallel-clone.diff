@@ -1,0 +1,18 @@
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -859,11 +859,13 @@
+       .map(|&idx| {
+         let stamp =
+           stamp_table.render_time_stamp(self.module_table().modules[idx].stable_id().as_str());
+-        (idx, stamp, self.module_render_input(idx))
++        (idx, stamp)
+       })
+       .collect::<Vec<_>>()
+       .into_par_iter()
+-      .map(|(idx, stamp, render_input)| {
++      .map(|(idx, stamp)| {
++        // Clone the AST on the rayon thread, not serially before the parallel render.
++        let render_input = self.module_render_input(idx);
+         let (code, map) = self.render_module_code(render_input, stamp, true);
+         (idx, stamp, code, map)
+       })
