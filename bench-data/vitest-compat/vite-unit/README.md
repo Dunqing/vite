@@ -51,6 +51,19 @@ transform defines every export getter as `() => { try { return local } catch {} 
 backward compat", `packages/vite/src/node/ssr/ssrTransform.ts:138-141` at b0fee68). So a read inside a cycle before
 the declaration runs gives `undefined` under classic. N's getters, like native ESM, throw.
 
+**Which one it is: (b), classic silently reads `undefined`; N's order is correct.** A repro is in `tdz-repro/`. The
+graph is entry → `b` → `a` → `b` (cycle), with `a` reading `b`'s `const` at top level, the same shape as `config.ts`
+reading `buildEnvironmentOptionsDefaults`.
+
+| runner                                    | result                                                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| native Node ESM (`node native/entry.mjs`) | `ReferenceError: Cannot access 'bDefault' before initialization`                                                        |
+| N                                         | the same `ReferenceError`                                                                                               |
+| C                                         | passes, with `aConst.b === undefined`: `a` also ran before `b`, so the order is the same, and the read gave `undefined` |
+
+So it is not a Rolldown ordering bug. Logs: `tdz-repro/{native,C,N}.log`. The repro ran from a temporary directory
+in vite-M (removed afterwards) with `../scripts/run.sh vite-unit C|N <out> <spec>`.
+
 ### By class (files, main N run; the diagnostic run's split in brackets)
 
 | class                                                                     | files                                                 |
