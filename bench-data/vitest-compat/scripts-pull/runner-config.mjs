@@ -1,9 +1,10 @@
 // Turns a project's Vite config into one whose `ssr` environment (Vitest's node environment) is a
-// Rolldown dev engine in module runner mode (experimental.devMode.moduleRunner). The entry imports every
-// test file with `import()`, so each test file is a lazy boundary that `ModuleRunner.import()` fetches as
-// one payload. Externals follow Vitest's classic rules (`vitestExternal`, from Vitest's `shouldExternalize`):
-// the project's `deps.moduleDirectories`, `server.deps.inline/external` and Vite's `noExternal`/`external`.
-// The entry also imports the relative `vi.importActual` / `vi.importMock` targets of the test files.
+// Rolldown dev engine in module runner mode (experimental.devMode.moduleRunner). Each test file is a
+// lazy root that `ModuleRunner.import()` fetches as one payload; Rolldown adds it to the graph on the
+// first import (with ROLLDOWN_ENTRY_ALL_TESTS=1, an entry `import()`s every test file instead).
+// Externals follow Vitest's classic rules (`vitestExternal`, from Vitest's `shouldExternalize`): the project's `deps.moduleDirectories`, `server.deps.inline/external` and Vite's `noExternal`/`external`.
+// With ROLLDOWN_ENTRY_ALL_TESTS=1 the entry also imports the relative `vi.importActual` / `vi.importMock`
+// targets of the test files.
 // (scripts-pull copy; ../scripts/runner-config.mjs kept a fixed "resolved path in node_modules" rule.)
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { builtinModules, createRequire } from 'node:module'
@@ -210,11 +211,16 @@ export function runner(base, root, include, setupFiles = []) {
   const targets = [...new Set(tests.flatMap(importActualTargets))].filter(
     (t) => !tests.includes(t),
   )
+  // Rolldown adds a file the graph does not hold when the runner first imports it
+  // (`renderModuleRunnerEntry`), so the entry can be empty. ROLLDOWN_ENTRY_ALL_TESTS=1 writes the
+  // old entry that `import()`s every test file and importActual target.
   writeFileSync(
     entry,
-    [...tests, ...targets]
-      .map((t) => `import(${JSON.stringify(t)});`)
-      .join('\n') + '\n',
+    process.env.ROLLDOWN_ENTRY_ALL_TESTS === '1'
+      ? [...tests, ...targets]
+          .map((t) => `import(${JSON.stringify(t)});`)
+          .join('\n') + '\n'
+      : '// modules are added on demand (renderModuleRunnerEntry)\n',
   )
   const shouldExternalize = vitestExternal(base)
   const external = (id, _importer, isResolved) =>

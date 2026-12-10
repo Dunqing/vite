@@ -25,7 +25,8 @@ async function rolldownImportFile(testRunner, filepath, source) {
   const root = process.cwd()
   class VitestRolldownRunner extends ModuleRunner {
     mocked = new Map()
-    // an external, loaded or failed to load (a module that does not exist, which a test may mock)
+    // an external, loaded or failed to load (a module that does not exist, which a test may mock),
+    // by registry key: one per copy a specifier resolves to (`externalKey`)
     isExternal(id) {
       return this.externals.has(id) || this.externalErrors.has(id)
     }
@@ -35,8 +36,12 @@ async function rolldownImportFile(testRunner, filepath, source) {
         // Vitest's mocker drops the `node:` prefix of builtins
         if (id.startsWith('node:')) return id.slice(5)
         // a bare specifier the external rule keeps unresolved (`@vitest/*`): the mocker knows
-        // the file it resolves to (`resolveExternals`)
-        return this.resolvedExternals.get(id) ?? id
+        // the file it resolves to from the importer that loaded this copy (`resolveExternals`)
+        return (
+          this.resolvedExternals.get(id) ??
+          this.externalSources.get(id)?.id ??
+          id
+        )
       }
       let file = this.files.get(id)
       if (file === undefined) {
@@ -57,24 +62,31 @@ async function rolldownImportFile(testRunner, filepath, source) {
       return file
     }
     files = new Map()
-    // bare external ids → the files Vitest's resolver gives them
+    // registry keys of bare externals → the files Vitest's resolver gives them
     resolvedExternals = new Map()
-    async resolveExternals(ids) {
-      for (const id of ids) {
+    async resolveExternals(keys) {
+      for (const key of keys) {
+        const source = this.externalSources.get(key)
+        const id = source?.id ?? key
         if (
-          this.resolvedExternals.has(id) ||
-          !this.isExternal(id) ||
+          this.resolvedExternals.has(key) ||
+          !this.isExternal(key) ||
           nodePath.isAbsolute(id) ||
           id.startsWith('node:') ||
           builtins.has(id)
         )
           continue
-        // the id the mocker registers mocks of this specifier by, whatever its shape; a failed
+        // the id the mocker registers mocks of this copy by, whatever its shape, resolved from
+        // the importer that loaded it (the test file for a load without one); a failed
         // resolution is tried again by the next `beforeRun`
+        const importer =
+          source?.importer === undefined
+            ? this.testFile
+            : this.fileOf(source.importer)
         try {
           this.resolvedExternals.set(
-            id,
-            (await mocker.resolveId(id, this.testFile)).id,
+            key,
+            (await mocker.resolveId(id, importer)).id,
           )
         } catch {}
       }
@@ -124,9 +136,10 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     // externals that payloads loaded since the last `beforeRun`
     loadedExternals = new Set()
-    loadExternal(id, importer) {
-      this.loadedExternals.add(id)
-      return super.loadExternal(id, importer)
+    async loadExternal(id, importer) {
+      const key = await super.loadExternal(id, importer)
+      this.loadedExternals.add(key)
+      return key
     }
     // ids whose mock is being created (its factory may import modules that reach it again)
     creating = new Set()
@@ -182,12 +195,15 @@ async function rolldownImportFile(testRunner, filepath, source) {
       mocker.mockObject(actual, exports, type)
       return exports
     }
-    // `vi.importActual`/`importMock` of a module this test file's graph has not loaded yet
+    // `vi.importActual`/`importMock` of a module this test file's graph has not loaded yet; resolves
+    // to the module's registry id
     async ensureLoaded(id, file) {
-      if (this.factories.has(id) || this.isExternal(id)) return
-      if (nodePath.isAbsolute(file) && !file.includes('/node_modules/'))
+      if (this.factories.has(id) || this.isExternal(id)) return id
+      if (nodePath.isAbsolute(file) && !file.includes('/node_modules/')) {
         await this.import(file)
-      else await this.loadExternal(id)
+        return id
+      }
+      return this.loadExternal(id)
     }
     // the module itself, not its mock: its factory runs again under another id
     async actual(id) {
@@ -334,7 +350,8 @@ async function rolldownImportFile(testRunner, filepath, source) {
           } catch {}
     }
     async importExternal(id, importer) {
-      await this.syncMock(id)
+      // the copy this importer gets (not recorded in `loadedExternals`: `beforeRun([key])` follows)
+      await this.syncMock(await super.loadExternal(id, importer))
       return super.importExternal(id, importer)
     }
     // `importExternal` reads the exports after `initModule`
@@ -477,14 +494,12 @@ async function rolldownImportFile(testRunner, filepath, source) {
   if (mocker) {
     mocker.importActual = async (rawId, importer) => {
       const { id: file } = await mocker.resolveId(rawId, importer)
-      const id = runner.idOf(file)
-      await runner.ensureLoaded(id, file)
+      const id = await runner.ensureLoaded(runner.idOf(file), file)
       return runner.actual(id)
     }
     mocker.importMock = async (rawId, importer) => {
       const { id: file } = await mocker.resolveId(rawId, importer)
-      const id = runner.idOf(file)
-      await runner.ensureLoaded(id, file)
+      const id = await runner.ensureLoaded(runner.idOf(file), file)
       await mocker.resolveMocks()
       const mock = mocker.getDependencyMock(file)
       if (mock?.type === 'manual') return runner.callFunctionMock(file, mock)
