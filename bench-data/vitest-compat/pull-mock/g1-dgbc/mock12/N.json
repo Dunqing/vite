@@ -1,0 +1,845 @@
+{
+  "numTotalTestSuites": 20,
+  "numPassedTestSuites": 8,
+  "numFailedTestSuites": 12,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 56,
+  "numPassedTests": 38,
+  "numFailedTests": 17,
+  "numPendingTests": 1,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 6,
+    "total": 6,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1796910582852,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "multiple resetModules and doMock for indirect actual module",
+          "status": "passed",
+          "title": "multiple resetModules and doMock for indirect actual module",
+          "duration": 34.77623499999993,
+          "failureMessages": [],
+          "location": { "line": 3, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "multiple doMock for direct virtual module",
+          "status": "failed",
+          "title": "multiple doMock for direct virtual module",
+          "duration": 11.776837,
+          "failureMessages": [
+            "AssertionError: expected 'original-direct' to be 'direct-1' // Object.is equality\n    at /home/user/w/vitest/test/unit/test/do-mock-reset-modules.test.ts:44:24\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 33, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "multiple resetModules and doMock for indirect virtual module",
+          "status": "passed",
+          "title": "multiple resetModules and doMock for indirect virtual module",
+          "duration": 12.022062000000005,
+          "failureMessages": [],
+          "location": { "line": 55, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583201,
+      "endTime": 1796910583260.022,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/do-mock-reset-modules.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "doMock works",
+          "status": "failed",
+          "title": "doMock works",
+          "duration": 11.150750000000016,
+          "failureMessages": [
+            "AssertionError: expected 2 to be 11 // Object.is equality\n    at /home/user/w/vitest/test/unit/test/do-mock.test.ts:13:30\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 3, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "the second doMock can override the first doMock",
+          "status": "failed",
+          "title": "the second doMock can override the first doMock",
+          "duration": 1.2321150000000216,
+          "failureMessages": [
+            "AssertionError: expected 2 to be 11 // Object.is equality\n    at /home/user/w/vitest/test/unit/test/do-mock.test.ts:23:29\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 16, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "doMock works with using",
+          "status": "failed",
+          "title": "doMock works with using",
+          "duration": 1.793698000000063,
+          "failureMessages": [
+            "AssertionError: expected 2 to be 11 // Object.is equality\n    at /home/user/w/vitest/test/unit/test/do-mock.test.ts:49:32\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 34, "column": 27 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "doMock works with using",
+          "status": "skipped",
+          "title": "doMock works with using",
+          "failureMessages": [],
+          "location": { "line": 58, "column": 28 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583431,
+      "endTime": 1796910583445.7937,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/do-mock.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "circular",
+          "status": "failed",
+          "title": "circular",
+          "duration": 2.773685999999998,
+          "failureMessages": [
+            "TypeError: [Function circularB] is not a spy or a call to a spy!\n    at assertIsMock (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1925:46)\n    at getSpy (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1928:3)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1938:15)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1685:14)\n    at Proxy.methodWrapper (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at /home/user/w/vitest/test/unit/test/mocked-circular.test.ts:11:21\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)"
+          ],
+          "location": { "line": 8, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583873,
+      "endTime": 1796910583875.7737,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocked-circular.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "circular",
+          "status": "failed",
+          "title": "circular",
+          "duration": 3.7962420000001202,
+          "failureMessages": [
+            "TypeError: [Function circularB] is not a spy or a call to a spy!\n    at assertIsMock (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1925:46)\n    at getSpy (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1928:3)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1938:15)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1685:14)\n    at Proxy.methodWrapper (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at /home/user/w/vitest/test/unit/test/mocked-import-circular.test.ts:11:21\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)"
+          ],
+          "location": { "line": 8, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583855,
+      "endTime": 1796910583858.7961,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocked-import-circular.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "submodule is mocked to return \"two\" as 3",
+          "status": "passed",
+          "title": "submodule is mocked to return \"two\" as 3",
+          "duration": 1.5152780000000803,
+          "failureMessages": [],
+          "location": { "line": 37, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "globally mocked files are mocked",
+          "status": "passed",
+          "title": "globally mocked files are mocked",
+          "duration": 0.4936999999999898,
+          "failureMessages": [],
+          "location": { "line": 41, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "can mock esm",
+          "status": "passed",
+          "title": "can mock esm",
+          "duration": 1.3030330000000276,
+          "failureMessages": [],
+          "location": { "line": 46, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "mocked exports should override original exports",
+          "status": "passed",
+          "title": "mocked exports should override original exports",
+          "duration": 0.2760570000000371,
+          "failureMessages": [],
+          "location": { "line": 55, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked classes"],
+          "fullName": "mocked classes should not delete the prototype",
+          "status": "passed",
+          "title": "should not delete the prototype",
+          "duration": 0.2757569999999987,
+          "failureMessages": [],
+          "location": { "line": 60, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked classes"],
+          "fullName": "mocked classes should mock the constructor",
+          "status": "passed",
+          "title": "should mock the constructor",
+          "duration": 0.43444399999998495,
+          "failureMessages": [],
+          "location": { "line": 66, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked classes"],
+          "fullName": "mocked classes should mock functions in the prototype",
+          "status": "passed",
+          "title": "should mock functions in the prototype",
+          "duration": 0.4723149999999805,
+          "failureMessages": [],
+          "location": { "line": 73, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked classes"],
+          "fullName": "mocked classes should mock getters",
+          "status": "passed",
+          "title": "should mock getters",
+          "duration": 1.9608100000000377,
+          "failureMessages": [],
+          "location": { "line": 86, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked classes"],
+          "fullName": "mocked classes should mock getters and setters",
+          "status": "passed",
+          "title": "should mock getters and setters",
+          "duration": 0.8962340000000495,
+          "failureMessages": [],
+          "location": { "line": 103, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["default exported classes"],
+          "fullName": "default exported classes should preserve equality for re-exports",
+          "status": "passed",
+          "title": "should preserve equality for re-exports",
+          "duration": 0.9693770000000086,
+          "failureMessages": [],
+          "location": { "line": 125, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["default exported classes"],
+          "fullName": "default exported classes should preserve prototype",
+          "status": "passed",
+          "title": "should preserve prototype",
+          "duration": 0.14127400000006674,
+          "failureMessages": [],
+          "location": { "line": 129, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "async functions should be mocked",
+          "status": "passed",
+          "title": "async functions should be mocked",
+          "duration": 0.6385840000000371,
+          "failureMessages": [],
+          "location": { "line": 135, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function which fails on toReturnWith"],
+          "fullName": "mocked function which fails on toReturnWith zero call",
+          "status": "passed",
+          "title": "zero call",
+          "duration": 1.5905549999999948,
+          "failureMessages": [],
+          "location": { "line": 153, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function which fails on toReturnWith"],
+          "fullName": "mocked function which fails on toReturnWith just one call",
+          "status": "passed",
+          "title": "just one call",
+          "duration": 1.7236010000000306,
+          "failureMessages": [],
+          "location": { "line": 158, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function which fails on toReturnWith"],
+          "fullName": "mocked function which fails on toReturnWith multi calls",
+          "status": "passed",
+          "title": "multi calls",
+          "duration": 0.6668610000000399,
+          "failureMessages": [],
+          "location": { "line": 164, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function which fails on toReturnWith"],
+          "fullName": "mocked function which fails on toReturnWith object type",
+          "status": "passed",
+          "title": "object type",
+          "duration": 1.9447040000000015,
+          "failureMessages": [],
+          "location": { "line": 172, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function diff with asymmetric matchers"],
+          "fullName": "mocked function diff with asymmetric matchers toHaveBeenCalledWith shows only mismatched arguments",
+          "status": "passed",
+          "title": "toHaveBeenCalledWith shows only mismatched arguments",
+          "duration": 2.2656130000000303,
+          "failureMessages": [],
+          "location": { "line": 184, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocked function diff with asymmetric matchers"],
+          "fullName": "mocked function diff with asymmetric matchers toHaveReturnedWith shows only mismatched values",
+          "status": "passed",
+          "title": "toHaveReturnedWith shows only mismatched values",
+          "duration": 1.5542580000000044,
+          "failureMessages": [],
+          "location": { "line": 219, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "streams",
+          "status": "passed",
+          "title": "streams",
+          "duration": 0.17597699999998895,
+          "failureMessages": [],
+          "location": { "line": 255, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation temporary mock implementation works as expected",
+          "status": "passed",
+          "title": "temporary mock implementation works as expected",
+          "duration": 0.33984800000007453,
+          "failureMessages": [],
+          "location": { "line": 260, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation original implementation restored as undefined, when there is none",
+          "status": "passed",
+          "title": "original implementation restored as undefined, when there is none",
+          "duration": 0.22973799999999756,
+          "failureMessages": [],
+          "location": { "line": 276, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation temporary mock implementation return value can be of different type than the original",
+          "status": "passed",
+          "title": "temporary mock implementation return value can be of different type than the original",
+          "duration": 0.2686419999999998,
+          "failureMessages": [],
+          "location": { "line": 294, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation temporary mock implementation with async callback works as expected",
+          "status": "passed",
+          "title": "temporary mock implementation with async callback works as expected",
+          "duration": 0.2134240000000318,
+          "failureMessages": [],
+          "location": { "line": 310, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation temporary mock implementation can be async",
+          "status": "passed",
+          "title": "temporary mock implementation can be async",
+          "duration": 0.20455300000003263,
+          "failureMessages": [],
+          "location": { "line": 328, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["temporary mock implementation"],
+          "fullName": "temporary mock implementation temporary mock implementation takes precedence over mockImplementationOnce",
+          "status": "passed",
+          "title": "temporary mock implementation takes precedence over mockImplementationOnce",
+          "duration": 0.24763099999995575,
+          "failureMessages": [],
+          "location": { "line": 344, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583311,
+      "endTime": 1796910583332.2686,
+      "status": "passed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocked.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "first import",
+          "status": "passed",
+          "title": "first import",
+          "duration": 5.957068999999933,
+          "failureMessages": [],
+          "location": { "line": 16, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "second import should have been re-mocked",
+          "status": "failed",
+          "title": "second import should have been re-mocked",
+          "duration": 4.996520000000032,
+          "failureMessages": [
+            "AssertionError: expected 'STOPPED' to be 'STARTED' // Object.is equality\n    at /home/user/w/vitest/test/unit/test/unmock-import.test.ts:26:22\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 23, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "unmock should clear modules replaced with imitation",
+          "status": "failed",
+          "title": "unmock should clear modules replaced with imitation",
+          "duration": 15.686402000000044,
+          "failureMessages": [
+            "AssertionError: expected true to be false // Object.is equality\n    at /home/user/w/vitest/test/unit/test/unmock-import.test.ts:36:39\n    at async file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:20"
+          ],
+          "location": { "line": 29, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583447,
+      "endTime": 1796910583473.6865,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/unmock-import.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "can import actual inside mock factory",
+          "status": "failed",
+          "title": "can import actual inside mock factory",
+          "duration": 4.266757999999982,
+          "failureMessages": [
+            "AssertionError: expected [Function funcB] to be 'mockedA' // Object.is equality\n    at /home/user/w/vitest/test/unit/test/mocking/circular-mocks.spec.ts:19:18\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4006:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3964:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4663:64"
+          ],
+          "location": { "line": 18, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "can import in top level and inside mock factory",
+          "status": "failed",
+          "title": "can import in top level and inside mock factory",
+          "duration": 0.7144389999999703,
+          "failureMessages": [
+            "AssertionError: expected [Function funcA] to be 'mockedB' // Object.is equality\n    at /home/user/w/vitest/test/unit/test/mocking/circular-mocks.spec.ts:23:19\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4006:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3964:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4663:64"
+          ],
+          "location": { "line": 22, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "can mock a circular dependency",
+          "status": "failed",
+          "title": "can mock a circular dependency",
+          "duration": 8.780182999999965,
+          "failureMessages": [
+            "RangeError: Maximum call stack size exceeded\n    at [Symbol.hasInstance] (<anonymous>)\n    at Module.b [as default] (file:///home/user/rolldown/packages/rolldown/dist/experimental-module-runner.mjs:1608:17)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-index.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-b.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-index.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-b.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-index.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-b.ts:4:10)\n    at b (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-index.ts:4:10)\n    at __rolldown_default__ (/home/user/w/vitest/test/unit/src/mocks/export-default-circle-b.ts:4:10)"
+          ],
+          "location": { "line": 26, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583505,
+      "endTime": 1796910583518.7803,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/circular-mocks.spec.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "http-client is mocked",
+          "status": "passed",
+          "title": "http-client is mocked",
+          "duration": 2.076240999999982,
+          "failureMessages": [],
+          "location": { "line": 10, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "defaultFunc is mocked",
+          "status": "passed",
+          "title": "defaultFunc is mocked",
+          "duration": 0.30366800000001604,
+          "failureMessages": [],
+          "location": { "line": 14, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583715,
+      "endTime": 1796910583717.3037,
+      "status": "passed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/external.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory missing exports on mock",
+          "status": "failed",
+          "title": "missing exports on mock",
+          "duration": 5.753538000000049,
+          "failureMessages": [
+            "AssertionError: expected [Function] to throw error including '[vitest] No \"default\" export is defin…' but got '[vitest] No \"default\" export is defin…'\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:2030:114)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1685:14)\n    at Proxy.methodWrapper (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at /home/user/w/vitest/test/unit/test/mocking/factory.test.ts:61:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4006:20"
+          ],
+          "location": { "line": 60, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory non-object return on factory gives error",
+          "status": "failed",
+          "title": "non-object return on factory gives error",
+          "duration": 5.8704420000000255,
+          "failureMessages": [
+            "Error: expected [Function] to throw error including '[vitest] vi.mock(\"../../src/mocks/def…' but got '[vitest] vi.mock(\"/home/user/w/vitest…'\n    at _Assertion.__VITEST_REJECTS__ (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:2207:33)\n    at _Assertion.propertyGetter (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1607:27)\n    at Reflect.get (<anonymous>)\n    at Object.proxyGetter [as get] (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1696:22)\n    at /home/user/w/vitest/test/unit/test/mocking/factory.test.ts:79:84\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)"
+          ],
+          "location": { "line": 78, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory defined exports on mock",
+          "status": "passed",
+          "title": "defined exports on mock",
+          "duration": 0.7302869999999757,
+          "failureMessages": [],
+          "location": { "line": 84, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory successfully with actual",
+          "status": "passed",
+          "title": "successfully with actual",
+          "duration": 0.21030899999993835,
+          "failureMessages": [],
+          "location": { "line": 92, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory successfully with factory helper",
+          "status": "passed",
+          "title": "successfully with factory helper",
+          "duration": 0.2055199999999786,
+          "failureMessages": [],
+          "location": { "line": 97, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory mocks external package",
+          "status": "passed",
+          "title": "mocks external package",
+          "duration": 0.4534290000000283,
+          "failureMessages": [],
+          "location": { "line": 103, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["mocking with factory"],
+          "fullName": "mocking with factory logger extended",
+          "status": "failed",
+          "title": "logger extended",
+          "duration": 0.6330810000000611,
+          "failureMessages": [
+            "AssertionError: expected undefined to be type of 'function'\n    at /home/user/w/vitest/test/unit/test/mocking/factory.test.ts:112:25\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4006:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3964:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4663:64"
+          ],
+          "location": { "line": 109, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583278,
+      "endTime": 1796910583291.633,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/factory.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["retry-dynamic-import"],
+          "fullName": "retry-dynamic-import should dynamic import module success",
+          "status": "passed",
+          "title": "should dynamic import module success",
+          "duration": 13.14968399999998,
+          "failureMessages": [],
+          "location": { "line": 9, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["retry-dynamic-import"],
+          "fullName": "retry-dynamic-import should throw when retry over 3 times",
+          "status": "failed",
+          "title": "should throw when retry over 3 times",
+          "duration": 4.539455000000089,
+          "failureMessages": [
+            "Error: promise resolved \"{ foo: 'bar' }\" instead of rejecting\n    at _Assertion.__VITEST_REJECTS__ (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:2207:33)\n    at _Assertion.propertyGetter (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1607:27)\n    at Reflect.get (<anonymous>)\n    at Object.proxyGetter [as get] (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1696:22)\n    at /home/user/w/vitest/test/unit/test/mocking/retry-dynamic-import.test.ts:16:39\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)"
+          ],
+          "location": { "line": 12, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583675,
+      "endTime": 1796910583692.5396,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/retry-dynamic-import.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["fn didn't go into an infinite loop"],
+          "fullName": "fn didn't go into an infinite loop fn is mocked",
+          "status": "failed",
+          "title": "fn is mocked",
+          "duration": 4.823979999999892,
+          "failureMessages": [
+            "AssertionError: expected false to be true // Object.is equality\n    at /home/user/w/vitest/test/unit/test/mocking/self-importing.test.ts:9:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4022:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4006:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3964:10)\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4663:64"
+          ],
+          "location": { "line": 8, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["fn didn't go into an infinite loop"],
+          "fullName": "fn didn't go into an infinite loop magic calls fn",
+          "status": "failed",
+          "title": "magic calls fn",
+          "duration": 1.0990899999999328,
+          "failureMessages": [
+            "TypeError: [Function default] is not a spy or a call to a spy!\n    at assertIsMock (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1925:46)\n    at getSpy (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1928:3)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1944:15)\n    at Proxy.<anonymous> (file:///home/user/w/vitest/packages/vitest/dist/chunks/index.-Gwnab2T.js:1685:14)\n    at Proxy.methodWrapper (file:///home/user/w/vitest/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at /home/user/w/vitest/test/unit/test/mocking/self-importing.test.ts:14:16\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:2313:35\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:3488:26\n    at file:///home/user/w/vitest/packages/vitest/dist/chunks/run.8JD9wafT.js:4027:20\n    at new Promise (<anonymous>)"
+          ],
+          "location": { "line": 12, "column": 3 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583892,
+      "endTime": 1796910583898.099,
+      "status": "failed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/self-importing.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "mocks not installed in mocks folder",
+          "status": "passed",
+          "title": "mocks not installed in mocks folder",
+          "duration": 3.0899749999998676,
+          "failureMessages": [],
+          "location": { "line": 15, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "mocks not installed in mocks factory",
+          "status": "passed",
+          "title": "mocks not installed in mocks factory",
+          "duration": 0.35321700000008605,
+          "failureMessages": [],
+          "location": { "line": 19, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "mocks virtual modules in mocks folder",
+          "status": "passed",
+          "title": "mocks virtual modules in mocks folder",
+          "duration": 0.27443399999992835,
+          "failureMessages": [],
+          "location": { "line": 23, "column": 1 },
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1796910583663,
+      "endTime": 1796910583666.3533,
+      "status": "passed",
+      "message": "",
+      "name": "/home/user/w/vitest/test/unit/test/mocking/virtual.test.ts"
+    }
+  ],
+  "runSeed": "101"
+}

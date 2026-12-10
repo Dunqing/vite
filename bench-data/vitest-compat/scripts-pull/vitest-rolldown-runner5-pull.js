@@ -15,6 +15,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
   const { ModuleRunner } = await import(process.env.ROLLDOWN_MODULE_RUNNER_PATH)
   const { createNodeImportMeta } = await import('vite/module-runner')
   const nodePath = await import('node:path')
+  const fs = await import('node:fs')
   const builtins = new Set((await import('node:module')).builtinModules)
   const state = testRunner.workerState
   const environment = testRunner.viteEnvironment
@@ -28,9 +29,53 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     // the id Vitest's mocker knows a module by: the resolved file of a bundled module, the id of an external
     fileOf(id) {
-      // Vitest's mocker drops the `node:` prefix of builtins
-      if (this.isExternal(id)) return id.startsWith('node:') ? id.slice(5) : id
-      return nodePath.resolve(root, id)
+      if (this.isExternal(id)) {
+        // Vitest's mocker drops the `node:` prefix of builtins
+        if (id.startsWith('node:')) return id.slice(5)
+        // a bare specifier the external rule keeps unresolved (`@vitest/*`): the mocker knows
+        // the file it resolves to (`resolveExternals`)
+        return this.resolvedExternals.get(id) ?? id
+      }
+      let file = this.files.get(id)
+      if (file === undefined) {
+        file = nodePath.resolve(root, id)
+        // A plugin's virtual module (`virtual-module`, not `\0`) has a stable id that reads as a
+        // root-relative path. The mocker knows it by the id the plugin resolved, which is the
+        // stable id itself: no file there means a virtual module. Only a file that exists is
+        // cached (a module may be written later; a bare external may not be loaded yet).
+        const query = file.indexOf('?')
+        if (
+          id.startsWith('\0') ||
+          id.startsWith('\\0') ||
+          fs.existsSync(query === -1 ? file : file.slice(0, query))
+        )
+          this.files.set(id, file)
+        else file = id
+      }
+      return file
+    }
+    files = new Map()
+    // bare external ids → the files Vitest's resolver gives them
+    resolvedExternals = new Map()
+    async resolveExternals(ids) {
+      for (const id of ids) {
+        if (
+          this.resolvedExternals.has(id) ||
+          !this.isExternal(id) ||
+          nodePath.isAbsolute(id) ||
+          id.startsWith('node:') ||
+          builtins.has(id)
+        )
+          continue
+        // the id the mocker registers mocks of this specifier by, whatever its shape; a failed
+        // resolution is tried again by the next `beforeRun`
+        try {
+          this.resolvedExternals.set(
+            id,
+            (await mocker.resolveId(id, this.testFile)).id,
+          )
+        } catch {}
+      }
     }
     idOf(file) {
       if (this.isExternal(file)) return file
@@ -50,11 +95,13 @@ async function rolldownImportFile(testRunner, filepath, source) {
       // Vitest's mocker would run it: code that catches a failing `import()` then sees the error.
       const needed = new Set([...ids, ...this.loadedExternals])
       this.loadedExternals.clear()
-      for (const id of new Set([
+      const candidates = new Set([
         ...needed,
         ...this.externals.keys(),
         ...this.externalErrors.keys(),
-      ])) {
+      ])
+      await this.resolveExternals(candidates)
+      for (const id of candidates) {
         if (this.moduleCache.has(id) || this.creating.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
         if (!mock) this.mocked.delete(id)
@@ -85,14 +132,15 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     async createMock(id, mock) {
       if (mock.type === 'manual')
-        return mocker.callFunctionMock(
-          this.fileOf(id),
-          this.fileOf(id),
-          mock,
-          [],
-        )
+        return this.callFunctionMock(this.fileOf(id), mock)
       if (mock.type === 'redirect') return this.import(mock.redirect)
       return this.automock(await this.actual(id), mock.type)
+    }
+    // As Vitest's mocker: the factory's result is cached under the mock path, which
+    // `vi.doMock`/`vi.doUnmock` clear (`invalidateModuleById`; `vi.resetModules` keeps it)
+    callFunctionMock(file, mock) {
+      const mockId = mocker.getMockPath(file)
+      return mocker.callFunctionMock(mockId, mockId, mock, [])
     }
     automock(actual, type) {
       const Object = mocker.primitives.Object
@@ -135,9 +183,23 @@ async function rolldownImportFile(testRunner, filepath, source) {
             if (mock) await this.prepareMock(dep, mock)
           }
         }
-        factory(actualId)
+        // the module body's top-level `this`, as `initModule` calls the factory
+        factory.call(
+          this.globalThisAsTopLevelThis ? globalThis : undefined,
+          actualId,
+        )
       }
-      return this.loadExports(actualId)
+      // A CommonJS module registers its raw `module.exports`: give it an ESM shape, so its
+      // automock has a `default`. As Vitest's `deps.interopDefault`: `exports.default` when the
+      // module sets `__esModule` and has one, else `module.exports` (Node mode).
+      const exports = this.loadExports(actualId)
+      if (!this.moduleCache.get(actualId)?.isCommonJs) return exports
+      const unwrap =
+        state.config.deps?.interopDefault !== false &&
+        Object(exports) === exports &&
+        exports.__esModule &&
+        'default' in exports
+      return this.__toESM(exports, unwrap ? 0 : 1)
     }
     initModule(id) {
       if (this.mocked.has(id) && !this.moduleCache.has(id)) {
@@ -176,6 +238,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       for (const id of [...this.externals.keys()])
         if (this.moduleCache.has(id)) this.removeModuleCache(id)
       this.mocked.clear()
+      this.files.clear()
       for (const id of [...this.moduleCache.keys()])
         if (id.endsWith('?vitest_actual')) this.removeModuleCache(id)
     }
@@ -235,8 +298,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       await runner.ensureLoaded(id, file)
       await mocker.resolveMocks()
       const mock = mocker.getDependencyMock(file)
-      if (mock?.type === 'manual')
-        return mocker.callFunctionMock(file, file, mock, [])
+      if (mock?.type === 'manual') return runner.callFunctionMock(file, mock)
       if (mock?.type === 'redirect') return runner.import(mock.redirect)
       const redirect = mocker.findMockRedirect(file, false)
       if (redirect) return runner.import(redirect)
@@ -268,16 +330,16 @@ async function rolldownProfiled(runner, filepath, source) {
     for (const name of ['renderPatch', 'renderModuleRunnerEntry']) {
       const f = t[name]
       t[name] = async (...a) => {
-      const s = performance.now(),
-        out = await f(...a)
-      p.fetchMs += performance.now() - s
-      p.serverMs += out.prof?.compileMs ?? 0
-      ;(p.serverList ??= []).push(out.prof?.compileMs ?? null)
-      if (out.prof?.lock) (p.lockList ??= []).push(out.prof.lock)
-      p.bytes += out.code?.length ?? 0
-      p.payloads++
-      return out
-    }
+        const s = performance.now(),
+          out = await f(...a)
+        p.fetchMs += performance.now() - s
+        p.serverMs += out.prof?.compileMs ?? 0
+        ;(p.serverList ??= []).push(out.prof?.compileMs ?? null)
+        if (out.prof?.lock) (p.lockList ??= []).push(out.prof.lock)
+        p.bytes += out.code?.length ?? 0
+        p.payloads++
+        return out
+      }
     }
     const wrap = (name, ms, n) => {
       const orig = runner[name].bind(runner)

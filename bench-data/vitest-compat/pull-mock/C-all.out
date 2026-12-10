@@ -1,0 +1,24 @@
+   Start at  13:50:02
+   Duration  23.70s (tests 39%, environment 24%, transform 13%, import 12%, setup 7%, worker 3%)
+
+    Isolate  225 workers spawned · ~163ms startup each (spawn + environment, per file)
+             at least ~12.06s faster with isolate: false — reuses workers across files instead of one per file
+
+JSON report written to /home/user/vite/bench-data/vitest-compat/pull-mock/C/vitest-unit/C.json
+exit 1
+     Errors  1 error
+       Seed  239011826394120
+      Cache  235 transformed · saved to node_modules/.vitest-cache
+   Start at  13:50:26
+   Duration  28.71s (tests 86%, transform 10%, import 4%)
+
+JSON report written to /home/user/vite/bench-data/vitest-compat/pull-mock/C/vite-unit/C.json
+exit 1
+      Tests  4416 passed | 6 skipped (4422)
+       Seed  52360215154405
+      Cache  617 transformed · saved to node_modules/.vitest-cache
+   Start at  13:50:56
+   Duration  33.23s (environment 36%, tests 25%, import 22%, transform 12%, setup 3%, worker 2%)
+
+JSON report written to /home/user/vite/bench-data/vitest-compat/pull-mock/C/vue-core/C.json
+exit 0
