@@ -1,0 +1,149 @@
+From 5bf932d33849ac4e2bbc89d31618c256883abcfd Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 05:25:14 +0000
+Subject: [PATCH] perf(dev): clone module ASTs in parallel when rendering HMR
+ patches
+
+Like lazy chunks, the HMR update paths cloned each module's AST into a
+new arena serially before rendering the modules in parallel: the
+pre-rebuild capture, the unchanged-output recheck and the patch itself.
+Clone each AST on the rayon thread that renders it, which also stops
+holding every clone at once before the render starts.
+
+Patch output is unchanged.
+---
+ crates/rolldown/src/hmr/hmr_stage.rs | 79 ++++++++++------------------
+ 1 file changed, 29 insertions(+), 50 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index 85eba0177..28d9bb0d9 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -303,22 +303,17 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     let pre_rebuild_renders = if last_build_errored {
+       FxHashMap::default()
+     } else {
+-      let pre_rebuild_inputs = changed_modules
++      let pre_rebuild_modules = changed_modules
+         .iter()
+-        .filter(|module_idx| !hook_selected_modules.contains(*module_idx))
+-        .filter_map(|module_idx| {
+-          self.module_table().modules[*module_idx].as_normal()?;
+-          let ecma_ast = self.index_ecma_ast()[*module_idx].as_ref()?;
+-          Some(ModuleRenderInput {
+-            idx: *module_idx,
+-            ecma_ast: ecma_ast.clone_with_another_arena(),
+-          })
+-        })
++        .copied()
++        .filter(|module_idx| !hook_selected_modules.contains(module_idx))
++        .filter(|module_idx| self.has_render_input(*module_idx))
+         .collect::<Vec<_>>();
+-      pre_rebuild_inputs
++      // Clone each AST on the rayon thread that renders it.
++      pre_rebuild_modules
+         .into_par_iter()
+-        .map(|render_input| {
+-          let module_idx = render_input.idx;
++        .map(|module_idx| {
++          let render_input = self.module_render_input(module_idx);
+           (module_idx, self.render_module_code(render_input, 0, false).0)
+         })
+         .collect::<Vec<_>>()
+@@ -429,19 +424,17 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     // in. Dep identity is part of the compared code (internal imports print as
+     // `loadExports("<dep stable id>")`), so a resolution shift under an unchanged
+     // source still ships.
+-    let recheck_inputs = changed_modules
++    let recheck_modules = changed_modules
+       .iter()
+-      .filter(|module_idx| pre_rebuild_renders.contains_key(*module_idx))
+-      .filter_map(|module_idx| {
+-        self.module_table().modules[*module_idx].as_normal()?;
+-        let ecma_ast = self.index_ecma_ast()[*module_idx].as_ref()?;
+-        Some(ModuleRenderInput { idx: *module_idx, ecma_ast: ecma_ast.clone_with_another_arena() })
+-      })
++      .copied()
++      .filter(|module_idx| pre_rebuild_renders.contains_key(module_idx))
++      .filter(|module_idx| self.has_render_input(*module_idx))
+       .collect::<Vec<_>>();
+-    let output_unchanged_modules = recheck_inputs
++    // Clone each AST on the rayon thread that renders it.
++    let output_unchanged_modules = recheck_modules
+       .into_par_iter()
+-      .filter_map(|render_input| {
+-        let module_idx = render_input.idx;
++      .filter_map(|module_idx| {
++        let render_input = self.module_render_input(module_idx);
+         let (code, _) = self.render_module_code(render_input, 0, false);
+         (pre_rebuild_renders[&module_idx] == code).then_some(module_idx)
+       })
+@@ -962,26 +955,7 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     carried_modules
+       .sort_by_cached_key(|module_idx| self.module_table().modules[*module_idx].id().as_str());
+ 
+-    let index_ecma_ast = self.index_ecma_ast();
+-    let module_render_inputs = carried_modules
+-      .iter()
+-      .copied()
+-      .map(|affected_module_idx| {
+-        let affected_module = &self.module_table().modules[affected_module_idx];
+-        let Module::Normal(affected_module) = affected_module else {
+-          unreachable!("HMR only supports normal module");
+-        };
+-
+-        debug_assert_eq!(affected_module_idx, affected_module.idx);
+-        let ecma_ast =
+-          index_ecma_ast[affected_module_idx].as_ref().expect("Normal module should have an AST");
+-
+-        ModuleRenderInput {
+-          idx: affected_module.idx,
+-          ecma_ast: ecma_ast.clone_with_another_arena(),
+-        }
+-      })
+-      .collect::<Vec<_>>();
++    let module_render_order = carried_modules.iter().copied().collect::<Vec<_>>();
+ 
+     let mut source_joiner = SourceJoiner::default();
+     // The graph-rows manifest is the first source of every payload: pure topology the
+@@ -994,18 +968,18 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     ) {
+       source_joiner.append_source(prelude);
+     }
+-    let rendered_sources = module_render_inputs
++    // Clone each AST on the rayon thread that renders it.
++    let rendered_sources = module_render_order
+       .into_par_iter()
+-      .flat_map(|render_input| {
+-        let affected_module_idx = render_input.idx;
+-        let stamp = stamp_table
+-          .render_time_stamp(self.module_table().modules[affected_module_idx].stable_id().as_str());
+-        let (code, map) = self.render_module_code(render_input, stamp, true);
+-
++      .flat_map(|affected_module_idx| {
+         let affected_module = &self.module_table().modules[affected_module_idx];
+         let Module::Normal(affected_module) = affected_module else {
+           unreachable!("HMR only supports normal module");
+         };
++        debug_assert_eq!(affected_module_idx, affected_module.idx);
++        let render_input = self.module_render_input(affected_module_idx);
++        let stamp = stamp_table.render_time_stamp(affected_module.stable_id.as_str());
++        let (code, map) = self.render_module_code(render_input, stamp, true);
+ 
+         let intro_comment: Box<dyn Source + Send> =
+           Box::new(concat_string!("//#region ", affected_module.debug_id));
+@@ -1178,6 +1152,11 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+     (code, map)
+   }
+ 
++  /// Whether `idx` is a normal module with an AST, so `module_render_input` can clone it.
++  fn has_render_input(&self, idx: ModuleIdx) -> bool {
++    self.module_table().modules[idx].is_normal() && self.index_ecma_ast()[idx].is_some()
++  }
++
+   fn module_render_input(&self, idx: ModuleIdx) -> ModuleRenderInput {
+     let ecma_ast = self.index_ecma_ast()[idx].as_ref().expect("Normal module should have an AST");
+     ModuleRenderInput { idx, ecma_ast: ecma_ast.clone_with_another_arena() }
+-- 
+2.43.0
+

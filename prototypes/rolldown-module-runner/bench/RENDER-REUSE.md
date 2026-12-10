@@ -106,3 +106,17 @@ The user chose the parallel clone only. On `render.mjs` with `TRANSFORM=1` (103 
 binding, selected with `NAPI_RS_NATIVE_LIBRARY_PATH`. Whole `compileEntry` per repeat visit by a fresh client
 (JS-side, rounds 1–2), 5 interleaved pairs: `1f268ae3` 11.00–11.80 ms (mean 11.26), `a0cb2b9c` 8.30–8.95 ms
 (mean 8.68), −23%. The new build is faster in every pair (`parallel-clone-timing.txt`).
+
+## Landed: parallel clone for HMR patches (`0011`, `5bf932d3`)
+
+The same change for the three HMR render paths: the pre-rebuild capture, the unchanged-output recheck and the patch.
+
+`hmr.mjs` sets up a plain dev-mode entry that statically imports 96 of the `.ts` files under Vite's `src/node`,
+copied with the rest of `src/`. It uses `TRANSFORM` source maps, and one client registers after the first build.
+Each file then gets an appended export plus `import.meta.hot?.accept()`, one edit per update. The 96 patches,
+code and maps, are byte-identical between `a0cb2b9c` and `5bf932d3` after the random temp-dir name is
+normalized. A second `a0cb2b9c` run was identical too (A/A). With `BATCH=8`, the watcher groups the edits into
+updates differently from run to run, so batched patches can't be compared byte for byte.
+
+Timing was not established. Edit-to-update latency is about 16.5 ms on both builds (16.4 / 16.6 for `a0cb2b9c`,
+16.5 for `5bf932d3`). It is dominated by the watcher, and each patch carries one module.
