@@ -126,6 +126,16 @@ async function rolldownImportFile(testRunner, filepath, source) {
       this.creating.add(id)
       try {
         this.mocked.set(id, await this.createMock(id, mock))
+      } catch (error) {
+        // an automock registered before its actual module threw is not a mock to serve
+        const partial = this.mocked.get(id)
+        this.mocked.delete(id)
+        if (
+          partial &&
+          this.moduleCache.get(id)?.exportsHolder.exports === partial
+        )
+          this.removeModuleCache(id)
+        throw error
       } finally {
         this.creating.delete(id)
       }
@@ -134,7 +144,12 @@ async function rolldownImportFile(testRunner, filepath, source) {
       if (mock.type === 'manual')
         return this.callFunctionMock(this.fileOf(id), mock)
       if (mock.type === 'redirect') return this.import(mock.redirect)
-      return this.automock(await this.actual(id), mock.type)
+      // An import cycle through the actual module reaches the mocked id again: it gets the mock's
+      // exports object, filled once the actual module ran (Vitest's mocker hands out its partial
+      // `mockedExports` the same way). Registered first, so the original never runs under the id.
+      const exports = this.emptyModule()
+      this.mocked.set(id, exports)
+      return this.automock(await this.actual(id), mock.type, exports)
     }
     // As Vitest's mocker: the factory's result is cached under the mock path, which
     // `vi.doMock`/`vi.doUnmock` clear (`invalidateModuleById`; `vi.resetModules` keeps it)
@@ -142,7 +157,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       const mockId = mocker.getMockPath(file)
       return mocker.callFunctionMock(mockId, mockId, mock, [])
     }
-    automock(actual, type) {
+    emptyModule() {
       const Object = mocker.primitives.Object
       const exports = Object.create(null)
       Object.defineProperty(exports, Symbol.toStringTag, {
@@ -150,6 +165,9 @@ async function rolldownImportFile(testRunner, filepath, source) {
         configurable: true,
         writable: true,
       })
+      return exports
+    }
+    automock(actual, type, exports = this.emptyModule()) {
       mocker.mockObject(actual, exports, type)
       return exports
     }
@@ -165,12 +183,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
       if (this.externals.has(id)) return this.externals.get(id)
       if (this.externalErrors.has(id)) throw this.externalErrors.get(id)
       const actualId = `${id}?vitest_actual`
-      if (!this.moduleCache.has(actualId)) {
-        const factory = this.factories.get(id)
-        if (!factory)
-          throw new Error(
-            `[vitest] ${id} is not in the module graph of this test file`,
-          )
+      if (!this.moduleCache.has(actualId) && this.factories.has(id)) {
         // The actual module's dependencies run under their own ids: create their mocks first, as
         // Vitest's mocker would when they are requested (a later mock in the same `beforeRun` batch
         // would otherwise find its module already run).
@@ -183,16 +196,11 @@ async function rolldownImportFile(testRunner, filepath, source) {
             if (mock) await this.prepareMock(dep, mock)
           }
         }
-        // the module body's top-level `this`, as `initModule` calls the factory
-        factory.call(
-          this.globalThisAsTopLevelThis ? globalThis : undefined,
-          actualId,
-        )
       }
       // A CommonJS module registers its raw `module.exports`: give it an ESM shape, so its
       // automock has a `default`. As Vitest's `deps.interopDefault`: `exports.default` when the
       // module sets `__esModule` and has one, else `module.exports` (Node mode).
-      const exports = this.loadExports(actualId)
+      const exports = this.actualExports(id)
       if (!this.moduleCache.get(actualId)?.isCommonJs) return exports
       const unwrap =
         state.config.deps?.interopDefault !== false &&
@@ -201,12 +209,58 @@ async function rolldownImportFile(testRunner, filepath, source) {
         'default' in exports
       return this.__toESM(exports, unwrap ? 0 : 1)
     }
+    // the exports the actual module registered (raw `module.exports` for CommonJS), running it first
+    actualExports(id) {
+      if (this.externals.has(id)) return this.externals.get(id)
+      if (this.externalErrors.has(id)) throw this.externalErrors.get(id)
+      const actualId = `${id}?vitest_actual`
+      if (!this.moduleCache.has(actualId)) {
+        const factory = this.factories.get(id)
+        if (!factory)
+          throw new Error(
+            `[vitest] ${id} is not in the module graph of this test file`,
+          )
+        // the module body's top-level `this`, as `initModule` calls the factory
+        factory.call(
+          this.globalThisAsTopLevelThis ? globalThis : undefined,
+          actualId,
+        )
+      }
+      return this.loadExports(actualId)
+    }
+    // An import of a module whose manual or redirect mock is being created (from its factory or
+    // its `__mocks__` file) gets the actual module, which is not registered under the id: the mock
+    // is, once created. Vitest's mocker tells such an import by the call stack; any import while
+    // the mock is created stands in for that here (an unrelated import in the factory's async gap
+    // gets the actual module too).
+    isSelfImport(id) {
+      return (
+        this.creating.has(id) &&
+        !this.mocked.has(id) &&
+        !this.moduleCache.has(id)
+      )
+    }
     initModule(id) {
+      if (this.isSelfImport(id)) return this.actualExports(id)
       if (this.mocked.has(id) && !this.moduleCache.has(id)) {
         this.registerModule(id, { exports: this.mocked.get(id) })
         return this.loadExports(id)
       }
       return super.initModule(id)
+    }
+    // `importExternal` reads the exports after `initModule`
+    loadExports(id) {
+      if (this.isSelfImport(id)) return this.actualExports(id)
+      return super.loadExports(id)
+    }
+    async requestLazy(id, isNodeMode) {
+      if (!this.isSelfImport(id)) return super.requestLazy(id, isNodeMode)
+      const exports = await super.requestLazy(id, isNodeMode)
+      // not memoized: once the mock is created, an `import()` gets the mock
+      this.lazyRequests.delete(id)
+      return this.moduleCache.get(`${id}?vitest_actual`)?.isCommonJs
+        ? this.__toESM(exports, isNodeMode)
+        : exports
     }
     // From bench-data/vitest-rolldown-module-runner/scripts/vitest-rolldown-runner.js (bce55a19):
     // externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
