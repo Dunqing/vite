@@ -43,6 +43,12 @@ injector-mock (the `vi.mock` path rewrite works from the AST, so the same text i
 `dynamic-import-vars` error came from that rewrite inside a template literal). Data: `pull-fix5/` (C.json from the
 fresh C run). Mock plan for the remaining 12 mock files: [pull-fix5/MOCK-PLAN.md](pull-fix5/MOCK-PLAN.md).
 
+Externals per copy and entry on demand (pre-upstream worker, 2026-12-10, Rolldown `e5bb04d4` = `0014`+`0015`, release
+binding; scripts-pull `1489dca78`: mocks resolved per external key, and an empty entry, so Rolldown adds each test file
+on its first import): C matches the earlier C exactly (Vitest 224/1, Vite 84/2, vue 185/0). N fails the same files and
+the same tests as `pull-lexer/` (Vitest 8 of 225, Vite 4 of 86, vue 0 of 185), so the 9 N-only files are unchanged
+and no suite needs the generated all-test-files entry any more. Mock fixture 10/15 under C and N. Data: `pull-entry/`.
+
 C: Vitest 224/1, Vite 84/2 (`http.spec.ts` IPv6 and create-vite's CLI, both also fail on N), vue 185/0. No file passes
 under N and fails under C. Data: `pull-baseline/` (C and N on `eec006d6`), `pull-fix3/` (N on `239acd86`; C.json is
 the baseline's). `pull-fix1/` is an intermediate build (before review fixes); its numbers match `pull-fix3/` except
