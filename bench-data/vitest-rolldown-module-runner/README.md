@@ -125,3 +125,12 @@ Same harness, 2026-12-03, about 16:05–16:12 UTC, on the same Rolldown build pl
 **N in this run.** N is again ahead of every other side, in every round: −429 to −671 ms load per file vs C, and −203 to −386 ms vs P.
 
 Test results are the same on every side and in every round. L also passes the mock fixture (7/7).
+
+## Pull protocol (Rolldown with pull-based HMR, 2026-12-10)
+
+Rolldown main 8f03933d (v1.5.0) replaced `compileEntry`/`registerClient`/`notifyPayloadDelivered` with stateless pulls (`renderPatch(query)`, rolldown#11944). The module runner was ported to it on Dunqing/rolldown `wip/dev-module-runner-pull` (see `prototypes/rolldown-module-runner/rebased/`). The Vitest side for that Rolldown is in two new files; the files above stay for 5bf932d3 and patches 0001–0011.
+
+- `scripts/patch-vitest4-rolldown-module-runner-pull.mjs` (inserts `scripts/vitest-rolldown-runner-pull.js`): server RPCs `rolldownRunnerPatch` (`renderPatch`), `rolldownRunnerEntry` (`renderModuleRunnerEntry`, the host-only path entry), `rolldownRunnerResolve` (`resolveDynamicImport`) and `rolldownRunnerOutDir` (the runner's `outDir` option, for payload source maps). No client id.
+- Vite: vitejs/vite `rolldown-canary` (833c1f0), whose bundled dev speaks the pull protocol, built with `./node_modules/.bin/rolldown --config rolldown.config.ts` in packages/vite (`pnpm run build` cannot launch pnpm in cloud sessions) and with `packages/vite/node_modules/rolldown` linked to the Rolldown build.
+- Mock fixture outside svelte.dev: `/home/user/w/fixture` = `mock-fixture/` plus `vitest@4.1.8`, `marked@15.0.12`, `magic-string@0.30.17` from npm, `node_modules/vite` linked to that Vite, Vitest patched with the pull script only, `/home/user/w/scripts` holding `runner-config.mjs` and the two pull files, and `/home/user/w/node_modules` linked to the fixture's.
+- Result on `wip/dev-module-runner-pull` 819cced9 (debug binding): 9 files, 14 tests pass under N and under C. With a bad `ROLLDOWN_MODULE_RUNNER_PATH`, N fails all 9 files, so N ran through Rolldown's runner.
