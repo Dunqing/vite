@@ -6,8 +6,15 @@
 // The entry also imports the relative `vi.importActual` / `vi.importMock` targets of the test files.
 // (scripts-pull copy; ../scripts/runner-config.mjs kept a fixed "resolved path in node_modules" rule.)
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
-import { builtinModules } from 'node:module'
+import { builtinModules, createRequire } from 'node:module'
 import path from 'node:path'
+// Vitest's own es-module-lexer (its isValidNodeImport), from the Vitest build the harness runs
+const esModuleLexer = await import(
+  createRequire('/home/user/w/vitest/packages/vitest/package.json').resolve(
+    'es-module-lexer',
+  )
+)
+await esModuleLexer.init
 // From bench-data/vitest-rolldown-module-runner/scripts/runner-config.mjs (c86d3cf9c): the ssr-env plugins.
 const builtins = new Set(builtinModules)
 const relative = /^\.\.?(\/|$)/
@@ -163,10 +170,8 @@ function vitestExternal(base) {
     if (scopeType(path.dirname(id)) === 'module') return true
     if (/\.(?:\w+-)?esm?(?:-\w+)?\.js$|\/esm?\//.test(id)) return false
     try {
-      // es-module-lexer in Vitest; a line that starts with import/export here
-      return !/^\s*(?:import\s*[\w{*'"]|export\s)/m.test(
-        readFileSync(id, 'utf8'),
-      )
+      // es-module-lexer, as in Vitest (a line regex took `importFoo: ...` in CommonJS for ESM)
+      return !esModuleLexer.parse(readFileSync(id, 'utf8'))[3]
     } catch {
       return false
     }
