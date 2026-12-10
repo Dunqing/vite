@@ -143,3 +143,10 @@ Full worker briefs for A and B: `HANDOFF-briefs.md` next to this file.
 - Don't touch `feat/module-runner-prefetch`.
 - The wip branch is append-only.
 - Commit as Dunqing <dengqing0821@gmail.com>.
+
+### Gotchas (dated 2026-12-10, from the upstream-drafts worker)
+
+- svelte.dev's package.json uses the object form of `packageManager`; the global pnpm shim then runs pnpm 10.28 and rewrites the lockfile. Install with pnpm 12.23.0 directly.
+- nuxt's globalSetup runs `nuxt prepare` on all 58 fixtures at once and was killed for lack of memory (15 GB). Prepare them one at a time first.
+- Rolldown: run `build-binding.ts --release` before `pnpm run build-node` (build-node needs the binding).
+- The harness's old line-regex CommonJS check bundled typescript.js and hid N's gain on svelte.dev; scripts-pull/runner-config.mjs uses es-module-lexer since 6c2de10f.
