@@ -40,6 +40,11 @@ Correctness only: no timing, no fixes.
 | runtime-core/\_\_tests\_\_/helpers/renderSlot.spec.ts      | file           | `Cannot access 'devtools' before initialization`                                                                                                                                           | module semantics: TDZ in an import cycle                     |
 | runtime-core/\_\_tests\_\_/scheduler.spec.ts               | file           | `Cannot access 'ErrorTypeStrings' before initialization`                                                                                                                                   | module semantics: TDZ in an import cycle                     |
 
+**TDZ cause (checked after the run):** classic doesn't evaluate in a different order; it hides the TDZ. Vite's SSR
+transform defines every export getter as `() => { try { return local } catch {} }` ("fallback to `undefined` for
+backward compat", `packages/vite/src/node/ssr/ssrTransform.ts:138-141` at b0fee68). So a read inside a cycle before
+the declaration runs gives `undefined` under classic. N's getters, like native ESM, throw.
+
 ### By class (files)
 
 | class                                             | files                        |
