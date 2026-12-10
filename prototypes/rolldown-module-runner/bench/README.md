@@ -7,14 +7,14 @@ Measured 2026-12-10 on Dunqing/rolldown `1f268ae3` with a release binding, Node 
 
 ## Step-1 numbers (`1f268ae3`, mean ms per visit)
 
-| Workload                                         | First visit | Repeat visit (new client) |
-| ------------------------------------------------ | ----------- | ------------------------- |
-| bench.mjs, 6-module file                         | 1.9–3.2     | 0.34–0.39                 |
-| bench.mjs, 155-module chain                      | 31–37       | 2.1                       |
-| real.mjs, conc 1                                 | 2.3–2.9     | 0.77–0.88                 |
-| real.mjs, conc 1, small files (< 20 modules)     | 1.1–1.7     | 0.46–0.5                  |
-| real.mjs, `DELAY_MS=1`, conc 1, small files      | 2.1         | 0.45                      |
-| real.mjs, `DELAY_MS=1`, conc 4, small files      | 9.5         | 1.9                       |
+| Workload                                     | First visit | Repeat visit (new client) |
+| -------------------------------------------- | ----------- | ------------------------- |
+| bench.mjs, 6-module file                     | 1.9–3.2     | 0.34–0.39                 |
+| bench.mjs, 155-module chain                  | 31–37       | 2.1                       |
+| real.mjs, conc 1                             | 2.3–2.9     | 0.77–0.88                 |
+| real.mjs, conc 1, small files (< 20 modules) | 1.1–1.7     | 0.46–0.5                  |
+| real.mjs, `DELAY_MS=1`, conc 1, small files  | 2.1         | 0.45                      |
+| real.mjs, `DELAY_MS=1`, conc 4, small files  | 9.5         | 1.9                       |
 
 - `registerClient` takes 0.05 ms.
 - Transforms are not repeated per client. In round 0, load and transform ran 111 times each for 109 entries, and resolveId ran 304 times. Repeat rounds made no plugin calls.
