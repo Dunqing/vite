@@ -52,7 +52,19 @@ depends on runtime internals (`moduleCache`, `lazyRequests`, `factories`). See "
 
 ## Results
 
-{{PERF}}
+Measured on Rolldown `5c4ad564` (release binding), Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b` +
+the scripts-pull patch; warm-up + 5 rotated rounds; C2 is classic again (A/A). Load = setup + collect per test file.
+Details: `perf/svelte.dev/README.md`, `perf/nuxt/README.md`.
+
+| Suite                 | C classic | C2 (A/A) | V `lazyImports` | N Rolldown runner | N−C per round   | A/A per round |
+| --------------------- | --------- | -------- | --------------- | ----------------- | --------------- | ------------- |
+| svelte.dev (8 files)  | 951 ms    | 912 ms   | 746 ms          | 392 ms            | −440 to −609 ms | −126 to +70   |
+| nuxt unit (306 files) | 194 ms    | 190 ms   | 149 ms          | 161 ms            | −28 to −39 ms   | −18 to +8     |
+
+- svelte.dev wall: C 8.53 s, N 6.33 s (N−C −2.0 to −2.4 s every round). nuxt wall: no side beyond A/A.
+- N vs V: N faster on svelte.dev in every round (−249 to −435 ms/file); on nuxt V is ahead by +1 to +21 ms/file, beyond
+  A/A only in one round.
+- Point to make in your own words: the gain scales with graph size per test file; nuxt's files are small.
 
 Compatibility (same builds, release binding; Vitest `test/unit`, Vite unit, vuejs/core; files failing under N that pass
 on classic): 97 at the first sweep → 9 now, none of them mocks. Mock fixture: 10 files / 15 tests pass under N and
@@ -60,8 +72,9 @@ classic.
 
 ## Alternative
 
-- #12149 `lazyImports`: same goal, stays on Vite's per-module transform; on nuxt it had the lowest load per file in
-  the earlier (old-protocol) run, but failed 20 nuxt files that classic passes.
+- #12149 `lazyImports`: same goal, stays on Vite's per-module transform. It has the lowest load per file on nuxt here
+  too; in the earlier full-suite check on older builds it failed 20 nuxt files that classic passes (not rechecked on
+  these builds; the timed set leaves them out).
 - Vite runner prefetch (vitejs/vite#24373): keeps the classic runner and overlaps fetches; complementary, needs no
   bundled dev.
 

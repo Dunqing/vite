@@ -50,7 +50,18 @@ The factory text is the same either way; the runner decides at run time.
 
 ## Results
 
-{{PERF}}
+Module load per test file (setup + collect), Vitest #12149 build with a patch that imports test files through the
+runner, against Vitest's classic runner and #12149's `lazyImports` loader. Same machine and builds for every side;
+warm-up plus 5 rotated rounds; an A/A pair (classic against itself) gives the noise.
+
+| Suite                   | Classic | `lazyImports` | Module runner | Module runner vs classic, per round |
+| ----------------------- | ------- | ------------- | ------------- | ----------------------------------- |
+| svelte.dev (8 files)    | 951 ms  | 746 ms        | **392 ms**    | −440 to −609 ms (A/A −126 to +70)   |
+| nuxt `unit` (306 files) | 194 ms  | **149 ms**    | 161 ms        | −28 to −39 ms (A/A −18 to +8)       |
+
+On svelte.dev, wall time falls from 8.5 to 6.3 s. On nuxt, whose test files load small graphs, wall time does not
+change beyond noise, and `lazyImports` is slightly ahead of the runner (not settled). Test results are identical on
+every side. Data and setup: `perf/` in the prototype branch.
 
 Compatibility, on Vitest's own unit tests, Vite's unit tests and vuejs/core, with Vitest running test files through
 the runner: 9 test files fail that pass on Vitest's classic runner (down from 97 before the compatibility work), and
