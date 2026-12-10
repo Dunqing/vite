@@ -1,0 +1,487 @@
+From 4d376e79b417ed946f05d6e4e085b48782d67588 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 15:56:48 +0000
+Subject: [PATCH 14/15] fix(dev): key module runner externals by the copy each
+ importer gets
+
+The module runner's registry held one module per external id, so the
+first importer that loaded a bare specifier decided the copy for every
+importer: with two versions of a package in a workspace, or pnpm's
+strict layout, the other importers got the wrong copy (or the first
+importer's load failure).
+
+Externals are now keyed by the copy Node hands out. A load from a new
+directory gets the key of the copy whose namespace it received, or a
+new key (`id` for the first copy, `<id>\0<directory>` for the others).
+Factories read externals through `externalKey(id, <module id>)`.
+`externalSources` maps a key to its specifier and first importer, so a
+test runner can match its mocks by resolved file; `reset()` keeps all
+copies loaded.
+---
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  |  42 +++--
+ .../src/runtime/module-runner.js              | 171 ++++++++++++++----
+ internal-docs/module-runner/design.md         |   4 +-
+ .../tests/dev/dev-module-runner.test.ts       | 103 ++++++++++-
+ 4 files changed, 267 insertions(+), 53 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index 0d187d14..16fe9d49 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -404,10 +404,10 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+       return;
+     }
+     let id = importee.id.as_str();
+-    // var [binding_name] = __rolldown_runtime__.loadExports(id);
++    // var [binding_name] = __rolldown_runtime__.loadExports(__rolldown_runtime__.externalKey(id, __rolldown_module_id__));
+     let call_expr = Expression::new_call_with_arg(
+       Expression::new_member_access_expr("__rolldown_runtime__", "loadExports", self),
+-      ast::Expression::new_string_literal(SPAN, Str::from_str_in(id, self), None, self),
++      self.make_external_key_call(id),
+       false,
+       self,
+     );
+@@ -607,14 +607,28 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+   }
+ 
+   /// The id the runtime registry knows a module by: the stable id of a bundled module, and in
+-  /// module runner mode the id of an external (what `loadExternal` loaded).
+-  pub fn registry_id<'a>(&self, module: &'a Module) -> &'a str {
++  /// module runner mode the key the runtime gave the external when this module's payload loaded
++  /// it (`externalKey`): a bare specifier may resolve to a different copy in another importer.
++  fn registry_id_expr(&self, module: &Module) -> ast::Expression<'ast> {
+     match module {
+-      Module::External(ext) if self.module_runner => ext.id.as_str(),
+-      _ => module.stable_id().as_ref(),
++      Module::External(ext) if self.module_runner => self.make_external_key_call(ext.id.as_str()),
++      _ => ast::Expression::new_string_literal(
++        SPAN,
++        Str::from_str_in(module.stable_id().as_ref(), self),
++        None,
++        self,
++      ),
+     }
+   }
+ 
++  /// Module runner mode: `__rolldown_runtime__.externalKey("<id>", __rolldown_module_id__)`, the
++  /// registry key of the external `id` as this module imports it.
++  fn make_external_key_call(&self, id: &str) -> ast::Expression<'ast> {
++    let importer =
++      Expression::new_id_ref_expr(SPAN, crate::hmr::utils::MODULE_ID_PARAM_FOR_HMR, self);
++    self.make_runtime_call_with_id_and_arg("externalKey", id, importer)
++  }
++
+   /// Module runner mode: `import.meta` of this module, created by the runtime from the
+   /// module id. `import.meta.hot` keeps its own rewrite.
+   pub fn rewrite_import_meta_for_module_runner(&self, expr: &mut ast::Expression<'ast>) {
+@@ -751,9 +765,12 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+           self,
+         )
+       }
+-      Module::External(ext) if self.module_runner => {
+-        self.make_runtime_call_with_id("loadExports", ext.id.as_str())
+-      }
++      Module::External(ext) if self.module_runner => Expression::new_call_with_arg(
++        Expression::new_member_access_expr("__rolldown_runtime__", "loadExports", self),
++        self.make_external_key_call(ext.id.as_str()),
++        false,
++        self,
++      ),
+       Module::External(_) => Expression::new_id_ref_expr(
+         SPAN,
+         &self.generated_static_import_infos[&importee.idx()],
+@@ -1099,12 +1116,7 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+   pub fn make_init_module_call(&self, module: &Module) -> ast::Expression<'ast> {
+     Expression::new_call_with_arg(
+       Expression::new_member_access_expr("__rolldown_runtime__", "initModule", self),
+-      ast::Expression::new_string_literal(
+-        SPAN,
+-        Str::from_str_in(self.registry_id(module), self),
+-        None,
+-        self,
+-      ),
++      self.registry_id_expr(module),
+       false,
+       self,
+     )
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index a4b30b48..2c08013e 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -75,18 +75,35 @@ export class ModuleRunner extends DevRuntime {
+    */
+   globalThisAsTopLevelThis;
+   /**
+-   * Externals loaded by `loadExternal`, by id. They live outside `moduleCache` so `reset()`
+-   * keeps them, like Node keeps its own module cache.
++   * Externals loaded by `loadExternal`, by registry key (see `externalKey`). They live outside
++   * `moduleCache` so `reset()` keeps them, like Node keeps its own module cache.
+    * @type {Map<string, any>}
+    */
+   externals = new Map();
+   /**
+-   * Externals that failed to load, by id, with their error. A runner may replace such a module
+-   * (a mock of a module that does not exist); `initModule` throws the error if it runs as is.
++   * Externals that failed to load, by registry key, with their error. A runner may replace such
++   * a module (a mock of a module that does not exist); `initModule` throws the error if it runs
++   * as is.
+    * @type {Map<string, unknown>}
+    */
+   externalErrors = new Map();
+-  /** @type {Map<string, Promise<any>>} */
++  /**
++   * What each external's registry key was loaded as: the specifier, and the importer (a stable
++   * id) of the first load, which a runner can resolve the specifier from (to find its mocks).
++   * @type {Map<string, { id: string, importer: string | undefined }>}
++   */
++  externalSources = new Map();
++  /**
++   * The registry key of each external by the directory it was imported from, then by specifier.
++   * @type {Map<string, Map<string, string>>}
++   */
++  #externalKeys = new Map();
++  /**
++   * The registry keys of each specifier's copies.
++   * @type {Map<string, string[]>}
++   */
++  #externalCopies = new Map();
++  /** @type {Map<string, Promise<string>>} */
+   #loadingExternals = new Map();
+   /** @type {Map<string, object>} */
+   #importMetas = new Map();
+@@ -273,7 +290,7 @@ export class ModuleRunner extends DevRuntime {
+   /**
+    * Called before the modules of `ids` run for the first time (after their payload arrived,
+    * and before an external that `import()` loads runs; `ids` then holds only that external's
+-   * specifier), so a subclass can prepare replacements asynchronously, for example mocks whose
++   * registry key, see `externalKey`), so a subclass can prepare replacements asynchronously, for example mocks whose
+    * factories are async. `initModule` itself is synchronous.
+    * @param {string[]} _ids
+    * @returns {void | Promise<void>}
+@@ -461,63 +478,153 @@ export class ModuleRunner extends DevRuntime {
+   }
+ 
+   /**
+-   * Load an external before the factories that read it run, and register it under its id.
+-   * The first importer that loads an id decides what it resolves to: the registry holds one
+-   * module per id.
++   * Load an external before the factories that read it run, and register it. Resolves to its
++   * registry key (see `externalKey`).
+    * @param {string} id
+    * @param {string} [importer] the stable id of the module that imports it
++   * @returns {Promise<string>}
+    */
+   async loadExternal(id, importer) {
+-    if (this.externals.has(id) || this.externalErrors.has(id)) return;
+-    await this.#load(id, importer);
++    const scope = this.#scopeOf(id, importer);
++    return this.#externalKeys.get(scope)?.get(id) ?? this.#load(id, importer, scope);
++  }
++
++  /**
++   * The registry key of the external `id` that `importer` (a stable id) imports, once
++   * `loadExternal` loaded it from there. A bare specifier resolves from the importer's
++   * directory, as in Node, so two importers may get different copies of a package. Importers
++   * that get the same module (the same namespace from Node) share its key, which is `id` for the
++   * first copy loaded and `<id>\0<directory>` for each other copy. An absolute path or a builtin
++   * is its own key.
++   * @param {string} id
++   * @param {string} [importer]
++   * @returns {string}
++   */
++  externalKey(id, importer) {
++    return this.#externalKeys.get(this.#scopeOf(id, importer))?.get(id) ?? id;
+   }
+ 
++  /** @type {Map<string | undefined, string>} */
++  #scopes = new Map();
++
+   /**
+-   * Loads an external, or waits for the load of it that is on the way. An earlier error stays
+-   * in `externalErrors` until this load settles.
++   * The directory a specifier resolves from in `importer`: Node resolves a bare or relative
++   * specifier, `#imports` included, from the importing file's directory.
+    * @param {string} id
+    * @param {string | undefined} importer
+-   * @returns {Promise<void>}
+    */
+-  #load(id, importer) {
+-    let loading = this.#loadingExternals.get(id);
++  #scopeOf(id, importer) {
++    if (nodePath.isAbsolute(id) || isBuiltin(id)) return '';
++    let scope = this.#scopes.get(importer);
++    if (scope === undefined) {
++      scope = nodePath.dirname(this.#resolveFrom(importer));
++      this.#scopes.set(importer, scope);
++    }
++    return scope;
++  }
++
++  /**
++   * Loads an external from `scope`, or waits for the load of it that is on the way, and resolves
++   * to its registry key. An earlier error stays in `externalErrors` until this load settles.
++   * The first directory that starts a load of a specifier gets the plain `id` for a copy it is
++   * the first to load, so which key a copy gets does not depend on which load settles first.
++   * @param {string} id
++   * @param {string | undefined} importer
++   * @param {string} scope
++   * @returns {Promise<string>}
++   */
++  #load(id, importer, scope) {
++    const loadingKey = `${scope}\0${id}`;
++    let loading = this.#loadingExternals.get(loadingKey);
+     if (!loading) {
++      if (!this.#firstScopes.has(id)) this.#firstScopes.set(id, scope);
+       loading = this.importNative(id, importer)
+         .then(
+-          (namespace) => {
+-            this.externals.set(id, namespace);
+-            this.externalErrors.delete(id);
+-          },
++          (namespace) => this.#registerExternal(id, importer, scope, { namespace }),
+           // Not fatal for the payload: a runner may replace the module (a mock of a module that
+           // does not exist). `initModule` throws the error if the module itself is run.
+-          (error) => {
+-            this.externalErrors.set(id, error);
+-          },
++          (error) => this.#registerExternal(id, importer, scope, { error }),
+         )
+-        .finally(() => this.#loadingExternals.delete(id));
+-      this.#loadingExternals.set(id, loading);
++        .finally(() => this.#loadingExternals.delete(loadingKey));
++      this.#loadingExternals.set(loadingKey, loading);
+     }
+     return loading;
+   }
+ 
++  /**
++   * The directory that started the first load of each specifier.
++   * @type {Map<string, string>}
++   */
++  #firstScopes = new Map();
++
++  /**
++   * Gives a load of `id` from `scope` its registry key: the key of the copy Node handed out
++   * already (the same namespace); otherwise the key this scope had (a load that failed, tried
++   * again), or a new one. A failed load keeps a key of its own scope, so that a retry that
++   * succeeds in one directory gives its copy to no other directory. A failed key that a retry
++   * left for another copy's key is dropped, unless a module (a mock) is registered under it.
++   * @param {string} id
++   * @param {string | undefined} importer
++   * @param {string} scope
++   * @param {{ namespace: any } | { error: unknown }} result
++   * @returns {string}
++   */
++  #registerExternal(id, importer, scope, result) {
++    let copies = this.#externalCopies.get(id);
++    if (!copies) {
++      copies = [];
++      this.#externalCopies.set(id, copies);
++    }
++    let keys = this.#externalKeys.get(scope);
++    if (!keys) {
++      keys = new Map();
++      this.#externalKeys.set(scope, keys);
++    }
++    let key =
++      'namespace' in result
++        ? copies.find((copy) => this.externals.get(copy) === result.namespace)
++        : undefined;
++    const previous = keys.get(id);
++    key ??= previous;
++    if (previous !== undefined && previous !== key && !this.moduleCache.has(previous)) {
++      copies.splice(copies.indexOf(previous), 1);
++      this.externalErrors.delete(previous);
++      this.externalSources.delete(previous);
++    }
++    if (key === undefined) {
++      key =
++        this.#firstScopes.get(id) === scope && !copies.includes(id) ? id : `${id}\0${scope}`;
++      copies.push(key);
++      this.externalSources.set(key, { id, importer });
++    }
++    if ('namespace' in result) {
++      this.externals.set(key, result.namespace);
++      this.externalErrors.delete(key);
++    } else {
++      this.externalErrors.set(key, result.error);
++    }
++    keys.set(id, key);
++    return key;
++  }
++
+   /**
+    * `import('<external>')` in a bundled module.
+    * @param {string} id
+    * @param {string} [importer] the stable id of the module that imports it
+    */
+   async importExternal(id, importer) {
++    const scope = this.#scopeOf(id, importer);
++    let key = this.#externalKeys.get(scope)?.get(id);
+     // Like Node, which does not keep a failed load: a later `import()` tries again (the file may
+     // exist now). A replacement (a mock) of the module stays.
+-    if (!this.externals.has(id) && !this.moduleCache.has(id)) {
+-      await this.#loadingExternals.get(id);
+-      if (this.externalErrors.has(id)) await this.#load(id, importer);
++    if (key === undefined || (!this.externals.has(key) && !this.moduleCache.has(key))) {
++      key = await this.#load(id, importer, scope);
+     }
+-    await this.loadExternal(id, importer);
+     // Like a lazy boundary: a runner may replace the external (a mock registered after the
+     // importing module started, as `vi.mock` hoisting does).
+-    if (!this.moduleCache.has(id)) await this.beforeRun([id]);
+-    this.initModule(id);
+-    return this.loadExports(id);
++    if (!this.moduleCache.has(key)) await this.beforeRun([key]);
++    this.initModule(key);
++    return this.loadExports(key);
+   }
+ 
+   /**
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 9218320c..ffce8ce2 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -20,7 +20,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ ## Design principles
+ 
+ 1. **Reuse the pull protocol; add no second payload format.** A lazy pull already has the shape a runner needs: one payload per graph, per-module factories, a registry gate (`initModule`), and a request that says what the client holds, so a second graph leaves out modules the runner holds. The server keeps no state per runner, as it keeps none per page. The flag only changes what a browser payload cannot do on a server. Externals are the first case, and `import.meta` is the second.
+-2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id, <importer id>)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id, <module id>)`. A bare external resolves from its importer's file, as in Node: a package installed only in a workspace package's `node_modules` (a devDependency) is not visible from the root. The registry holds one module per id, so the first importer that loads an id decides what it resolves to. The first load of an id decides, a failure included: a failed load is kept for static imports (a runner may replace the module), and only a later `import()` tries again, from its importer, as in Node. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the host (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes back with its file, and the runner pulls it like `import(file)` (`renderModuleRunnerEntry`). That module's lazy proxy has no importer in the graph, so the pull scans it, but only a proxy that `resolveDynamicImport` handed out: any other module missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
++2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id, <importer id>)`. The factory then reads the external with `initModule(key)` / `loadExports(key)` at the position of its import, like a bundled module, where `key` is `externalKey(id, <module id>)`. `import('<external>')` becomes `importExternal(id, <module id>)`. A bare external resolves from its importer's file, as in Node: a package installed only in a workspace package's `node_modules` (a devDependency) is not visible from the root. So the registry keys an external by the copy Node hands out, not by its specifier: a load from a new directory (Node resolves a bare or relative specifier, `#imports` included, from the importer's directory) gets the key of the copy whose namespace it got, or a new key (`id` for the first copy, `<id>\0<directory>` for the others; an absolute path or a builtin is its own key). Two workspace packages with different versions of one package each get theirs, and importers that share a copy share its module record, so a mock of that copy replaces it for all of them. `externalSources` maps a key to its specifier and first importer, so a runner can resolve it the way its mocks are registered (by file). The plain `id` goes to the copy of the directory that started the first load, so a key does not depend on which load settles first. A failed load is kept for static imports from that directory (a runner may replace the module), under a key of that directory alone, so a retry that succeeds gives its copy to no other directory; only a later `import()` tries again, from its importer, as in Node. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the host (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes back with its file, and the runner pulls it like `import(file)` (`renderModuleRunnerEntry`). That module's lazy proxy has no importer in the graph, so the pull scans it, but only a proxy that `resolveDynamicImport` handed out: any other module missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** The engine prepares a payload's map for `__rolldown_hmr_patch.js` in the output directory, so the runner runs the payload as `<outDir>/__rolldown_hmr_patch.js?n=<nonce>` (the nonce tells payloads apart) and the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself. The map is dropped when the runtime releases the payload (`onPayloadReleased`): then no factory or module from it is left, so no stack trace can point into it.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+ 5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Reading an export before its declaration ran (an import cycle) throws as in Node, unless the host sets `uninitializedExportsAsUndefined`: then the getter gives `undefined`, as Vite's SSR transform does "for backward compat". Vitest turns it on for drop-in compatibility with its classic runner; it is a spec deviation, so it is not the default. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+@@ -40,7 +40,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ - **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
+ - **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. An `import()` also waits for every module in the target's static closure whose top-level await an earlier import started, except the modules whose async body the importing code runs in (tracked with `AsyncLocalStorage` around async factories; a callback that a body leaves behind counts as the body while that run is pending, so its `import()` does not wait for the body either): a module whose top-level await does `import()` of a module that imports it would otherwise wait for itself. Vitest's classic runner tracks the same import chain. A factory that runs a TLA dependency for the first time still does not wait for it, since factories run synchronously (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)); waiting there would need async importer factories, whose verdict depends on the importee's closure like lazy evaluation's.
+ - **Function source text.** A payload prints each module body inside its factory, two levels deep, so the `toString()` of a multi-line function differs from the plain transform's in indentation (Vite's `import.spec` snapshots one). Printing each body at indent 0 and wrapping it as text would fix it, at the cost of shifting its source map by the wrapper's lines.
+-- **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). Two importers that resolve one bare id to different files share the first one's module.
++- **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). A load from a directory that already loaded the id costs a map lookup; a new directory costs one more native `import()`, which Node answers from its module cache when the copy is the same.
+ - **`import.meta.resolve`** uses CommonJS resolution (`createRequire().resolve`, so no `import` conditions and no ESM-only packages); only builtins resolve as in Node (`node:fs`). Node has no synchronous ESM resolve from a script; Vite's `createNodeImportMeta` registers a process-wide resolve hook for it, which a host can use through `createImportMeta` (Vitest does).
+ - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
+ - **A module id outside the root** has a stable id that `toStableId` does not produce.
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index d4c8f4e4..719729b8 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -299,10 +299,10 @@ test(
+       ],
+     );
+     const runner = new ModuleRunner({ transport, root: dir });
+-    // From the importer's file: the root has no `dep`, `pkg` has.
++    // From the importer's file: the root has no `dep`, `pkg` has. The first load does not decide
++    // for the other importer.
+     expect((await runner.import(path.join(dir, 'pkg/uses-dep.js'))).default).toBe('dep');
+-    const fromRoot = new ModuleRunner({ transport, root: dir });
+-    await expect(fromRoot.import(path.join(dir, 'root-dep.js'))).rejects.toThrow(
++    await expect(runner.import(path.join(dir, 'root-dep.js'))).rejects.toThrow(
+       /Cannot find package 'dep'/,
+     );
+ 
+@@ -352,7 +352,102 @@ test(
+ );
+ 
+ test(
+-  'the path entry serves only modules of the graph, and only to a module runner engine',
++  'two importers that resolve one bare specifier to different copies get their own copy',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const dep = (version: string) => ({
++      [`${version}/node_modules/dep/package.json`]: `{ "name": "dep", "type": "module", "exports": "./index.js" }`,
++      [`${version}/node_modules/dep/index.js`]: `export const version = '${version}';`,
++    });
++    const { dir, ModuleRunner, transport } = await setup(
++      {
++        // Two workspace packages with their own version of `dep`, as pnpm installs them.
++        ...dep('v1'),
++        ...dep('v2'),
++        'v1/uses.js': `import { version } from 'dep'; export { version }; export const later = () => import('dep');`,
++        'v1/nested/uses.js': `import { version } from 'dep'; export { version };`,
++        'v2/uses.js': `import { version } from 'dep'; export { version }; export const later = () => import('dep');`,
++        'v2/re-export.js': `export * from 'dep';`,
++        // Neither directory has `dep` yet.
++        'm1/load.js': `export const load = () => import('dep');`,
++        'm2/load.js': `export const load = () => import('dep');`,
++        'copies.test.js': `
++          import * as v1 from './v1/uses.js';
++          import * as v1Nested from './v1/nested/uses.js';
++          import * as v2 from './v2/uses.js';
++          import * as v2ReExport from './v2/re-export.js';
++          export { v1, v1Nested, v2, v2ReExport };
++          export { load as m1 } from './m1/load.js';
++          export { load as m2 } from './m2/load.js';
++        `,
++      },
++      ['copies.test.js'],
++      onTestFinished,
++      {},
++      [
++        {
++          name: 'external-dep',
++          resolveId: (id: string) => (id === 'dep' ? { id, external: true } : null),
++        },
++      ],
++    );
++    const entry = path.join(dir, 'copies.test.js');
++    const runner = new ModuleRunner({ transport, root: dir });
++    const out = await runner.import(entry);
++    expect(out.v1.version).toBe('v1');
++    expect(out.v1Nested.version).toBe('v1');
++    expect(out.v2.version).toBe('v2');
++    expect(out.v2ReExport.version).toBe('v2');
++    expect((await out.v1.later()).version).toBe('v1');
++    expect((await out.v2.later()).version).toBe('v2');
++
++    // One registry key per copy: importers that get the same module from Node share it.
++    const v1Key = runner.externalKey('dep', 'v1/uses.js');
++    const v2Key = runner.externalKey('dep', 'v2/uses.js');
++    expect(runner.externalKey('dep', 'v1/nested/uses.js')).toBe(v1Key);
++    expect(v2Key).not.toBe(v1Key);
++    expect(runner.externals.size).toBe(2);
++    expect(runner.externalSources.get(v2Key)?.id).toBe('dep');
++
++    // A failed load is its directory's own: once `dep` is installed in one directory, an
++    // `import()` there tries again and gets that copy, and the other directory still fails.
++    await expect(out.m1()).rejects.toThrow(/Cannot find package 'dep'/);
++    await expect(out.m2()).rejects.toThrow(/Cannot find package 'dep'/);
++    for (const [name, code] of Object.entries(dep('m1'))) {
++      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
++      fs.writeFileSync(path.join(dir, name), code);
++    }
++    expect((await out.m1()).version).toBe('m1');
++    await expect(out.m2()).rejects.toThrow(/Cannot find package 'dep'/);
++
++    // reset() keeps every copy loaded.
++    runner.reset();
++    const again = await runner.import(entry);
++    expect([again.v1.version, again.v2.version]).toEqual(['v1', 'v2']);
++    expect(runner.externals.size).toBe(3);
++
++    // A runner replaces one copy and leaves the other (a mock of the file one importer resolves).
++    class ReplacingRunner extends ModuleRunner {
++      override initModule(id: string) {
++        const source = this.externalSources.get(id);
++        if (source?.importer?.startsWith('v2/') && !this.moduleCache.has(id)) {
++          this.registerModule(id, { exports: { version: 'mocked' } });
++        }
++        return super.initModule(id);
++      }
++    }
++    const mocked = await new ReplacingRunner({ transport, root: dir }).import(entry);
++    expect([mocked.v1.version, mocked.v1Nested.version, mocked.v2.version]).toEqual([
++      'v1',
++      'v1',
++      'mocked',
++    ]);
++    expect((await mocked.v2.later()).version).toBe('mocked');
++  },
++);
++
++test(
++  'the path entry adds a module the graph does not hold, and only on a module runner engine',
+   { timeout: TEST_TIMEOUT },
+   async ({ onTestFinished }) => {
+     const files = {
+-- 
+2.43.0
+

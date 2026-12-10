@@ -1,6 +1,6 @@
 # Rebased series: notes
 
-Series `0001`–`0013` on rolldown/rolldown `8f03933d` (v1.5.0, 2026-12-10), Dunqing/rolldown `feat/dev-module-runner` = `5c4ad564` (`0001`–`0012` = `239acd86`) (`0001`–`0011` = `eec006d6`). The old series (on `cabdc773`, `5bf932d3`) is `../000*.patch`. The decision to port to the pull protocol (option A) is in `../DECISIONS.md`.
+Series `0001`–`0015` on rolldown/rolldown `8f03933d` (v1.5.0, 2026-12-10), Dunqing/rolldown `feat/dev-module-runner` = `e5bb04d4` (`0001`–`0013` = `5c4ad564`) (`0001`–`0012` = `239acd86`) (`0001`–`0011` = `eec006d6`). The old series (on `cabdc773`, `5bf932d3`) is `../000*.patch`. The decision to port to the pull protocol (option A) is in `../DECISIONS.md`.
 
 ## What changed per commit
 
@@ -19,6 +19,13 @@ Main's pull-based HMR and lazy compilation (rolldown#11944) removed `compileEntr
 - `0012` (compatibility worker, `239acd86`): externals resolve from their importer (`loadExternal(id, importer)`, `importExternal(id, importer)`, `importNative(id, importer)`, one vm script per importing file, ~10 µs); reads of `require`/`__filename`/`__dirname` become `commonJsGlobal(id, name, flags)` per read site (CommonJS modules always; ES modules with the runner option `commonJsGlobalsInEsm`, otherwise Node's `ReferenceError`); runner option `uninitializedExportsAsUndefined` (the user's "Copy behind an option"; only TDZ errors of the getter's own binding, not a body's); `import()` of a failed external retries; `ERR_MODULE_NOT_FOUND` on an unresolved computed `import()`; builtins in `import.meta.resolve`; `import.meta`/CommonJS paths drop a stable id's query. Results: `bench-data/vitest-compat/PULL-RESULTS.md` (N-only files 97 in the sweep, 94 on `eec006d6`, 26 on `239acd86`).
 
 - `0013` (compatibility worker 2, `5c4ad564`): runner option `globalThisAsTopLevelThis` (the user's "Copy behind an option"; the factory is called with that `this`, the factory text is unchanged); `require?.('./bundled')` goes to the registry (the scanner already recorded it; only the finalizer skipped the `ChainExpression` form); `import()` waits for modules in the target's static closure whose top-level await an earlier import started, except bodies the importing code runs in (`AsyncLocalStorage` around async factories; a store counts only while its run is the pending one). Not built: Vite `import.spec`'s `Function#toString` indentation, which needs each module body printed at indent 0 and wrapped as text with a source-map line shift (~0.5–1 day).
+
+- `0014` (pre-upstream worker, `4d376e79`): externals are keyed by the copy each importer gets, not by the bare id. A load from a new directory (Node resolves bare and relative specifiers, `#imports` too, from the importer's directory) gets the key of the copy whose namespace Node handed out, or a new key: `id` for the first-requested directory's copy, `<id>\0<directory>` for others; absolute paths and builtins are their own key. Factories read externals through `externalKey(id, __rolldown_module_id__)` (codegen: `initModule`, `loadExports`, `export *`). `externalSources` maps a key to `{ id, importer }` so a runner can resolve its mocks by file; `loadExternal` resolves to the key; `beforeRun([key])` for an external `import()`. A failed load keeps a key of its own directory (a retry that succeeds gives its copy to no other directory); a failed key a retry left is dropped unless a mock is registered under it. Behavior change for runner subclasses: hooks see keys, not specifiers, for second copies.
+- `0015` (`e5bb04d4`): `renderModuleRunnerEntry(file)` adds a file the graph does not hold: `Bundler::add_module_runner_entry` resolves the path as `import(file)` with no importer (through `resolveId` hooks and the lazy plugin), records the proxy as a runtime entry like `resolveDynamicImport`'s, and the entry pull scans it. Refused: an external, a path that resolves to another module (a symlinked path; the error names the target), a missing file. Host-only and gated on `moduleRunner` as before; a page's pull still can't name a path or scan such a proxy. The harness (`scripts-pull/runner-config.mjs`) now writes an empty entry; `ROLLDOWN_ENTRY_ALL_TESTS=1` restores the old one.
+
+## Verification on `e5bb04d4` (`0014`, `0015`)
+
+Release binding. Rust: fmt, clippy `--workspace --all-targets --deny warnings` (CI's command; with `--all-features` it fails on an unfulfilled `#![expect(clippy::print_stderr)]` in untouched `rolldown_binding/src/lib.rs`), `cargo check --workspace --all-features --all-targets --locked`, `cargo test -p rolldown -- hmr lazy dev_mode` (122 + 15), `rolldown_dev` (75), `rolldown_common` + lazy plugin, typos, `cargo ls-lint`. Node: test:main 2376 passed (2 skipped), watcher 94, test:types, `vp fmt`, knip, publint. `dev-module-runner` 13 tests (1 new: two copies of one package, a retry in one directory, a mock of one copy, `reset()`; 2 changed: one runner sees the root's failure after `pkg`'s success; the path entry adds a module outside the graph and it gets edits). Two `/code-review` medium rounds: round 1 (shared failed keys handed a retried copy to other directories; mock sync after a retry; stale doc; symlink message) fixed; round 2 (registration chain could stall a directory behind another's slow load; orphaned failed keys; nits) fixed, not reviewed a third time. Mock fixture 10/15 under C and N (debug binding, empty entry). Compat: see `bench-data/vitest-compat/pull-entry/`.
 
 ## Verification on `eec006d6`
 
@@ -41,7 +48,7 @@ Debug binding. Rust: fmt, clippy `--deny warnings`, `cargo check --workspace --a
 
 These were already in the old series unless marked new.
 
-- (`0012`) Externals are keyed by bare id: the first importer's load decides for all, a failure included (two workspace packages with different versions of one package share the first). Fix: key by resolved URL; needs the importer in the external's registry key (codegen), ~0.5–1 day.
+- (`0012`) ~~Externals are keyed by bare id~~: fixed in `0014`.
 - (`0013`) `require?.('./x').foo` and other chains with the call inside are still not rewritten (only a bare `require?.('./x')` is).
 - Import attributes on an external `import()` or a computed `import()` are dropped.
 - `import.meta.resolve` uses CommonJS resolution: ESM-only packages throw (builtins fixed in `0012`). Vitest uses Vite's `createNodeImportMeta`; making it Rolldown's default means a process-wide resolve hook like Vite's (small–medium).
@@ -53,7 +60,7 @@ These were already in the old series unless marked new.
 - `root` defaults to `process.cwd()`; stable ids are relative to the engine's `cwd`.
 - No `types` entry for `rolldown/experimental/module-runner`.
 - The runner learns of edits only through forwarded pushes (`markStale`) or a catch-up in its next pull.
-- The entry must be in the graph: a host has to write an entry that `import()`s every test file.
+- ~~The entry must be in the graph~~: `0015` adds a missing file on demand. Open: whether such a root keeps getting updates after a full rebuild (shared with computed `import()` targets).
 - The sweep's "Lazy entry module not found in cache" crash does not reproduce on the pull path: automocking.spec now gets the entry gate's `is not in the module graph` (a module reached only through `import type` + `vi.importActual`). The error still exists in `HmrStage::lazy_routes`.
 - Cycle-read option: done in `0012` (`uninitializedExportsAsUndefined`, `__exportAll` only; `__reExport` forwards to the source namespace).
 - (`0013`) A factory that runs a TLA dependency for the first time does not wait for it (factories run synchronously; needs async importer factories, a closure verdict like lazy evaluation's). A callback that a TLA body leaves behind does not wait for that body while it is pending. Payload function text is indented two levels deeper than the plain transform's (Vite import.spec).
