@@ -14,12 +14,21 @@ pull-protocol port, before and after the compatibility fixes, with C rerun first
 
 ## Result (N-only failing files)
 
-| suite                 | sweep (old protocol) | baseline `eec006d6` | fixed `239acd86` | `5c4ad564` + scripts-pull `551d811` |
-| --------------------- | -------------------- | ------------------- | ---------------- | ----------------------------------- |
-| Vitest `test/unit`    | 37                   | 33                  | 24               | 19                                  |
-| Vite unit             | 53                   | 57 (of 86 files)    | 2                | 2                                   |
-| vuejs/core            | 7                    | 4                   | 0                | 0                                   |
-| **total**             | **97**               | **94**              | **26**           | **21**                              |
+| suite              | sweep (old protocol) | baseline `eec006d6` | fixed `239acd86` | `5c4ad564` + scripts-pull `551d811` | + mock fixes (scripts-pull, see below) |
+| ------------------ | -------------------- | ------------------- | ---------------- | ----------------------------------- | -------------------------------------- |
+| Vitest `test/unit` | 37                   | 33                  | 24               | 19                                  | 7                                      |
+| Vite unit          | 53                   | 57 (of 86 files)    | 2                | 2                                   | 2                                      |
+| vuejs/core         | 7                    | 4                   | 0                | 0                                   | 0                                      |
+| **total**          | **97**               | **94**              | **26**           | **21**                              | **9**                                  |
+
+Mock fixes (mock-fix worker, 2026-12-10, Rolldown `5c4ad564` unchanged, release binding): all 12 mock files of the 21 now
+pass under N and nothing new fails. C was rerun first on a fresh `/home/user/w` (same SHAs) and matches `pull-fix5/`
+exactly. Every fix is in `scripts-pull/` (MOCK-PLAN.md, "Build status"): D/G/B/C `bcd2c03e`, E+F `b2251fd5`, A
+`a32dc00b`, I in the commit that adds this paragraph (Vitest's `getImporter` maps a payload frame through the payload
+source map; the `absolute-mock-paths` rewrite is gone). Left: the 9 files below that are not mocks. Data:
+`pull-mock/` (`C/`, `final/` = N on all three suites with `RMR_PROFILE`, `g*/` per fix group). The mock fixture now
+runs on this harness (`scripts-pull/fixture.sh`): 10 files / 15 tests pass under N and C (a bad runner path fails all
+10 under N); `domock-cached.test.ts` is new (A).
 
 `5c4ad564` (second compatibility worker, 2026-12-10): C was rerun on a freshly set up `/home/user/w` (same SHAs) and
 matches the earlier C exactly (Vitest 224/1, Vite 84/2, vue 185/0). Of the 26, these 5 now pass and nothing new fails:
@@ -52,12 +61,12 @@ the external itself still loads once per id.
 
 ## Remaining N-only failures by class (21 after `5c4ad564`; struck rows fixed)
 
-| class                                 | Vitest | Vite | vue | files                                                                                                                                                                                                 |
-| ------------------------------------- | ------ | ---- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| mocks (sized in pull-fix5/MOCK-PLAN.md) | 12     | 0    | 0   | do-mock, do-mock-reset-modules, unmock-import, mocked, mocked-circular, mocked-import-circular, mocking/{circular-mocks, external, factory, retry-dynamic-import, self-importing, virtual} |
-| Vite plugin pipeline in bundled dev   | 4      | 1    | 0   | import-client (`__DEFINES__`), ~~injector-mock~~ (fixed: a harness rewrite, not dynamic-import-vars), web-worker-mock, web-worker-node, imports (3 tests `?url`/`@vite/client`, 1 message in classic's root-relative format); Vite worker.spec (`vite:worker`) |
-| CJS interop (out of scope)            | 3      | 0    | 0   | interop, module (5 interop tests + 1 that probes `__vite_ssr_import__` to tell inlined from external), inlined (`typeof exports` in an ES module)                                                       |
-| function source text                  | 0      | 1    | 0   | Vite import.spec: `Function#toString` of a helper is re-indented by the factory wrapper (terser.spec now passes). Not built: needs each body printed at indent 0 and wrapped as text, with a source-map line shift, ~0.5–1 d                                                                                        |
-| ~~top-level `this`~~ (fixed) | 1      | 0    | 0   | top-level-this: classic gives `globalThis`; payloads are strict, so `undefined` as in native ESM                                                                                                      |
-| ~~TLA importers do not wait~~ (fixed) | 1      | 0    | 0   | reset-modules-imports: `y` imports `x` while x's top-level await is pending; N does not wait (known limitation). Waiting naively would deadlock the test's first phase (`x` awaits `import('./y')`). |
-| ~~entry not in the graph~~ (fixed) | 1      | 0    | 0   | mocking/automocking: `vi.importActual` of a module reached only through `import type`. The "Lazy entry module not found in cache" crash no longer occurs; the engine rejects it cleanly (`is not in the module graph`). |
+| class                                     | Vitest | Vite | vue | files                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | ------ | ---- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~mocks~~ (fixed, pull-fix5/MOCK-PLAN.md) | 12     | 0    | 0   | do-mock, do-mock-reset-modules, unmock-import, mocked, mocked-circular, mocked-import-circular, mocking/{circular-mocks, external, factory, retry-dynamic-import, self-importing, virtual}                                                                     |
+| Vite plugin pipeline in bundled dev       | 4      | 1    | 0   | import-client (`__DEFINES__`), ~~injector-mock~~ (fixed: a harness rewrite, not dynamic-import-vars), web-worker-mock, web-worker-node, imports (3 tests `?url`/`@vite/client`, 1 message in classic's root-relative format); Vite worker.spec (`vite:worker`) |
+| CJS interop (out of scope)                | 3      | 0    | 0   | interop, module (5 interop tests + 1 that probes `__vite_ssr_import__` to tell inlined from external), inlined (`typeof exports` in an ES module)                                                                                                              |
+| function source text                      | 0      | 1    | 0   | Vite import.spec: `Function#toString` of a helper is re-indented by the factory wrapper (terser.spec now passes). Not built: needs each body printed at indent 0 and wrapped as text, with a source-map line shift, ~0.5–1 d                                   |
+| ~~top-level `this`~~ (fixed)              | 1      | 0    | 0   | top-level-this: classic gives `globalThis`; payloads are strict, so `undefined` as in native ESM                                                                                                                                                               |
+| ~~TLA importers do not wait~~ (fixed)     | 1      | 0    | 0   | reset-modules-imports: `y` imports `x` while x's top-level await is pending; N does not wait (known limitation). Waiting naively would deadlock the test's first phase (`x` awaits `import('./y')`).                                                           |
+| ~~entry not in the graph~~ (fixed)        | 1      | 0    | 0   | mocking/automocking: `vi.importActual` of a module reached only through `import type`. The "Lazy entry module not found in cache" crash no longer occurs; the engine rejects it cleanly (`is not in the module graph`).                                        |

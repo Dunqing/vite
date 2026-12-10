@@ -9,6 +9,7 @@
 // 5. the reporter's code frame: files the Rolldown engine transformed are not in Vite's module graph
 // 7. Vitest's resolve RPC (the mocker's resolver) applies resolve.alias in a bundled environment
 // 6. vi.mock / vi.doMock / vi.importActual / vi.importMock through the runner (VitestRolldownRunner)
+// 8. vi.mock's importer: a stack frame in a payload is mapped to the module's file (the runner's source maps)
 //   node patch-vitest5-rolldown-module-runner-pull.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,11 +25,15 @@ const find = (needle) =>
 const cli = find('function createMethodsRPC(project, methodsOptions = {})')
 const test = find('class TestRunner {')
 const runnerChunk = find('class VitestModuleRunner extends')
+const vi = find('function getImporter(name) {')
 const reporter = find(
   '// we are checking that this module was processed by us at one point',
 )
 const rolldownImportFileSource = fs
-  .readFileSync(new URL('./vitest-rolldown-runner5-pull.js', import.meta.url), 'utf8')
+  .readFileSync(
+    new URL('./vitest-rolldown-runner5-pull.js', import.meta.url),
+    'utf8',
+  )
   .trim()
 const edits = [
   [
@@ -66,6 +71,11 @@ class TestRunner {`,
     runnerChunk,
     '\t\t\tsourcemapInterceptor: "prepareStackTrace",',
     '\t\t\tsourcemapInterceptor: process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" ? { retrieveSourceMap: (file) => globalThis.__vitestRolldownRunner?.getSourceMap(file) ?? null } : "prepareStackTrace", /*rmr4*/',
+  ],
+  [
+    vi,
+    '\treturn parseSingleStack(stackArray[importerStackIndex + 1])?.file || "";',
+    '\tconst frame = parseSingleStack(stackArray[importerStackIndex + 1]); /*rmr4*/\n\treturn (process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" && globalThis.__vitestRolldownRunner?.originalFile(frame)) || frame?.file || "";',
   ],
   [
     reporter,

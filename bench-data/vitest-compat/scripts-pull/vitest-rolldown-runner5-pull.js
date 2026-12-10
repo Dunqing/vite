@@ -16,7 +16,9 @@ async function rolldownImportFile(testRunner, filepath, source) {
   const { createNodeImportMeta } = await import('vite/module-runner')
   const nodePath = await import('node:path')
   const fs = await import('node:fs')
-  const builtins = new Set((await import('node:module')).builtinModules)
+  const { builtinModules, SourceMap } = await import('node:module')
+  const builtins = new Set(builtinModules)
+  const { fileURLToPath } = await import('node:url')
   const state = testRunner.workerState
   const environment = testRunner.viteEnvironment
   const mocker = testRunner.moduleRunner.mocker
@@ -352,6 +354,40 @@ async function rolldownImportFile(testRunner, filepath, source) {
         ? this.__toESM(exports, isNodeMode)
         : exports
     }
+    // The file of the module a stack frame in a payload points into, through the payload's source
+    // map: Vitest takes the importer of `vi.mock` from an unmapped frame (`getImporter`).
+    originalFile(frame) {
+      const map = frame && this.sourceMaps.get(frame.file)
+      if (!map) return undefined
+      let cached = this.payloadMaps.get(frame.file)
+      if (cached?.map !== map) {
+        const json = JSON.parse(map)
+        cached = {
+          map,
+          root: json.sourceRoot ?? '',
+          consumer: new SourceMap(json),
+        }
+        // the maps of released payloads go (`onPayloadReleased` dropped them from `sourceMaps`)
+        for (const file of this.payloadMaps.keys())
+          if (!this.sourceMaps.has(file)) this.payloadMaps.delete(file)
+        this.payloadMaps.set(frame.file, cached)
+      }
+      // a mapping on the frame's own line (`findOrigin` would take one from an earlier line)
+      const entry = cached.consumer.findEntry(frame.line - 1, frame.column - 1)
+      const source =
+        entry?.generatedLine === frame.line - 1 && entry.originalSource
+      // a virtual module has no file to resolve a relative path from (Rolldown writes `\0` ids
+      // relative to the output directory, `../../\0virtual:x`)
+      if (!source || source.includes('\0')) return undefined
+      if (source.startsWith('file://')) return fileURLToPath(source)
+      const query = source.indexOf('?')
+      return nodePath.resolve(
+        this.outDir ?? root,
+        cached.root,
+        query === -1 ? source : source.slice(0, query),
+      )
+    }
+    payloadMaps = new Map()
     // From bench-data/vitest-rolldown-module-runner/scripts/vitest-rolldown-runner.js (bce55a19):
     // externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
     // (`deps.interopDefault`) unwraps `exports.__esModule` + `exports.default`. Vite's own runner
@@ -419,15 +455,21 @@ async function rolldownImportFile(testRunner, filepath, source) {
     },
   })
   globalThis.__vitestRolldownRunner = runner
-  // Vitest takes the importer of `vi.mock` from the stack, before source maps: inside a payload it is
-  // the payload file. `vi.mock` is called from the test file (hoisted or not), so resolve from there.
+  // Fallback for an importer that is still a payload file (a frame `originalFile` could not map, or a
+  // payload without a source map):
+  // resolve from the test file, where a hoisted `vi.mock` is.
   const mockerOptions = mocker?.options
   if (mockerOptions && !mockerOptions.__rolldownResolveId) {
     const resolveId = mockerOptions.resolveId
     mockerOptions.__rolldownResolveId = resolveId
     mockerOptions.resolveId = (rawId, importer) => {
       const current = globalThis.__vitestRolldownRunner
-      if (current?.sourceMaps.has(importer)) importer = current.testFile
+      if (
+        current &&
+        (current.sourceMaps.has(importer) ||
+          /\/__rolldown_hmr_patch\.js(\?|$)/.test(importer))
+      )
+        importer = current.testFile
       return resolveId(rawId, importer)
     }
   }

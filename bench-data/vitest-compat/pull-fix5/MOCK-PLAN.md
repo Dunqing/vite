@@ -66,6 +66,16 @@ Landed in `scripts-pull/vitest-rolldown-runner5-pull.js`; data in `../pull-mock/
   plus the externals, not the whole cached graph: a cached module's own imports cannot change what a new importer
   gets.
 
+- I: the patch rewrites Vitest's `getImporter`: a stack frame in a payload is mapped to its module's file through the
+  payload's source map (Node's `SourceMap`, a mapping on the frame's own line only; virtual sources give none). The
+  `absolute-mock-paths` rewrite is dropped, so Vitest's messages show the specifier as written. A frame that does not
+  map, or a payload without a map, falls back to resolving from the test file. `helper.test.ts` (a relative
+  `vi.doMock` in `src/helpers/`) fails without the mapping. Not handled (review nits): `#` fragments or a URL
+  `sourceRoot` in map sources, the wrapper's column offset on a payload's first line, Windows path keys.
+- Cost of A's check on all three suites (`pull-mock/final`, `RMR_PROFILE`): Vitest 207 files, 1646 checks, 5.9 ms
+  (0.07% of import time); Vite 86 files, 49513 checks, 8.8 ms (0.08%); vue 142 files, 68540 checks, 29.7 ms (0.21%,
+  at most 4.78 ms in one file). Not counted: the `resolveMocks` + check on each `import()` of a cached module.
+
 Known limitations of A, from `/code-review` (round 2 found a deadlock in the concurrency fix, so it was trimmed):
 
 - Two concurrent `import()`s of a module being swapped to a new mock: the second can get the actual module, memoized.
