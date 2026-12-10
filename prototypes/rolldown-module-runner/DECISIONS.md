@@ -20,3 +20,4 @@
   - Mock error paths (I): "Map stack frames": map Vitest's stack frame through the payload source map rather than dropping the absolute-path rewrite.
   - doMock and cached static imports (A): "Yes, match classic": a module first run after doMock gets the new mock even when it statically imports an already-cached dependency; measure the cost of walking the cached graph.
   - Optional Rolldown APIs (replace/restore module + cached-import hook, importer passed to initModule, resolved id per stable id in payloads): "None for now"; revisit before proposing upstream.
+- Mock fixes landed (bench-data/vitest-compat c437e4d; N-only 21 → 9, none mocks). User's choice for next: "Draft upstream proposal": a worker drafts Rolldown and Vitest proposal text for review, nothing posted; the remaining 9 files are listed as known gaps.

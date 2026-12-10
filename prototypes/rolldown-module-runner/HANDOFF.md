@@ -6,6 +6,74 @@ From session `👑 vite runner prefetch` (session_018ogydcJSiUjWvXWeU6YvEr). Tha
 
 Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (one fetch per graph, Rolldown doing the linking and analysis, lazy evaluation), so Vitest can use it instead of a JS re-implementation.
 
+## Update 2026-12-10 (coordinator rotation from session_018ogydaytUoHgQP5XiexKWm)
+
+This section supersedes the older ones where they disagree. Benchmark numbers below and in the 2026-12-09 section were measured on the old protocol (Rolldown cabdc773, 1f268ae3, 5bf932d3). Nothing has been timed on the current tip.
+
+### Landed
+
+- Dunqing/rolldown `feat/dev-module-runner` = 5c4ad564: 13 commits on rolldown/rolldown main 8f03933d (v1.5.0).
+  - 0001–0011 are ported to main's pull protocol (eec006d6): host-only `DevEngine.renderModuleRunnerEntry(file, query)`; the runner pulls through renderPatch with its own have-set; there is no per-client server state.
+  - 0012 compatibility (239acd86): externals resolve from their importer; `require`/`__filename`/`__dirname` (option `commonJsGlobalsInEsm`); option `uninitializedExportsAsUndefined`.
+  - 0013 (5c4ad564): option `globalThisAsTopLevelThis`; import() waits for pending TLA.
+  - Patches and per-commit notes with open items: `rebased/` and `rebased/NOTES.md`.
+- On this branch (tip c437e4d):
+  - the Vitest-side harness for the pull protocol: `bench-data/vitest-compat/scripts-pull/`, plus `scripts-pull/fixture.sh` for the mock fixture (10 files / 15 tests);
+  - results: `bench-data/vitest-compat/PULL-RESULTS.md`, `pull-mock/`;
+  - `pull-fix5/MOCK-PLAN.md`: the mock fixes as built, under "Build status", with the known limitations. All mock fixes are Vitest-side.
+- Harness builds: Vite rolldown-canary 833c1f0, Vitest #12149 4e8041b, Rolldown 5c4ad564 with the release binding.
+
+### Compatibility (C vs N on Vitest unit, Vite unit, vuejs/core)
+
+N-only failing files went from 97 (sweep, old protocol) to 94 (pull baseline), 26, 21, and now 9. None of the 9 are mocks:
+
+- bundled-dev plugin pipeline: import-client, imports, web-worker-mock, web-worker-node, Vite worker.spec;
+- CJS interop: interop, module, inlined;
+- Function#toString whitespace: Vite import.spec.
+
+No file passes under N and fails under C. User decisions are in DECISIONS.md.
+
+### Workers
+
+- session_018ogydYvx4hGzyFUQesW1nA (mock fixes) is done. Archive it once idle 30+ min. No other live workers.
+
+### Next (user's choice 2026-12-10: "Draft upstream proposal")
+
+Start one worker to draft the upstream proposal text for review. It posts nothing, and opens no PRs, issues or comments. Brief points:
+
+- Drafts:
+  - Rolldown: the module runner feature on top of the pull protocol, with its API, design and options;
+  - Vitest: the integration with the runner, what changes Vitest-side, and the mock and compat work in scripts-pull.
+- Sources:
+  - rebased/NOTES.md, PULL-RESULTS.md, MOCK-PLAN.md, DECISIONS.md;
+  - the benchmark READMEs under bench-data/vitest-12149/ and bench-data/vitest-rolldown-module-runner/;
+  - the user's other session's handoff/ files and vitejs/vite#24373, for alignment.
+- Performance claims must be measured on the proposed code. Rerun the svelte.dev and nuxt timing harnesses (C, C2, N, plus V if cheap) on Rolldown 5c4ad564 with the pull harness, and state the commit and build for every number. Old-protocol numbers may only appear labeled as such.
+- State the known gaps: the 9 files, MOCK-PLAN limitations, and the NOTES.md open items.
+- Use `writing-commits-and-prs`. Output goes under `prototypes/rolldown-module-runner/upstream/` on this branch.
+- Ask the user, via the coordinator, where each proposal should go (PR vs discussion/issue) before final wording.
+
+### Gotchas (dated 2026-12-10)
+
+- A setup or resume resets Vite's node_modules/rolldown symlink to npm rolldown. Relink it before N runs.
+- Copy packages/rolldown/src/*.node into dist/ after each binding build.
+- `just` and Vite's `pnpm run build` can't launch pnpm in cloud sessions:
+  - for Rolldown, run `pnpm run build-node` and `node_modules/.bin/oxnode ./build-binding.ts --release`;
+  - for Vite, run `./node_modules/.bin/rolldown --config rolldown.config.ts` in packages/vite.
+- The napi CLI regenerates binding.cjs and the wasi glue differently from CI. Commit only binding.d.cts.
+- rolldown/rolldown can't be attached next to Dunqing/rolldown; fetch it over https.
+- There's no setup script for the harness workspace (/home/user/w). Each suite's vitest.compat.config.ts imports scripts/runner-config.mjs; point it at scripts-pull/.
+- vuejs/core's e2e projects are dropped, because @vitest/browser-playwright 4.1.12 crashes config resolution under Vitest 5.2.
+- Running test suites alongside cargo builds caused one load flake. Rerun a lone failure by itself.
+- Two briefs sent through create_session's prompt were lost once. Ask workers for a one-line start message, and resend the brief if none arrives.
+- Commit identity: set GIT_AUTHOR_*/GIT_COMMITTER_* inline on every committing git command, pull --rebase included. Use git add for new files.
+
+### Branches for the user to delete later
+
+- Dunqing/rolldown `wip/dev-module-runner-pull` (same SHA as an older feat tip);
+- Dunqing/rolldown `wip/dev-module-runner-lock-timing`;
+- this wip branch, which is shared with the user's other session, once both are done.
+
 ## Update 2026-12-09 (coordinator session_018ogydaytUoHgQP5XiexKWm)
 
 Tasks A and B below are done; the State and Open tasks sections are the 2026-12-03 view.
