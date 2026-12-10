@@ -64,3 +64,21 @@ These were already in the old series unless marked new.
 - The sweep's "Lazy entry module not found in cache" crash does not reproduce on the pull path: automocking.spec now gets the entry gate's `is not in the module graph` (a module reached only through `import type` + `vi.importActual`). The error still exists in `HmrStage::lazy_routes`.
 - Cycle-read option: done in `0012` (`uninitializedExportsAsUndefined`, `__exportAll` only; `__reExport` forwards to the source namespace).
 - (`0013`) A factory that runs a TLA dependency for the first time does not wait for it (factories run synchronously; needs async importer factories, a closure verdict like lazy evaluation's). A callback that a TLA body leaves behind does not wait for that body while it is pending. Payload function text is indented two levels deeper than the plain transform's (Vite import.spec).
+
+## `0016` (render-reuse worker, `ea1598b8` on `e5bb04d4`)
+
+- `0016` perf: `renderModuleRunnerEntry` no longer locks the bundler just to read its options (the engine keeps the
+  options, which are fixed for the life of the `Bundler`); `DevEngine::bundler_options` is now sync. No measured
+  gain on nuxt or svelte.dev (NR−N within the A/A spread), see `../upstream/perf/render-reuse/README.md`. Not pushed
+  to `feat/dev-module-runner` yet: that push was refused by the worker session's permission check and waits for
+  the user; the commit is on Dunqing/rolldown `wip/dev-module-runner-render-reuse-on-e5bb04d4`.
+- Render reuse: nothing to build. Main's render cache (#11953) already serves 93.6% of nuxt's factories, 0
+  evictions, ~38.5 MB. The engine lock redesign is a design note only (`../upstream/perf/render-reuse/LOCK-DESIGN.md`).
+- Measurement-only tracing (`RD_LOG=hmr_render_cache=debug,dev_lock=debug`): Dunqing/rolldown
+  `wip/dev-module-runner-render-reuse` `97f23a70`, on 5c4ad564; not for landing.
+- Verification on `ea1598b8` (debug binding): `cargo fmt --check`, `cargo clippy --workspace --all-targets -D
+  warnings`, `cargo check --workspace --all-features --all-targets --locked`, `cargo test -p rolldown -- hmr lazy
+  dev_mode`, `rolldown_dev`, `rolldown_common` + lazy plugin (293 passed), test:main 2376 passed / 2 skipped
+  (13 `dev-module-runner`), watcher 94, test:types 7, typos, `vp fmt`. `/code-review` medium: three nits, none
+  applied (a test that may have relied on the old lock wait reads output of an already-awaited build; two style
+  points).

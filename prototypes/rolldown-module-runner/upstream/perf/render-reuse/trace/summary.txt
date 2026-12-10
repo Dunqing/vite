@@ -1,0 +1,20 @@
+## meas1
+payloads 1344 (payload-cache hits 294), factories 19207, misses 1228 -> factory hit rate 93.6% (payload hits count as hits)
+render (lookup+misses+join+map) ms/file 5.6; scans 771, scan ms/file 22.4
+cache max entries 1222, max est. bytes 38.5 MB, evicted 0
+lock entry_options: n 1185, wait ms/file 2.9 (p50 0.0 p90 0.4 p99 14.5), hold ms/file 0.0
+lock entry: n 1185, wait ms/file 0.7 (p50 0.0 p90 0.0 p99 3.3), hold ms/file 25.8
+lock patch: n 159, wait ms/file 3.2 (p50 0.0 p90 0.0 p99 40.4), hold ms/file 3.2
+## trace-base-2
+payloads 1345 (payload-cache hits 325), factories 19208, misses 1228 -> factory hit rate 93.6% (payload hits count as hits)
+render (lookup+misses+join+map) ms/file 5.2; scans 762, scan ms/file 22.8
+cache max entries 1223, max est. bytes 38.5 MB, evicted 0
+lock entry_options: n 1186, wait ms/file 7.7 (p50 0.0 p90 0.8 p99 29.9), hold ms/file 0.0
+lock entry: n 1186, wait ms/file 0.8 (p50 0.0 p90 0.0 p99 6.6), hold ms/file 26.6
+lock patch: n 159, wait ms/file 0.6 (p50 0.0 p90 2.2 p99 20.5), hold ms/file 2.3
+## trace-fix-2
+payloads 1345 (payload-cache hits 331), factories 19208, misses 1228 -> factory hit rate 93.6% (payload hits count as hits)
+render (lookup+misses+join+map) ms/file 5.1; scans 761, scan ms/file 23.4
+cache max entries 1223, max est. bytes 38.5 MB, evicted 0
+lock entry: n 1186, wait ms/file 5.2 (p50 0.0 p90 1.1 p99 25.0), hold ms/file 25.9
+lock patch: n 159, wait ms/file 0.3 (p50 0.0 p90 0.4 p99 10.8), hold ms/file 3.7
