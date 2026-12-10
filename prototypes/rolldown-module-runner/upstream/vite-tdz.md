@@ -11,9 +11,9 @@ so treat this as an outline.
 Vite's SSR transform defines each export as a getter that swallows the TDZ error (`ssrTransform.ts:137-141` on main
 `38cc8c97`):
 
-```ts
+```text
 // wrap with try/catch to fallback to `undefined` for backward compat.
-;`${ssrExportNameKey}(${JSON.stringify(name)}, () => { try { return ${local} } catch {} });\n`
+`${ssrExportNameKey}(${JSON.stringify(name)}, () => { try { return ${local} } catch {} });\n`
 ```
 
 So reading an export before its declaration ran, in an import cycle, gives `undefined` where native ESM throws a
