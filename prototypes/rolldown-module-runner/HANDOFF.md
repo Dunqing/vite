@@ -150,3 +150,6 @@ Full worker briefs for A and B: `HANDOFF-briefs.md` next to this file.
 - nuxt's globalSetup runs `nuxt prepare` on all 58 fixtures at once and was killed for lack of memory (15 GB). Prepare them one at a time first.
 - Rolldown: run `build-binding.ts --release` before `pnpm run build-node` (build-node needs the binding).
 - The harness's old line-regex CommonJS check bundled typescript.js and hid N's gain on svelte.dev; scripts-pull/runner-config.mjs uses es-module-lexer since 6c2de10f.
+- (from the externals/entry and render-reuse workers) `NAPI_RS_NATIVE_LIBRARY_PATH` also redirects nuxt's own napi packages (oxc-parser) to Rolldown's binding, and 12 nuxt files fail with "Unexpected discriminant". Copy the `.node` into `dist/` per side instead.
+- The fixture config `vitest.compat.config.mjs` for the mock fixture was missing from the docs; the externals/entry worker recreated it (see bench-data/vitest-compat/pull-entry/).
+- Since 1489dca78 the scripts-pull harness uses an empty runner entry (Rolldown adds each test file on first import, rolldown e5bb04d4); `ROLLDOWN_ENTRY_ALL_TESTS=1` restores the generated all-test-files entry.
