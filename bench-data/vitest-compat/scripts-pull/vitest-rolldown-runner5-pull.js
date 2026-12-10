@@ -194,6 +194,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
     // as `undefined`, and Vitest's evaluator gives ES modules `require`, `__filename`, `__dirname`
     uninitializedExportsAsUndefined: true,
     commonJsGlobalsInEsm: true,
+    globalThisAsTopLevelThis: true,
     // the payload source maps' `sources` are relative to the output directory
     outDir: await state.rpc.rolldownRunnerOutDir(environment),
     transport: {

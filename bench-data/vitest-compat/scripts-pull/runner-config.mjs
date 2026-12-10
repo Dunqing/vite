@@ -3,6 +3,7 @@
 // test file with `import()`, so each test file is a lazy boundary that `ModuleRunner.import()` fetches as
 // one payload. Externals follow Vitest's classic rules (`vitestExternal`, from Vitest's `shouldExternalize`):
 // the project's `deps.moduleDirectories`, `server.deps.inline/external` and Vite's `noExternal`/`external`.
+// The entry also imports the relative `vi.importActual` / `vi.importMock` targets of the test files.
 // (scripts-pull copy; ../scripts/runner-config.mjs kept a fixed "resolved path in node_modules" rule.)
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -16,29 +17,70 @@ const MagicString = createRequire(
 // From bench-data/vitest-rolldown-module-runner/scripts/runner-config.mjs (c86d3cf9c): the ssr-env plugins.
 const builtins = new Set(builtinModules)
 const relative = /^\.\.?(\/|$)/
-// `vi.mock('./x')` and friends with a string literal path
-const mockCall =
-  /\b(?:vi|vitest)\s*\.\s*(?:mock|doMock|unmock|doUnmock|importActual|importMock)\s*(?:<[^>()]*(?:\([^()]*\)[^>()]*)*>)?\s*\(\s*(['"])([^'"\n]+)\1/g
+const mockMethods = new Set(['mock', 'doMock', 'unmock', 'doUnmock', 'importActual', 'importMock'])
+// The path literals of `vi.mock('./x')` and friends (`vitest.mock` too), in an ESTree program.
+function mockPathLiterals(program, code) {
+  const found = []
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (!node || typeof node.type !== 'string') return
+    if (node.type === 'CallExpression') {
+      const callee = node.callee
+      const arg = node.arguments[0]
+      if (
+        callee.type === 'MemberExpression' &&
+        !callee.computed &&
+        callee.object.type === 'Identifier' &&
+        (callee.object.name === 'vi' || callee.object.name === 'vitest') &&
+        mockMethods.has(callee.property.name) &&
+        arg?.type === 'Literal' &&
+        typeof arg.value === 'string' &&
+        /^['"]/.test(code.slice(arg.start, arg.end))
+      )
+        found.push(arg)
+    }
+    for (const key in node) {
+      if (key !== 'type' && key !== 'start' && key !== 'end' && typeof node[key] === 'object') walk(node[key])
+    }
+  }
+  walk(program)
+  return found
+}
+// The relative `vi.importActual('./x')` / `vi.importMock('./x')` targets of a test file, as
+// absolute paths: they go into the entry too, so that a module the test reaches only through them
+// (and `import type`) is in the module graph. A cheap text scan: a false match only adds an entry
+// import, and one that nothing resolves is left to the runtime.
+const importActualCall =
+  /\b(?:vi|vitest)\s*\.\s*(?:importActual|importMock)\s*(?:<[^>()]*(?:\([^()]*\)[^>()]*)*>)?\s*\(\s*(['"])(\.\.?\/[^'"\n]+)\1/g
+function importActualTargets(file) {
+  let code
+  try {
+    code = readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+  if (!code.includes('import')) return []
+  return [...code.matchAll(importActualCall)].map((m) => path.resolve(path.dirname(file), m[2]))
+}
 // Plugins for the ssr environment's Rolldown dev engine.
 const plugins = [
   {
     // Vitest takes the importer of `vi.mock` from an unmapped stack frame, which inside a payload is
-    // the payload file. Make relative paths absolute so the importer no longer matters.
+    // the payload file. Make relative paths absolute so the importer no longer matters. Only calls
+    // are rewritten (from the AST), not the same text inside a string or a comment.
     name: 'vitest-rolldown:absolute-mock-paths',
     applyToEnvironment: (env) => env.name === 'ssr',
     async transform(code, id) {
       if (!code.includes('vi') || id.includes('/node_modules/')) return
       let s
-      for (const m of code.matchAll(mockCall)) {
-        const spec = m[2]
+      for (const literal of mockPathLiterals(this.parse(code), code)) {
+        const spec = literal.value
         if (!relative.test(spec)) continue
         const resolved = await this.resolve(spec, id)
         if (!resolved || !path.isAbsolute(resolved.id)) continue
-        // the literal with its quotes
-        const end = m.index + m[0].length
         ;(s ??= new MagicString(code)).overwrite(
-          end - spec.length - 2,
-          end,
+          literal.start,
+          literal.end,
           JSON.stringify(resolved.id),
         )
       }
@@ -208,9 +250,12 @@ export function runner(base, root, include, setupFiles = []) {
     .map((f) => path.join(root, f))
     .concat(setupFiles)
   const entry = path.join(root, '.vitest-rolldown-entry.js')
+  const targets = [...new Set(tests.flatMap(importActualTargets))].filter(
+    (t) => !tests.includes(t),
+  )
   writeFileSync(
     entry,
-    tests.map((t) => `import(${JSON.stringify(t)});`).join('\n') + '\n',
+    [...tests, ...targets].map((t) => `import(${JSON.stringify(t)});`).join('\n') + '\n',
   )
   const shouldExternalize = vitestExternal(base)
   const external = (id, _importer, isResolved) =>
