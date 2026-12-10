@@ -12,6 +12,13 @@ Drafts for review. Nothing here is posted.
 Code: Dunqing/rolldown `feat/dev-module-runner` = `5c4ad564`, 13 commits on rolldown/rolldown main `8f03933d` (v1.5.0).
 Vitest side: `bench-data/vitest-compat/scripts-pull/` on this branch.
 
+Numbers in the drafts: Rolldown `5c4ad564` release binding, Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b`
+
+- scripts-pull at `6c2de10f`, measured 2026-12-10 ([perf/svelte.dev](perf/svelte.dev/README.md),
+  [perf/nuxt](perf/nuxt/README.md)). `6c2de10f` fixed the harness's CommonJS check (typescript.js was bundled; before it,
+  N showed no gain on svelte.dev: [perf/svelte-pre-lexer](perf/svelte-pre-lexer/summary.md)). After the fix, N fails the
+  same files on the three compatibility suites as before (`bench-data/vitest-compat/pull-lexer/`).
+
 Related: vitejs/vite#24373 (Vite module runner prefetch, the user's other line of work) is an open issue with no
 comments yet. It speeds up Vite's classic runner without bundled dev, so the drafts present it as complementary.
 
