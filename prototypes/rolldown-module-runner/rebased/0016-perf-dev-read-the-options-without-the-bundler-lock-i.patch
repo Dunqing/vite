@@ -1,0 +1,104 @@
+From ea1598b80b514e7385a307f2867c8d0a46cbc1de Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 16:05:13 +0000
+Subject: [PATCH] perf(dev): read the options without the bundler lock in
+ renderModuleRunnerEntry
+
+`renderModuleRunnerEntry` locked the bundler only to clone its options,
+then locked it again for the pull. While another runner's first visit
+scans its graph, that lock is held for tens of milliseconds, so an entry
+pull queued twice behind other pulls. On nuxt's unit suite with 4
+workers, the first wait added 2.9 ms per test file (p99 14.5 ms).
+
+The options are fixed for the life of the `Bundler`, so the engine now
+keeps them and `renderModuleRunnerEntry` and `bundler_options` read them
+without the lock. `bundler_options` is no longer async.
+---
+ crates/rolldown_dev/src/dev_engine.rs           | 11 ++++++++---
+ crates/rolldown_testing/src/integration_test.rs |  6 +++---
+ 2 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
+index 79812053..e0522c34 100644
+--- a/crates/rolldown_dev/src/dev_engine.rs
++++ b/crates/rolldown_dev/src/dev_engine.rs
+@@ -43,6 +43,9 @@ pub struct CoordinatorState {
+ pub struct DevEngine {
+   coordinator_sender: CoordinatorSender,
+   bundler: Arc<Mutex<Bundler>>,
++  /// The bundler's options. They are fixed for the life of the `Bundler`, so reading them needs
++  /// no bundler lock, which a scan can hold for a long time.
++  options: Arc<NormalizedBundlerOptions>,
+   /// Shared dev context, kept so out-of-coordinator entry points (e.g.
+   /// `render_patch`) can reach `options.on_additional_assets`.
+   dev_context: Arc<DevContext>,
+@@ -75,6 +78,7 @@ impl DevEngine {
+     let module_infos = bundler.module_infos();
+     let module_side_effects_overrides = bundler.module_side_effects_overrides();
+     let cwd = bundler.options().cwd.clone();
++    let bundler_options = Arc::clone(bundler.options());
+     let bundler = Arc::new(Mutex::new(bundler));
+ 
+     let normalized_options = normalize_dev_options(options);
+@@ -109,6 +113,7 @@ impl DevEngine {
+     Ok(Self {
+       coordinator_sender: coordinator_tx,
+       bundler,
++      options: bundler_options,
+       dev_context: Arc::clone(&ctx),
+       coordinator_state: Mutex::new(CoordinatorState {
+         coordinator: Some(coordinator),
+@@ -343,7 +348,7 @@ impl DevEngine {
+     file: &str,
+     query: &str,
+   ) -> BuildResult<ModuleRunnerEntryResponse> {
+-    let options = Arc::clone(self.bundler.lock().await.options());
++    let options = Arc::clone(&self.options);
+     let module_runner = options
+       .experimental
+       .dev_mode
+@@ -523,8 +528,8 @@ impl DevEngine {
+   }
+ 
+   /// Returns a clone of the shared normalized bundler options
+-  pub async fn bundler_options(&self) -> Arc<NormalizedBundlerOptions> {
+-    Arc::clone(self.bundler.lock().await.options())
++  pub fn bundler_options(&self) -> Arc<NormalizedBundlerOptions> {
++    Arc::clone(&self.options)
+   }
+ 
+   #[cfg(feature = "testing")]
+diff --git a/crates/rolldown_testing/src/integration_test.rs b/crates/rolldown_testing/src/integration_test.rs
+index 1df415db..36f06c5a 100644
+--- a/crates/rolldown_testing/src/integration_test.rs
++++ b/crates/rolldown_testing/src/integration_test.rs
+@@ -226,7 +226,7 @@ impl IntegrationTest {
+         },
+       ) {
+         Ok(engine) => {
+-          build_snapshot.cwd = Some(engine.bundler_options().await.cwd.clone());
++          build_snapshot.cwd = Some(engine.bundler_options().cwd.clone());
+           engine
+         }
+         Err(errs) => {
+@@ -456,7 +456,7 @@ impl IntegrationTest {
+             }
+           }
+ 
+-          let bundler_options = dev_engine.bundler_options().await;
++          let bundler_options = dev_engine.bundler_options();
+           if let Some(client) = client.take() {
+             client.finish().await;
+           } else if !execute_output {
+@@ -917,7 +917,7 @@ impl IntegrationTest {
+     config_name: Option<&str>,
+     output_generation: u32,
+   ) -> HmrTestClient {
+-    let options = dev_engine.bundler_options().await;
++    let options = dev_engine.bundler_options();
+     let entry_file_names = options
+       .input
+       .iter()
+-- 
+2.43.0
+
