@@ -52,10 +52,30 @@ Landed in `scripts-pull/vitest-rolldown-runner5-pull.js`; data in `../pull-mock/
 
 - D, G, B, C: `bcd2c03e`. G follows Vitest's `deps.interopDefault`: `exports.default` when a CommonJS actual sets
   `__esModule` and has a `default`, else `module.exports`.
-- E + F: the automock's exports object is registered before its actual runs; while a manual or redirect mock is
+- E + F (`b2251fd5`): the automock's exports object is registered before its actual runs; while a manual or redirect mock is
   created, an import of its id gets the actual module (`isSelfImport`), not memoized by `import()`.
 
-Known limitations, from `/code-review` (round 1 of E+F; fixing them in round 2 introduced new races, so the fixes
+- A: the harness keeps, per id, the mock whose exports are registered (`served`) and the module that ran before it
+  (`originals`). An `import()` / external `import()` of a module that ran registers the current mock or the original
+  again; a module about to run first has its cached static imports and the known externals checked the same way, so
+  it gets a mock that `vi.doMock` set after its dependency ran (the user's "match classic"). Modules that ran keep
+  what they imported. A factory that throws registers nothing, so the next import runs it again. Regression case:
+  `vitest-rolldown-module-runner/mock-fixture/src/domock-cached.test.ts` (fails under N without A).
+- Cost of A's check (vitest-unit under N, `RMR_PROFILE`, 207 test files): 1646 cached imports checked, 7.9 ms in all,
+  at most 1.36 ms in one file, against 8964 ms of imports. It reads direct static imports of the modules about to run
+  plus the externals, not the whole cached graph: a cached module's own imports cannot change what a new importer
+  gets.
+
+Known limitations of A, from `/code-review` (round 2 found a deadlock in the concurrency fix, so it was trimmed):
+
+- Two concurrent `import()`s of a module being swapped to a new mock: the second can get the actual module, memoized.
+- An original set aside while its top-level await is pending is restored without the pending body (no wait, its
+  later error is not recorded).
+- With lazy evaluation (`ROLLDOWN_LAZY_EVALUATION`, not used in these runs), modules that ran read the swapped
+  module through their lazy namespace.
+- A pending swap that `vi.resetModules()` interrupts registers its mock after the reset.
+
+Known limitations of E + F, from `/code-review` (round 1 of E+F; fixing them in round 2 introduced new races, so the fixes
 were trimmed as the brief asks):
 
 - A self-import `import()` whose actual module throws keeps the rejection memoized under the id, so a later `import()`

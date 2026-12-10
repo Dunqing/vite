@@ -101,11 +101,17 @@ async function rolldownImportFile(testRunner, filepath, source) {
         ...this.externalErrors.keys(),
       ])
       await this.resolveExternals(candidates)
+      // As Vitest's mocker, which checks mocks on every request: a module that runs now gets the
+      // current mock of a module it imports that ran already (a `vi.doMock` / `vi.doUnmock` since).
+      // Modules that ran keep what they imported.
+      await this.syncCachedImports(ids, candidates, needed)
       for (const id of candidates) {
         if (this.moduleCache.has(id) || this.creating.has(id)) continue
         const mock = mocker.getDependencyMock(this.fileOf(id))
-        if (!mock) this.mocked.delete(id)
-        else if (needed.has(id)) await this.prepareMock(id, mock)
+        if (!mock) {
+          this.mocked.delete(id)
+          this.mockOf.delete(id)
+        } else if (needed.has(id)) await this.prepareMock(id, mock)
         else
           try {
             await this.prepareMock(id, mock)
@@ -124,9 +130,12 @@ async function rolldownImportFile(testRunner, filepath, source) {
     creating = new Set()
     async prepareMock(id, mock) {
       this.creating.add(id)
+      this.mockOf.set(id, mock)
       try {
         this.mocked.set(id, await this.createMock(id, mock))
       } catch (error) {
+        this.mockOf.delete(id)
+        this.served.delete(id)
         // an automock registered before its actual module threw is not a mock to serve
         const partial = this.mocked.get(id)
         this.mocked.delete(id)
@@ -244,9 +253,87 @@ async function rolldownImportFile(testRunner, filepath, source) {
       if (this.isSelfImport(id)) return this.actualExports(id)
       if (this.mocked.has(id) && !this.moduleCache.has(id)) {
         this.registerModule(id, { exports: this.mocked.get(id) })
+        this.served.set(id, this.mockOf.get(id))
         return this.loadExports(id)
       }
       return super.initModule(id)
+    }
+    // the mock (`MockedModule`) whose exports `mocked` holds, by id
+    mockOf = new Map()
+    // the mock whose exports are registered under an id; none: the module itself
+    served = new Map()
+    // modules that ran, set aside while a mock is registered under their id
+    originals = new Map()
+    // Whether the module under `id`, which ran, is not what Vitest's mocker gives now.
+    isStale(id) {
+      if (this.creating.has(id)) return false
+      // set aside for a mock that threw: restored, or the mock tried again
+      if (!this.moduleCache.has(id)) return this.originals.has(id)
+      return mocker.getDependencyMock(this.fileOf(id)) !== this.served.get(id)
+    }
+    // Registers the current mock under `id`, or the module itself once no mock is registered for
+    // it: the module that ran before the mock (`originals`), else a new run. A mock whose factory
+    // throws leaves nothing registered, so the next import runs the factory again.
+    async syncMock(id) {
+      if (!mocker) return
+      await mocker.resolveMocks()
+      if (!this.isStale(id)) return
+      const mock = mocker.getDependencyMock(this.fileOf(id))
+      const module = this.moduleCache.get(id)
+      // the module that ran, with its body's error (a pending top-level await is not kept)
+      if (module && !this.served.has(id) && this.factories.has(id))
+        this.originals.set(id, {
+          module,
+          failed: this.moduleErrors.has(id),
+          error: this.moduleErrors.get(id),
+        })
+      this.moduleCache.delete(id)
+      this.lazyRequests.delete(id)
+      this.moduleErrors.delete(id)
+      this.evaluating.delete(id)
+      this.served.delete(id)
+      this.mocked.delete(id)
+      this.mockOf.delete(id)
+      if (mock) {
+        await this.prepareMock(id, mock)
+        if (!this.moduleCache.has(id)) this.initModule(id)
+      } else if (this.originals.has(id)) {
+        const original = this.originals.get(id)
+        this.originals.delete(id)
+        this.moduleCache.set(id, original.module)
+        if (original.failed) this.moduleErrors.set(id, original.error)
+      } else this.removeModuleCache(id)
+    }
+    // the imports of `ids` (about to run) that ran already, and the externals (no graph edges)
+    async syncCachedImports(ids, externals, needed) {
+      const start = performance.now()
+      let checked = 0
+      const stale = new Set()
+      for (const id of ids)
+        for (const dep of this.staticImports.get(id)?.edges ?? []) {
+          checked++
+          if (this.isStale(dep)) stale.add(dep)
+        }
+      for (const id of externals) {
+        checked++
+        if (this.isStale(id)) stale.add(id)
+      }
+      const p = this.__prof
+      if (p) {
+        p.syncMs = (p.syncMs ?? 0) + performance.now() - start
+        p.syncChecked = (p.syncChecked ?? 0) + checked
+      }
+      for (const id of stale)
+        if (!this.isExternal(id) || needed.has(id)) await this.syncMock(id)
+        else
+          // as for the first mock of an external no module here needs (the candidates below)
+          try {
+            await this.syncMock(id)
+          } catch {}
+    }
+    async importExternal(id, importer) {
+      await this.syncMock(id)
+      return super.importExternal(id, importer)
     }
     // `importExternal` reads the exports after `initModule`
     loadExports(id) {
@@ -254,7 +341,10 @@ async function rolldownImportFile(testRunner, filepath, source) {
       return super.loadExports(id)
     }
     async requestLazy(id, isNodeMode) {
-      if (!this.isSelfImport(id)) return super.requestLazy(id, isNodeMode)
+      if (!this.isSelfImport(id)) {
+        await this.syncMock(id)
+        return super.requestLazy(id, isNodeMode)
+      }
       const exports = await super.requestLazy(id, isNodeMode)
       // not memoized: once the mock is created, an `import()` gets the mock
       this.lazyRequests.delete(id)
@@ -292,6 +382,9 @@ async function rolldownImportFile(testRunner, filepath, source) {
       for (const id of [...this.externals.keys()])
         if (this.moduleCache.has(id)) this.removeModuleCache(id)
       this.mocked.clear()
+      this.mockOf.clear()
+      this.served.clear()
+      this.originals.clear()
       this.files.clear()
       for (const id of [...this.moduleCache.keys()])
         if (id.endsWith('?vitest_actual')) this.removeModuleCache(id)
