@@ -10,7 +10,8 @@ async function rolldownImportFile(testRunner, filepath, source) {
         testRunner.workerState.filepath)
       : filepath
   const current = globalThis.__vitestRolldownRunner
-  if (current?.testFile === testFile) return current.import(filepath)
+  if (current?.testFile === testFile)
+    return rolldownProfiled(current, filepath, source)
   const { ModuleRunner } = await import(process.env.ROLLDOWN_MODULE_RUNNER_PATH)
   const nodePath = await import('node:path')
   const builtins = new Set((await import('node:module')).builtinModules)
@@ -224,5 +225,79 @@ async function rolldownImportFile(testRunner, filepath, source) {
       return runner.automock(await runner.actual(id), mock?.type ?? 'automock')
     }
   }
-  return runner.import(filepath)
+  return rolldownProfiled(runner, filepath, source)
+}
+
+// Investigation only (vitest-12149/nuxt/INVESTIGATION.md): with RMR_PROFILE=<dir>, time the phases of
+// each import through the runner and append one JSON line per import to <dir>/<pid>.jsonl.
+async function rolldownProfiled(runner, filepath, source) {
+  const dir = process.env.RMR_PROFILE
+  if (!dir) return runner.import(filepath)
+  const p = (runner.__prof ??= {
+    fetchMs: 0,
+    serverMs: 0,
+    bytes: 0,
+    payloads: 0,
+    payloadMs: 0,
+    externalMs: 0,
+    externalLoads: 0,
+    beforeRunMs: 0,
+    beforeRuns: 0,
+  })
+  if (!runner.__profWrapped) {
+    runner.__profWrapped = true
+    const t = runner.transport,
+      fetchPayload = t.fetchPayload
+    t.fetchPayload = async (...a) => {
+      const s = performance.now(),
+        out = await fetchPayload(...a)
+      p.fetchMs += performance.now() - s
+      p.serverMs += out.prof?.compileMs ?? 0
+      p.bytes += out.code?.length ?? 0
+      p.payloads++
+      return out
+    }
+    const wrap = (name, ms, n) => {
+      const orig = runner[name].bind(runner)
+      runner[name] = async (...a) => {
+        const s = performance.now()
+        try {
+          return await orig(...a)
+        } finally {
+          p[ms] += performance.now() - s
+          if (n) p[n]++
+        }
+      }
+    }
+    wrap('evaluatePayload', 'payloadMs')
+    wrap('beforeRun', 'beforeRunMs', 'beforeRuns')
+    const importNative = runner.importNative.bind(runner)
+    runner.importNative = async (id) => {
+      const s = performance.now()
+      try {
+        return await importNative(id)
+      } finally {
+        p.externalMs += performance.now() - s
+        p.externalLoads++
+      }
+    }
+  }
+  const s = performance.now()
+  try {
+    return await runner.import(filepath)
+  } finally {
+    const fs = await import('node:fs')
+    fs.appendFileSync(
+      `${dir}/${process.pid}.jsonl`,
+      JSON.stringify({
+        testFile: runner.testFile,
+        file: filepath,
+        source,
+        importMs: performance.now() - s,
+        ...p,
+        bundled: runner.factories.size,
+        externals: runner.externals.size + runner.externalErrors.size,
+      }) + '\n',
+    )
+  }
 }

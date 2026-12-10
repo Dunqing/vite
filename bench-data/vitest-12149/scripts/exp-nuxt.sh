@@ -1,0 +1,32 @@
+# exp-nuxt.sh: single-variable variants of the nuxt `unit` timed set (investigation of N on nuxt).
+# Usage: OUT=<dir> REPS=<n> bash exp-nuxt.sh <variant>...   variant = <side>-<node>-<vitest>[-<extra>]
+#   side: C | N | V;  node: 22 | 24;  vitest: 12149 (the #12149 build) | 512 (the app's npm Vitest 5.1.2, C only)
+#   extra: cache (drop --no-fsModuleCache)
+# Variants run interleaved, REPS times. Links: Vite M, rolldown = /home/user/rolldown (checked before each run).
+W=/home/user/w; S=$W/scripts; out=${OUT:-$W/out/exp}; mkdir -p $out
+filters=$(cat ${FILES:-$W/out/nuxt-files.txt} | tr "\n" " ")
+VITE_DIR=$(ls -d $W/app/node_modules/.pnpm/vite@8.4.0*/node_modules/vite)
+VT_DIR=$(ls -d $W/app/node_modules/.pnpm/vitest@5.1.2*/node_modules/vitest)
+export ROLLDOWN_MODULE_RUNNER_PATH=/home/user/rolldown/packages/rolldown/dist/experimental-module-runner.mjs
+bash $S/link.sh M
+run() { # variant rep
+  local v=$1 rep=$2; IFS=- read -r side nodev vt extra <<< "$v"
+  if [ $vt = 512 ]; then ln -sfn "$VT_DIR.orig" "$VT_DIR"; else ln -sfn $W/vitest/packages/vitest "$VT_DIR"; fi
+  [ "$(readlink -f $VITE_DIR/node_modules/rolldown)" = /home/user/rolldown/packages/rolldown ] || { echo VERIFY-FAIL rolldown; exit 3; }
+  local cfg="" rr=0 cache="--no-fsModuleCache"
+  [ $side = V ] && cfg="--config vitest.lazy.config.mts"
+  [ $side = N ] && { cfg="--config vitest.runner.config.mts"; rr=1; }
+  [ "$extra" = cache ] && cache=""
+  local tag=$v-$rep log=$out/$v-$rep.log s=$(date +%s%N)
+  (cd $W/app && PATH=/opt/node$nodev/bin:$W/tools/node_modules/.bin:$PATH VITEST_ROLLDOWN_MODULE_RUNNER=$rr \
+    BENCH_STATS=$out/$tag.stats.json PHASE_OUT=$out/$tag.phase.json \
+    timeout 1200 ./node_modules/.bin/vitest run $cfg --project unit --maxWorkers=4 $cache $filters \
+    --reporter=dot --reporter=$S/phase.mjs > $log 2>&1)
+  local rc=$? ms=$(( ($(date +%s%N)-s)/1000000 ))
+  local files=$(sed 's/\x1b\[[0-9;]*m//g' $log | grep -E '^ +Test Files ' | tail -1 | sed 's/^ *Test Files *//')
+  local nv=$(cd $W/app && /opt/node$nodev/bin/node -v) vv=$(node -p "require('$W/app/node_modules/vitest/package.json').version")
+  echo "{\"variant\":\"$v\",\"rep\":$rep,\"node\":\"$nv\",\"vitest\":\"$vv\",\"exit\":$rc,\"wallMs\":$ms,\"files\":\"$files\"}" | tee -a $out/results.jsonl
+}
+for rep in $(seq 1 ${REPS:-3}); do for v in "$@"; do run $v $rep; done; done
+ln -sfn $W/vitest/packages/vitest "$VT_DIR"
+echo DONE
