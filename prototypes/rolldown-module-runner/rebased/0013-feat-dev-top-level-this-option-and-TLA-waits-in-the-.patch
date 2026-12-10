@@ -1,0 +1,343 @@
+From 5c4ad56473f79ac4ca8a0e6ac4d3062a723347f6 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 13:21:03 +0000
+Subject: [PATCH] feat(dev): top-level `this` option and TLA waits in the
+ module runner
+
+The new `globalThisAsTopLevelThis` option makes top-level `this` of an
+ES module `globalThis`, as in Vitest's classic runner. The runner sets
+it by the `this` it calls the factory with, so the factory text stays
+the same. It is off by default: as in Node, it is `undefined`.
+
+`require?.('./x')` of a bundled module now goes to the registry, as
+`require('./x')` does. It loaded natively before, so a module only the
+bundler can load failed, and a mock did not apply.
+
+An `import()` now waits for the modules in the target's static closure
+whose top-level await an earlier import started, so it no longer uses
+a half-initialized dependency. A module whose async body the importing
+code runs in is not waited for (tracked with `AsyncLocalStorage` around
+async factories): its top-level await may `import()` a module that
+imports it. A dependency that the import runs for the first time is
+still not waited for.
+---
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  | 10 ++-
+ .../src/runtime/module-runner.js              | 80 ++++++++++++++++-
+ internal-docs/module-runner/design.md         |  7 +-
+ .../tests/dev/dev-module-runner.test.ts       | 90 ++++++++++++++++++-
+ 4 files changed, 181 insertions(+), 6 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index 8c60097a..0d187d14 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -983,8 +983,14 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     }
+ 
+     // Rewrite `require(...)` to `(require_xxx(), __rolldown_runtime__.loadExports())` or keep it as is for external module importee.
+-    let ast::Expression::CallExpression(call_expr) = it else {
+-      return;
++    let call_expr = match it {
++      ast::Expression::CallExpression(call_expr) => call_expr,
++      // `require?.(...)`: the scanner records it as a `require` call too.
++      ast::Expression::ChainExpression(chain) => match &mut chain.expression {
++        ast::ChainElement::CallExpression(call_expr) => call_expr,
++        _ => return,
++      },
++      _ => return,
+     };
+ 
+     if !call_expr
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index e5be0ccb..a4b30b48 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -10,6 +10,7 @@
+ // run through `initModule`, so a subclass can replace any module, bundled or external, by
+ // overriding `initModule` / `loadExports` (that is how a test runner adds mocks), and `reset()`
+ // makes every bundled module run again on its next import.
++import { AsyncLocalStorage } from 'node:async_hooks';
+ import { createRequire, isBuiltin } from 'node:module';
+ import nodePath from 'node:path';
+ import { pathToFileURL } from 'node:url';
+@@ -32,6 +33,7 @@ import { DevRuntime } from './runtime-extra-dev-common.js';
+  *   outDir?: string,
+  *   uninitializedExportsAsUndefined?: boolean,
+  *   commonJsGlobalsInEsm?: boolean,
++ *   globalThisAsTopLevelThis?: boolean,
+  * }} ModuleRunnerOptions
+  */
+ 
+@@ -66,6 +68,12 @@ export class ModuleRunner extends DevRuntime {
+    * @type {boolean}
+    */
+   commonJsGlobalsInEsm;
++  /**
++   * Whether top-level `this` of an ES module is `globalThis`, as in Vitest's classic runner.
++   * Off by default: as in Node, it is `undefined`. A CommonJS module's is its `exports` either way.
++   * @type {boolean}
++   */
++  globalThisAsTopLevelThis;
+   /**
+    * Externals loaded by `loadExternal`, by id. They live outside `moduleCache` so `reset()`
+    * keeps them, like Node keeps its own module cache.
+@@ -106,6 +114,7 @@ export class ModuleRunner extends DevRuntime {
+     this.outDir = options.outDir;
+     this.uninitializedExportsAsUndefined = options.uninitializedExportsAsUndefined ?? false;
+     this.commonJsGlobalsInEsm = options.commonJsGlobalsInEsm ?? false;
++    this.globalThisAsTopLevelThis = options.globalThisAsTopLevelThis ?? false;
+     this.hooks = {
+       createModuleHotContext: () => undefined,
+       onModuleCacheRemoval: () => {},
+@@ -180,9 +189,66 @@ export class ModuleRunner extends DevRuntime {
+       }
+       await this.beforeRun(this.modulesToRun(id));
+     }
++    await this.#waitForPendingBodies(id);
+     return super.requestLazy(id, isNodeMode);
+   }
+ 
++  /**
++   * @param {string} id
++   * @returns {Promise<any>}
++   * @override
++   */
++  loadDynamic(id) {
++    if (this.evaluating.size === 0) return super.loadDynamic(id);
++    return this.#waitForPendingBodies(id).then(() => super.loadDynamic(id));
++  }
++
++  /**
++   * The async module bodies that the current code runs in, innermost first: a module that
++   * `import()`s another module that imports it does not wait for itself. `done` is the run's
++   * promise in `evaluating`, once the factory returned it: a callback that a body left behind
++   * keeps the body's store after the run settled or `reset()` evicted it, and must wait then.
++   * @typedef {{ id: string, parent: RunningBody | undefined, done?: Promise<unknown> }} RunningBody
++   * @type {AsyncLocalStorage<RunningBody>}
++   */
++  #runningBodies = new AsyncLocalStorage();
++
++  /**
++   * Waits for the modules in the static closure of `id` (`id` included) whose top-level await is
++   * still pending, as a native `import()` waits for an async module graph: a dependency that an
++   * earlier import started is not used half-initialized. A module whose pending run the current
++   * code runs in is not waited for (nor what it imports), or an `import()` from its own top-level
++   * await would never settle. That includes callbacks the body left behind while the run is
++   * pending. Only the bodies that started before this import: an async dependency that this
++   * import runs for the first time is still not waited for.
++   * See internal-docs/module-runner/design.md.
++   * @param {string} id
++   */
++  async #waitForPendingBodies(id) {
++    if (this.evaluating.size === 0) return;
++    const running = new Set();
++    for (let body = this.#runningBodies.getStore(); body; body = body.parent) {
++      // Still in the factory's synchronous part, or its run is the pending one.
++      if (!body.done || this.evaluating.get(body.id) === body.done) running.add(body.id);
++    }
++    const pending = [];
++    const seen = new Set([id]);
++    const queue = [id];
++    for (const current of queue) {
++      if (running.has(current)) continue;
++      const evaluating = this.evaluating.get(current);
++      // Its error is thrown where the module is used.
++      if (evaluating) pending.push(evaluating.catch(() => {}));
++      for (const dep of this.staticImports.get(current)?.edges ?? []) {
++        if (!seen.has(dep)) {
++          seen.add(dep);
++          queue.push(dep);
++        }
++      }
++    }
++    await Promise.all(pending);
++  }
++
+   /**
+    * The modules that running `id` runs for the first time: its static closure without the
+    * modules that ran already.
+@@ -636,8 +702,19 @@ export class ModuleRunner extends DevRuntime {
+     // As `DevRuntime#initModule`: the payload stays in use while a module it ran is cached.
+     this.setPayloadOf(this.modulePayloads, id, this.factoryPayloads.get(id));
+     let result;
++    /** @type {RunningBody | undefined} */
++    let body;
+     try {
+-      result = /** @type {unknown} */ (factory(id));
++      // The module body is the factory's body, so the factory's `this` is the top-level `this`.
++      const thisValue = this.globalThisAsTopLevelThis ? globalThis : undefined;
++      if (Object.prototype.toString.call(factory) === '[object AsyncFunction]') {
++        body = { id, parent: this.#runningBodies.getStore() };
++        result = /** @type {unknown} */ (
++          this.#runningBodies.run(body, () => factory.call(thisValue, id))
++        );
++      } else {
++        result = /** @type {unknown} */ (factory.call(thisValue, id));
++      }
+     } catch (error) {
+       this.moduleErrors.set(id, error);
+       if (typeof error === 'object' && error !== null) this.#bodyErrors.add(error);
+@@ -656,6 +733,7 @@ export class ModuleRunner extends DevRuntime {
+           if (this.evaluating.get(id) === done) this.evaluating.delete(id);
+         });
+       this.evaluating.set(id, done);
++      if (body) body.done = done;
+     }
+     return this.loadExports(id);
+   }
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 66544b5d..9218320c 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -27,7 +27,9 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ 6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy), as a module, or as the target of a proxy that `resolveDynamicImport` handed out (a computed `import()` in a module of the graph). Only this pull scans such a handed-out proxy; a page's pull of the same number is still rejected. So the host cannot make the engine load a file that neither an entry nor a module's `import()` reaches. Both `renderModuleRunnerEntry` and `resolveDynamicImport` fail unless `experimental.devMode.moduleRunner` is set.
+ 7. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs, in TDZ errors of a cycle, and in when the load error of an external it imports is thrown (on first read, like any other error of the deferred module). An `export *` source stays eager, because `__reExport` needs its exports. The verdict reads the importee's whole closure, which neither the importer's stamp nor its importee facts cover, so it is part of the importer's render cache key (`HmrStage::factory_inputs`).
+ 
+-8. **CommonJS globals belong to the module.** A read of `require`, `__filename` or `__dirname` that the module does not declare becomes `__rolldown_runtime__.commonJsGlobal(id, name, flags)`: the module's own `createRequire` and paths, as in Node, not the payload's (which has none). Each read site is rewritten, not declared once in the factory, because the runner decides per runner and the factory text is shared: a CommonJS module (or a script in a CommonJS package) always gets them; an ES module only with the runner's `commonJsGlobalsInEsm`, as in Vitest's classic runner, and otherwise reads the global, with Node's `ReferenceError` (`typeof` gives `'undefined'`). `require()` of a bundled module is still rewritten to the registry; `require()` of an external calls the module's `require`, so Node loads it outside the registry (a mock does not replace it, as in Vitest's classic runner).
++8. **CommonJS globals belong to the module.** A read of `require`, `__filename` or `__dirname` that the module does not declare becomes `__rolldown_runtime__.commonJsGlobal(id, name, flags)`: the module's own `createRequire` and paths, as in Node, not the payload's (which has none). Each read site is rewritten, not declared once in the factory, because the runner decides per runner and the factory text is shared: a CommonJS module (or a script in a CommonJS package) always gets them; an ES module only with the runner's `commonJsGlobalsInEsm`, as in Vitest's classic runner, and otherwise reads the global, with Node's `ReferenceError` (`typeof` gives `'undefined'`). `require()` and `require?.()` of a bundled module are still rewritten to the registry; `require()` of an external calls the module's `require`, so Node loads it outside the registry (a mock does not replace it, as in Vitest's classic runner).
++
++9. **Top-level `this` follows Node unless the host asks.** A factory's body is the module's body, so the runner sets top-level `this` by the `this` it calls the factory with: `undefined` for an ES module, as in Node, or `globalThis` with the runner's `globalThisAsTopLevelThis`, as in Vitest's classic runner. The factory text stays the same for every runner. A module with CommonJS syntax has its `exports` as top-level `this` either way (rewritten in the factory).
+ 
+ ## Unresolved Questions
+ 
+@@ -36,7 +38,8 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ - **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
+ - **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
+ - **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
+-- **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
++- **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. An `import()` also waits for every module in the target's static closure whose top-level await an earlier import started, except the modules whose async body the importing code runs in (tracked with `AsyncLocalStorage` around async factories; a callback that a body leaves behind counts as the body while that run is pending, so its `import()` does not wait for the body either): a module whose top-level await does `import()` of a module that imports it would otherwise wait for itself. Vitest's classic runner tracks the same import chain. A factory that runs a TLA dependency for the first time still does not wait for it, since factories run synchronously (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)); waiting there would need async importer factories, whose verdict depends on the importee's closure like lazy evaluation's.
++- **Function source text.** A payload prints each module body inside its factory, two levels deep, so the `toString()` of a multi-line function differs from the plain transform's in indentation (Vite's `import.spec` snapshots one). Printing each body at indent 0 and wrapping it as text would fix it, at the cost of shifting its source map by the wrapper's lines.
+ - **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). Two importers that resolve one bare id to different files share the first one's module.
+ - **`import.meta.resolve`** uses CommonJS resolution (`createRequire().resolve`, so no `import` conditions and no ESM-only packages); only builtins resolve as in Node (`node:fs`). Node has no synchronous ESM resolve from a script; Vite's `createNodeImportMeta` registers a process-wide resolve hook for it, which a host can use through `createImportMeta` (Vitest does).
+ - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index 7f73b549..d4c8f4e4 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -274,8 +274,9 @@ test(
+           export const read = () => __dirname;
+           export const sep = () => require('node:path').sep;
+           export { cjs };
++          export const topLevelThis = this;
+         `,
+-        'cjs.cjs': `module.exports = { file: __filename, dir: __dirname, sep: require('node:path').sep, optional: require?.('node:path').sep };`,
++        'cjs.cjs': `module.exports = { file: __filename, dir: __dirname, sep: require('node:path').sep, optional: require?.('node:path').sep, bundled: require?.('virtual-bundled'), isExports: this === exports };`,
+         // b -> a -> b: a reads b's binding before b's body declared it.
+         'cycle.test.js': `import './b.js'; import { seen } from './a.js'; export default seen;`,
+         'a.js': `import { bConst } from './b.js'; export const seen = [bConst];`,
+@@ -289,6 +290,12 @@ test(
+           name: 'external-dep',
+           resolveId: (id: string) => (id === 'dep' ? { id, external: true } : null),
+         },
++        {
++          // Only the bundler can load it: Node would not find it.
++          name: 'virtual-bundled',
++          resolveId: (id: string) => (id === 'virtual-bundled' ? '\0virtual-bundled' : null),
++          load: (id: string) => (id === '\0virtual-bundled' ? `module.exports = 'bundled';` : null),
++        },
+       ],
+     );
+     const runner = new ModuleRunner({ transport, root: dir });
+@@ -307,7 +314,12 @@ test(
+       dir,
+       sep: path.sep,
+       optional: path.sep,
++      // `require?.()` of a bundled module goes to the registry, as `require()` does.
++      bundled: 'bundled',
++      isExports: true,
+     });
++    // Top-level `this` of an ES module is `undefined`, unless the runner makes it `globalThis`.
++    expect(globals.topLevelThis).toBeUndefined();
+     expect(globals.esm).toEqual(['undefined', 'undefined', 'undefined']);
+     expect(globals.read).toThrow(new ReferenceError('__dirname is not defined'));
+     const withGlobals = new ModuleRunner({ transport, root: dir, commonJsGlobalsInEsm: true });
+@@ -316,6 +328,14 @@ test(
+     expect(esm.esmFile).toBe(path.join(dir, 'globals.test.js'));
+     expect(esm.read()).toBe(dir);
+     expect(esm.sep()).toBe(path.sep);
++    const withGlobalThis = new ModuleRunner({
++      transport,
++      root: dir,
++      globalThisAsTopLevelThis: true,
++    });
++    const withThis = await withGlobalThis.import(path.join(dir, 'globals.test.js'));
++    expect(withThis.topLevelThis).toBe(globalThis);
++    expect(withThis.cjs.isExports).toBe(true);
+ 
+     // Reading an export before its declaration ran throws, as in Node, unless the runner reads it
+     // as `undefined`, as Vite's SSR transform does.
+@@ -613,3 +633,71 @@ test(
+     expect((await second).default).toBe(2);
+   },
+ );
++
++test(
++  'an import waits for a dependency whose top-level await an earlier import started',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport } = await setup(
++      {
++        // The first run of x imports y, which imports x: y must not wait for x then.
++        'x.test.js': `
++          const barrier = globalThis.__tlaBarrier;
++          if (!barrier) {
++            // A callback that the first run leaves behind, called during the second run.
++            const later = new Promise((resolve) => (globalThis.__tlaLater = resolve));
++            later
++              .then(() => import('./y.test.js'))
++              .then((y) => y.seen, (error) => error)
++              .then((seen) => (globalThis.__tlaLateSeen = seen));
++            await import('./y.test.js');
++          }
++          else {
++            barrier.entered();
++            await barrier.promise;
++          }
++          export const value = 'ready';
++        `,
++        'y.test.js': `import * as x from './x.test.js'; export const seen = x.value;`,
++      },
++      ['x.test.js', 'y.test.js'],
++      onTestFinished,
++    );
++    const runner = new ModuleRunner({
++      transport,
++      root: dir,
++      uninitializedExportsAsUndefined: true,
++    });
++    const x = path.join(dir, 'x.test.js');
++    const y = path.join(dir, 'y.test.js');
++    await runner.import(x);
++    expect((await runner.import(y)).seen).toBeUndefined();
++
++    runner.reset();
++    // Not `Promise.withResolvers`: Node 20 has none.
++    let release!: () => void;
++    let enter!: () => void;
++    const barrier = new Promise<void>((resolve) => (release = resolve));
++    const entered = new Promise<void>((resolve) => (enter = resolve));
++    (globalThis as any).__tlaBarrier = { promise: barrier, entered: enter };
++    onTestFinished(() => {
++      delete (globalThis as any).__tlaBarrier;
++      delete (globalThis as any).__tlaLater;
++      delete (globalThis as any).__tlaLateSeen;
++    });
++    const xDone = runner.import(x);
++    await entered;
++    // It runs in the first run's store, but that run settled: it waits for the second.
++    (globalThis as any).__tlaLater();
++    await new Promise((resolve) => setTimeout(resolve, 50));
++    expect('__tlaLateSeen' in globalThis).toBe(false);
++    let ySeen: unknown = 'pending';
++    const yDone = runner.import(y).then((mod) => (ySeen = mod.seen));
++    await new Promise((resolve) => setTimeout(resolve, 50));
++    expect(ySeen).toBe('pending');
++    release();
++    await Promise.all([xDone, yDone]);
++    expect(ySeen).toBe('ready');
++    await vi.waitFor(() => expect((globalThis as any).__tlaLateSeen).toBe('ready'));
++  },
++);
+-- 
+2.43.0
+

@@ -1,11 +1,11 @@
-# Compatibility fixes on the pull protocol: C vs N after Dunqing/rolldown `239acd86`
+# Compatibility fixes on the pull protocol: C vs N after Dunqing/rolldown `5c4ad564`
 
 The sweep in [README.md](README.md) ran on the old protocol (Rolldown 5bf932d, Vite b0fee68). This reruns it on the
 pull-protocol port, before and after the compatibility fixes, with C rerun first as the new baseline.
 
 ## Builds
 
-- Rolldown: Dunqing/rolldown `feat/dev-module-runner`; baseline `eec006d6`, fixed `239acd86`. Debug binding.
+- Rolldown: Dunqing/rolldown `feat/dev-module-runner`; baseline `eec006d6`, fixed `239acd86`, then `5c4ad564`. Debug binding.
 - Vite: vitejs/vite `rolldown-canary` `833c1f0` (vite-M), built with `rolldown --config`, linked to that Rolldown.
 - Vitest: #12149 `4e8041b`, with [scripts-pull/patch-vitest5-rolldown-module-runner-pull.mjs](scripts-pull/patch-vitest5-rolldown-module-runner-pull.mjs)
   (the Vitest 5 patch ported to `renderPatch` / `renderModuleRunnerEntry`; runner code in
@@ -14,12 +14,20 @@ pull-protocol port, before and after the compatibility fixes, with C rerun first
 
 ## Result (N-only failing files)
 
-| suite                 | sweep (old protocol) | baseline `eec006d6` | fixed `239acd86` |
-| --------------------- | -------------------- | ------------------- | ---------------- |
-| Vitest `test/unit`    | 37                   | 33                  | 24               |
-| Vite unit             | 53                   | 57 (of 86 files)    | 2                |
-| vuejs/core            | 7                    | 4                   | 0                |
-| **total**             | **97**               | **94**              | **26**           |
+| suite                 | sweep (old protocol) | baseline `eec006d6` | fixed `239acd86` | `5c4ad564` + scripts-pull `551d811` |
+| --------------------- | -------------------- | ------------------- | ---------------- | ----------------------------------- |
+| Vitest `test/unit`    | 37                   | 33                  | 24               | 19                                  |
+| Vite unit             | 53                   | 57 (of 86 files)    | 2                | 2                                   |
+| vuejs/core            | 7                    | 4                   | 0                | 0                                   |
+| **total**             | **97**               | **94**              | **26**           | **21**                              |
+
+`5c4ad564` (second compatibility worker, 2026-12-10): C was rerun on a freshly set up `/home/user/w` (same SHAs) and
+matches the earlier C exactly (Vitest 224/1, Vite 84/2, vue 185/0). Of the 26, these 5 now pass and nothing new fails:
+top-level-this (runner option `globalThisAsTopLevelThis`), reset-modules-imports (`import()` waits for pending TLA of its
+closure), mocking/automocking (the entry imports `vi.importActual`/`vi.importMock` targets), module-loader-transform and
+injector-mock (the `vi.mock` path rewrite works from the AST, so the same text in a string is left alone; injector-mock's
+`dynamic-import-vars` error came from that rewrite inside a template literal). Data: `pull-fix5/` (C.json from the
+fresh C run). Mock plan for the remaining 12 mock files: [pull-fix5/MOCK-PLAN.md](pull-fix5/MOCK-PLAN.md).
 
 C: Vitest 224/1, Vite 84/2 (`http.spec.ts` IPv6 and create-vite's CLI, both also fail on N), vue 185/0. No file passes
 under N and fails under C. Data: `pull-baseline/` (C and N on `eec006d6`), `pull-fix3/` (N on `239acd86`; C.json is
@@ -42,14 +50,14 @@ Mock fixture (9 files / 14 tests): passes under N and C on `239acd86`.
 Per-importer resolution cost: one `vm` script per importing file, ~10 µs each (microbenchmark, Node 24, 2000 scripts);
 the external itself still loads once per id.
 
-## Remaining N-only failures by class (26)
+## Remaining N-only failures by class (21 after `5c4ad564`; struck rows fixed)
 
 | class                                 | Vitest | Vite | vue | files                                                                                                                                                                                                 |
 | ------------------------------------- | ------ | ---- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| mocks (out of scope)                  | 13     | 0    | 0   | do-mock, do-mock-reset-modules, unmock-import, mocked, mocked-circular, mocked-import-circular, mocking/{circular-mocks, external, factory, retry-dynamic-import, self-importing, virtual}; module-loader-transform (the harness rewrites `vi.mock('./b')` inside a test's string literal) |
-| Vite plugin pipeline in bundled dev   | 5      | 1    | 0   | import-client (`__DEFINES__`), injector-mock (dynamic-import-vars), web-worker-mock, web-worker-node, imports (3 tests `?url`/`@vite/client`, 1 message in classic's root-relative format); Vite worker.spec (`vite:worker`) |
+| mocks (sized in pull-fix5/MOCK-PLAN.md) | 12     | 0    | 0   | do-mock, do-mock-reset-modules, unmock-import, mocked, mocked-circular, mocked-import-circular, mocking/{circular-mocks, external, factory, retry-dynamic-import, self-importing, virtual} |
+| Vite plugin pipeline in bundled dev   | 4      | 1    | 0   | import-client (`__DEFINES__`), ~~injector-mock~~ (fixed: a harness rewrite, not dynamic-import-vars), web-worker-mock, web-worker-node, imports (3 tests `?url`/`@vite/client`, 1 message in classic's root-relative format); Vite worker.spec (`vite:worker`) |
 | CJS interop (out of scope)            | 3      | 0    | 0   | interop, module (5 interop tests + 1 that probes `__vite_ssr_import__` to tell inlined from external), inlined (`typeof exports` in an ES module)                                                       |
-| function source text                  | 0      | 1    | 0   | Vite import.spec: `Function#toString` of a helper is re-indented by the factory wrapper (terser.spec now passes)                                                                                        |
-| top-level `this`                      | 1      | 0    | 0   | top-level-this: classic gives `globalThis`; payloads are strict, so `undefined` as in native ESM                                                                                                      |
-| TLA importers do not wait             | 1      | 0    | 0   | reset-modules-imports: `y` imports `x` while x's top-level await is pending; N does not wait (known limitation). Waiting naively would deadlock the test's first phase (`x` awaits `import('./y')`). |
-| entry not in the graph                | 1      | 0    | 0   | mocking/automocking: `vi.importActual` of a module reached only through `import type`. The "Lazy entry module not found in cache" crash no longer occurs; the engine rejects it cleanly (`is not in the module graph`). |
+| function source text                  | 0      | 1    | 0   | Vite import.spec: `Function#toString` of a helper is re-indented by the factory wrapper (terser.spec now passes). Not built: needs each body printed at indent 0 and wrapped as text, with a source-map line shift, ~0.5–1 d                                                                                        |
+| ~~top-level `this`~~ (fixed) | 1      | 0    | 0   | top-level-this: classic gives `globalThis`; payloads are strict, so `undefined` as in native ESM                                                                                                      |
+| ~~TLA importers do not wait~~ (fixed) | 1      | 0    | 0   | reset-modules-imports: `y` imports `x` while x's top-level await is pending; N does not wait (known limitation). Waiting naively would deadlock the test's first phase (`x` awaits `import('./y')`). |
+| ~~entry not in the graph~~ (fixed) | 1      | 0    | 0   | mocking/automocking: `vi.importActual` of a module reached only through `import type`. The "Lazy entry module not found in cache" crash no longer occurs; the engine rejects it cleanly (`is not in the module graph`). |
