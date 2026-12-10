@@ -6,6 +6,46 @@ From session `👑 vite runner prefetch` (session_018ogydcJSiUjWvXWeU6YvEr). Tha
 
 Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (one fetch per graph, Rolldown doing the linking and analysis, lazy evaluation), so Vitest can use it instead of a JS re-implementation.
 
+## Update 2026-12-10 evening (coordinator rotation from session_018ogydaL6ddgp3fjzYmWSAW)
+
+This section supersedes the older ones where they disagree. Decisions of the day are in DECISIONS.md.
+
+### Landed
+
+- Dunqing/rolldown `feat/dev-module-runner` = e5bb04d4: 5c4ad564 + 4d376e79 (externals keyed by the copy each importer gets) + e5bb04d4 (renderModuleRunnerEntry adds a file the graph lacks; host-only). Patches 0014-0016 and NOTES.md under `rebased/`.
+- Vitest harness `bench-data/vitest-compat/scripts-pull/` at 1489dca78: empty runner entry by default (`ROLLDOWN_ENTRY_ALL_TESTS=1` restores the all-test-files entry). Compat unchanged: the same 9 N-only files.
+- Upstream drafts (nothing posted): `upstream/` rolldown.md (issue-or-PR body), vitest.md (outline for the user to write up; Vitest's AI policy), vite-tdz.md (the user's later proposal to remove Vite's SSR try/catch), README.md (venues, stack layering, deferred-API recommendations). lazyEvaluation is left out. The drafts' numbers are on 5c4ad564; refresh them from upstream/perf/render-reuse/ (e5bb04d4, empty entry) before posting.
+
+### Performance (latest table: upstream/perf/render-reuse/, Rolldown e5bb04d4 release, Vite 833c1f0, Vitest #12149 4e8041b, runner config 1489dca78, empty entry)
+
+- nuxt load ms/file: C 215, C2 212, V 167, N 178. N-C -36 every round; N-V +12 every round. Wall: no side beyond A/A. Main-process peak RSS: C 780, V 788, N 857 MB.
+- svelte.dev load ms/file: C 1114, C2 1116, V 846, N 481. Wall s: C 10.48, V 9.03, N 7.54.
+- The machine was slower than in upstream/perf/nuxt and svelte.dev (5c4ad564); compare within one table. N/C ratios are about the same.
+- nuxt breakdown: the render cache (rolldown#11953, already on main) serves 93.6% of factories, 0 evictions, ~38.5 MB; render ~5 ms/file. Lock hold ~29 ms/file, mostly first-visit scans (Vite plugin transforms, 22-23 ms). Lock wait 5.5-9 ms. So N trails V on nuxt by ~12 ms and render reuse cannot close it.
+- Lock fix ea1598b8 (renderModuleRunnerEntry reads options without the lock): gated, no measured gain. Lock redesign (scans outside the lock): design note only, upstream/perf/render-reuse/LOCK-DESIGN.md, 600-1,200 lines for 3-7 ms/file at most; the worker recommends not building it.
+
+### Open decisions for the user
+
+1. Land ea1598b8 on feat/dev-module-runner, or drop it. The worker's fast-forward push was refused by its permission check; the user must approve in session_018ogydYG4jU4ZaRrrDvN1XX or push it.
+2. Lock redesign: build or not (recommendation: not).
+3. Venue: Rolldown issue first (Rolldown's contribution guide asks for an issue before new public APIs) or a draft PR stack; Vitest issue first. The user said "Let me check locally first".
+4. Framing of `commonJsGlobalsInEsm` (proposed: migration aid) and `globalThisAsTopLevelThis` (proposed: drop). `uninitializedExportsAsUndefined` is decided: a temporary shim, with removal proposed later.
+
+### Workers
+
+- session_018ogydYG4jU4ZaRrrDvN1XX (render reuse / lock fix) is done, waiting only on decision 1. Archive it once that is settled and it has been idle 30+ min. No other live workers.
+
+### Branches for the user to delete later
+
+- Dunqing/rolldown `wip/dev-module-runner-render-reuse`, `wip/dev-module-runner-render-reuse-on-e5bb04d4`, `wip/dev-module-runner-pull`, `wip/dev-module-runner-lock-timing`;
+- this wip branch, once both sessions are done.
+
+### Gotchas (dated 2026-12-10)
+
+- rounds-svelte needs `FILES=svelte-timed-files.txt`, or 2 untimed svelte.dev files fail on every side.
+- The RSS sampler must match `vitest[^ ]* run --`, because `--config` precedes `--project`.
+- A worker's push to a shared branch can be refused by the auto-mode permission check even after its gate passes; the user approves in that worker's session.
+
 ## Update 2026-12-10 (coordinator rotation from session_018ogydaytUoHgQP5XiexKWm)
 
 This section supersedes the older ones where they disagree. Benchmark numbers below and in the 2026-12-09 section were measured on the old protocol (Rolldown cabdc773, 1f268ae3, 5bf932d3). Nothing has been timed on the current tip.
