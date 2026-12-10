@@ -82,3 +82,4 @@ These were already in the old series unless marked new.
   (13 `dev-module-runner`), watcher 94, test:types 7, typos, `vp fmt`. `/code-review` medium: three nits, none
   applied (a test that may have relied on the old lock wait reads output of an already-awaited build; two style
   points).
+- (`0016`, update) Landed at the user's request as its own commit: Dunqing/rolldown `feat/dev-module-runner` fast-forwarded `e5bb04d4` → `ea1598b8`.
