@@ -253,6 +253,8 @@ async function rolldownProfiled(runner, filepath, source) {
         out = await fetchPayload(...a)
       p.fetchMs += performance.now() - s
       p.serverMs += out.prof?.compileMs ?? 0
+      ;(p.serverList ??= []).push(out.prof?.compileMs ?? null)
+      if (out.prof?.lock) (p.lockList ??= []).push(out.prof.lock)
       p.bytes += out.code?.length ?? 0
       p.payloads++
       return out
