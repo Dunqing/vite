@@ -1,0 +1,704 @@
+From 239acd86ddf3c593d33e28e94394a1636f0f6e2b Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 13:00:47 +0000
+Subject: [PATCH] feat(dev): make the module runner closer to Vitest's classic
+ runner
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Externals now resolve from the module that imports them, not from the
+project root. A package installed only in a workspace package's
+node_modules (a devDependency) failed to load before. The payload passes
+the importer to `loadExternal` and `importExternal`, and `importNative`
+imports through one small script per importing file (~10 µs each). The
+first load of an id still decides for every importer.
+
+A read of `require`, `__filename` or `__dirname` becomes
+`commonJsGlobal(id, name, flags)`: the module's own `createRequire` and
+paths. CommonJS modules always get them; ES modules only with the new
+`commonJsGlobalsInEsm` option, and otherwise keep Node's ReferenceError.
+`require()` of a bundled module still goes to the registry.
+
+The new `uninitializedExportsAsUndefined` option makes an export read
+before its declaration ran (an import cycle) give `undefined`, as Vite's
+SSR transform does. It is off by default, so the runner keeps the spec
+behavior.
+
+Smaller fixes: a later `import()` of an external that failed to load
+tries again, as in Node; a computed `import()` that does not resolve
+rejects with `ERR_MODULE_NOT_FOUND`; `import.meta.resolve` returns
+`node:` URLs for builtins; `import.meta` and the CommonJS paths drop the
+query of a stable id.
+---
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  | 156 ++++++++++++-
+ .../impl_traverse_for_hmr_ast_finalizer.rs    |   4 +
+ .../src/runtime/module-runner.js              | 208 +++++++++++++++---
+ internal-docs/module-runner/design.md         |  10 +-
+ .../tests/dev/dev-module-runner.test.ts       |  79 ++++++-
+ 5 files changed, 416 insertions(+), 41 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index be57f2d8..8c60097a 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -431,7 +431,15 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     );
+     self.generated_load_exports_stmts.insert(importee.idx, stmt);
+     if !self.generated_static_import_stmts_from_external.contains_key(&importee.idx) {
+-      let preload = self.make_runtime_call_with_id("loadExternal", id);
++      // The importer goes along: a bare external resolves from the module that imports it, as
++      // in Node, not from the payload or the root.
++      let importer = ast::Expression::new_string_literal(
++        SPAN,
++        Str::from_str_in(&self.module.stable_id, self),
++        None,
++        self,
++      );
++      let preload = self.make_runtime_call_with_id_and_arg("loadExternal", id, importer);
+       let preload = ast::Expression::new_await_expression(SPAN, preload, self);
+       self
+         .generated_static_import_stmts_from_external
+@@ -458,6 +466,146 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     )
+   }
+ 
++  /// `__rolldown_runtime__.<method>("<id>", <arg>)`
++  pub fn make_runtime_call_with_id_and_arg(
++    &self,
++    method: &str,
++    id: &str,
++    arg: ast::Expression<'ast>,
++  ) -> ast::Expression<'ast> {
++    ast::Expression::new_call_expression(
++      SPAN,
++      Expression::new_member_access_expr("__rolldown_runtime__", method, self),
++      None,
++      oxc::allocator::Vec::from_array_in(
++        [
++          ast::Argument::from(ast::Expression::new_string_literal(
++            SPAN,
++            Str::from_str_in(id, self),
++            None,
++            self,
++          )),
++          ast::Argument::from(arg),
++        ],
++        self,
++      ),
++      false,
++      self,
++    )
++  }
++
++  /// Module runner mode: a read of the global `require`, `__filename` or `__dirname` becomes
++  /// `__rolldown_runtime__.commonJsGlobal(__rolldown_module_id__, "<name>"[, flags])`, the
++  /// module's own value, as in Node, not the payload's (which has none). Flags: `1` the module is
++  /// an ES module (the runner decides whether it gets the value), `2` the read is `typeof <name>`
++  /// (no `ReferenceError`). A `require(...)` call is left to `try_rewrite_require` and
++  /// `rewrite_require_callee`. See internal-docs/module-runner/design.md, principle 8.
++  pub fn rewrite_common_js_global(
++    &self,
++    it: &mut ast::Expression<'ast>,
++    ctx: &oxc_traverse::TraverseCtx<'ast, ()>,
++  ) -> bool {
++    if !self.module_runner {
++      return false;
++    }
++    let ast::Expression::Identifier(ident) = it else {
++      return false;
++    };
++    let name = ident.name.as_str();
++    if !matches!(name, "require" | "__filename" | "__dirname")
++      || !ident.is_global_reference(ctx.scoping())
++    {
++      return false;
++    }
++    // `typeof (x)` too
++    let parent = ctx.ancestors().find(|ancestor| {
++      !matches!(ancestor, oxc_traverse::Ancestor::ParenthesizedExpressionExpression(_))
++    });
++    let is_typeof = match parent {
++      Some(oxc_traverse::Ancestor::CallExpressionCallee(_)) if name == "require" => {
++        return false;
++      }
++      Some(oxc_traverse::Ancestor::UnaryExpressionArgument(unary)) => {
++        *unary.operator() == ast::UnaryOperator::Typeof
++      }
++      _ => false,
++    };
++    *it = self.make_common_js_global_call(name, is_typeof);
++    true
++  }
++
++  /// Module runner mode: `require(...)` that `try_rewrite_require` left as it is (an external, a
++  /// computed specifier) calls the module's own `require`. An assignment to `require`,
++  /// `__filename` or `__dirname` is not rewritten (it throws in the strict payload).
++  pub fn rewrite_require_callee(
++    &self,
++    it: &mut ast::Expression<'ast>,
++    ctx: &oxc_traverse::TraverseCtx<'ast, ()>,
++  ) {
++    if !self.module_runner {
++      return;
++    }
++    let call_expr = match it {
++      ast::Expression::CallExpression(call_expr) => call_expr,
++      // `require?.(...)`
++      ast::Expression::ChainExpression(chain) => match &mut chain.expression {
++        ast::ChainElement::CallExpression(call_expr) => call_expr,
++        _ => return,
++      },
++      _ => return,
++    };
++    if call_expr
++      .callee
++      .as_identifier()
++      .is_some_and(|id| id.name == CJS_REQUIRE_REF_STR && id.is_global_reference(ctx.scoping()))
++    {
++      call_expr.callee = self.make_common_js_global_call("require", false);
++    }
++  }
++
++  fn make_common_js_global_call(&self, name: &str, is_typeof: bool) -> ast::Expression<'ast> {
++    // A script (no ESM or CommonJS syntax) is CommonJS in Node unless its file says ESM.
++    let is_esm = match self.module.exports_kind {
++      rolldown_common::ExportsKind::Esm => true,
++      rolldown_common::ExportsKind::CommonJs => false,
++      rolldown_common::ExportsKind::None => self.module.ecma_view.def_format.is_esm(),
++    };
++    let flags = u8::from(is_esm) | (u8::from(is_typeof) << 1);
++    let mut arguments = oxc::allocator::Vec::from_array_in(
++      [
++        ast::Argument::from(Expression::new_id_ref_expr(
++          SPAN,
++          crate::hmr::utils::MODULE_ID_PARAM_FOR_HMR,
++          self,
++        )),
++        ast::Argument::from(ast::Expression::new_string_literal(
++          SPAN,
++          Str::from_str_in(name, self),
++          None,
++          self,
++        )),
++      ],
++      self,
++    );
++    if flags != 0 {
++      let raw = flags.to_string();
++      arguments.push(ast::Argument::from(Expression::new_numeric_literal(
++        SPAN,
++        f64::from(flags),
++        Some(Str::from_str_in(&raw, self)),
++        self,
++      )));
++    }
++    ast::Expression::new_call_expression(
++      SPAN,
++      Expression::new_member_access_expr("__rolldown_runtime__", "commonJsGlobal", self),
++      None,
++      arguments,
++      false,
++      self,
++    )
++  }
++
+   /// The id the runtime registry knows a module by: the stable id of a bundled module, and in
+   /// module runner mode the id of an external (what `loadExternal` loaded).
+   pub fn registry_id<'a>(&self, module: &'a Module) -> &'a str {
+@@ -743,7 +891,9 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+       // Module runner mode: `import('<external>')` -> `__rolldown_runtime__.importExternal(id)`,
+       // so a runner resolves and can replace it.
+       Module::External(ext) if self.module_runner => {
+-        *it = self.make_runtime_call_with_id("importExternal", ext.id.as_str());
++        let importer =
++          Expression::new_id_ref_expr(SPAN, crate::hmr::utils::MODULE_ID_PARAM_FOR_HMR, self);
++        *it = self.make_runtime_call_with_id_and_arg("importExternal", ext.id.as_str(), importer);
+         return;
+       }
+       // Not a normal module, skip
+@@ -826,6 +976,8 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+       && id_ref.name == CJS_REQUIRE_REF_STR
+       && id_ref.is_global_reference(scoping)
+       && !ctx.parent().is_call_expression()
++      // Module runner mode: `rewrite_common_js_global`.
++      && !self.module_runner
+     {
+       *it = Expression::new_member_access_expr("__rolldown_runtime__", "loadExports", self);
+     }
+diff --git a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+index f4148702..8f8a369b 100644
+--- a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+@@ -325,8 +325,12 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
+       return;
+     }
+ 
++    if self.rewrite_common_js_global(node, ctx) {
++      return;
++    }
+     self.try_rewrite_dynamic_import(node);
+     self.try_rewrite_require(node, ctx);
++    self.rewrite_require_callee(node, ctx);
+     self.rewrite_import_meta_hot(node);
+     // `import.meta` is visited before its parent: leave `import.meta.hot` to the rewrite above.
+     let is_hot_object = matches!(
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index f27080e0..e5be0ccb 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -10,7 +10,7 @@
+ // run through `initModule`, so a subclass can replace any module, bundled or external, by
+ // overriding `initModule` / `loadExports` (that is how a test runner adds mocks), and `reset()`
+ // makes every bundled module run again on its next import.
+-import { createRequire } from 'node:module';
++import { createRequire, isBuiltin } from 'node:module';
+ import nodePath from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ import vm from 'node:vm';
+@@ -30,6 +30,8 @@ import { DevRuntime } from './runtime-extra-dev-common.js';
+  *   transport: ModuleRunnerTransport,
+  *   root?: string,
+  *   outDir?: string,
++ *   uninitializedExportsAsUndefined?: boolean,
++ *   commonJsGlobalsInEsm?: boolean,
+  * }} ModuleRunnerOptions
+  */
+ 
+@@ -50,6 +52,20 @@ export class ModuleRunner extends DevRuntime {
+    * @type {string | undefined}
+    */
+   outDir;
++  /**
++   * Whether reading an export before its declaration ran (an import cycle) gives `undefined`
++   * instead of throwing a `ReferenceError`, as with Vite's SSR transform, whose export getters
++   * catch the error "for backward compat". Off by default: an ES module throws.
++   * See internal-docs/module-runner/design.md.
++   * @type {boolean}
++   */
++  uninitializedExportsAsUndefined;
++  /**
++   * Whether an ES module gets `require`, `__filename` and `__dirname` too, as in Vitest's classic
++   * runner. A CommonJS module always gets them. Off by default: as in Node, an ES module has none.
++   * @type {boolean}
++   */
++  commonJsGlobalsInEsm;
+   /**
+    * Externals loaded by `loadExternal`, by id. They live outside `moduleCache` so `reset()`
+    * keeps them, like Node keeps its own module cache.
+@@ -66,8 +82,6 @@ export class ModuleRunner extends DevRuntime {
+   #loadingExternals = new Map();
+   /** @type {Map<string, object>} */
+   #importMetas = new Map();
+-  /** @type {((id: string) => Promise<any>) | undefined} */
+-  #importFromRoot;
+   /**
+    * The files of the entries that `import()` pulls before the runner has their number, by
+    * stable id.
+@@ -90,6 +104,8 @@ export class ModuleRunner extends DevRuntime {
+     this.transport = options.transport;
+     this.root = options.root ?? process.cwd();
+     this.outDir = options.outDir;
++    this.uninitializedExportsAsUndefined = options.uninitializedExportsAsUndefined ?? false;
++    this.commonJsGlobalsInEsm = options.commonJsGlobalsInEsm ?? false;
+     this.hooks = {
+       createModuleHotContext: () => undefined,
+       onModuleCacheRemoval: () => {},
+@@ -380,35 +396,57 @@ export class ModuleRunner extends DevRuntime {
+ 
+   /**
+    * Load an external before the factories that read it run, and register it under its id.
++   * The first importer that loads an id decides what it resolves to: the registry holds one
++   * module per id.
+    * @param {string} id
++   * @param {string} [importer] the stable id of the module that imports it
+    */
+-  async loadExternal(id) {
++  async loadExternal(id, importer) {
+     if (this.externals.has(id) || this.externalErrors.has(id)) return;
++    await this.#load(id, importer);
++  }
++
++  /**
++   * Loads an external, or waits for the load of it that is on the way. An earlier error stays
++   * in `externalErrors` until this load settles.
++   * @param {string} id
++   * @param {string | undefined} importer
++   * @returns {Promise<void>}
++   */
++  #load(id, importer) {
+     let loading = this.#loadingExternals.get(id);
+     if (!loading) {
+-      loading = this.importNative(id).then(
+-        (namespace) => {
+-          this.externals.set(id, namespace);
+-          this.#loadingExternals.delete(id);
+-        },
+-        // Not fatal for the payload: a runner may replace the module (a mock of a module that
+-        // does not exist). `initModule` throws the error if the module itself is run.
+-        (error) => {
+-          this.externalErrors.set(id, error);
+-          this.#loadingExternals.delete(id);
+-        },
+-      );
++      loading = this.importNative(id, importer)
++        .then(
++          (namespace) => {
++            this.externals.set(id, namespace);
++            this.externalErrors.delete(id);
++          },
++          // Not fatal for the payload: a runner may replace the module (a mock of a module that
++          // does not exist). `initModule` throws the error if the module itself is run.
++          (error) => {
++            this.externalErrors.set(id, error);
++          },
++        )
++        .finally(() => this.#loadingExternals.delete(id));
+       this.#loadingExternals.set(id, loading);
+     }
+-    await loading;
++    return loading;
+   }
+ 
+   /**
+    * `import('<external>')` in a bundled module.
+    * @param {string} id
+-   */
+-  async importExternal(id) {
+-    await this.loadExternal(id);
++   * @param {string} [importer] the stable id of the module that imports it
++   */
++  async importExternal(id, importer) {
++    // Like Node, which does not keep a failed load: a later `import()` tries again (the file may
++    // exist now). A replacement (a mock) of the module stays.
++    if (!this.externals.has(id) && !this.moduleCache.has(id)) {
++      await this.#loadingExternals.get(id);
++      if (this.externalErrors.has(id)) await this.#load(id, importer);
++    }
++    await this.loadExternal(id, importer);
+     // Like a lazy boundary: a runner may replace the external (a mock registered after the
+     // importing module started, as `vi.mock` hoisting does).
+     if (!this.moduleCache.has(id)) await this.beforeRun([id]);
+@@ -430,10 +468,25 @@ export class ModuleRunner extends DevRuntime {
+     // Like `import()`, which converts its argument to a string.
+     const request = String(specifier);
+     if (!this.transport.resolveDynamicImport) {
+-      return this.#importFrom(nodePath.resolve(this.root, importer), request);
++      return this.#importFrom(this.#resolveFrom(importer), request);
+     }
+-    const resolved = await this.transport.resolveDynamicImport(request, importer);
+-    if (resolved.external) return this.importExternal(resolved.id);
++    let resolved;
++    try {
++      resolved = await this.transport.resolveDynamicImport(request, importer);
++    } catch (error) {
++      // Like a native `import()` of a module that does not exist. Other errors (a plugin that
++      // threw) keep their own code.
++      if (
++        error instanceof Error &&
++        !('code' in error) &&
++        Object.isExtensible(error) &&
++        /\bCannot find module\b/.test(error.message)
++      ) {
++        Object.assign(error, { code: 'ERR_MODULE_NOT_FOUND' });
++      }
++      throw error;
++    }
++    if (resolved.external) return this.importExternal(resolved.id, importer);
+     if (!resolved.file) {
+       throw new Error(`No file for \`${request}\` imported from \`${importer}\``);
+     }
+@@ -451,7 +504,8 @@ export class ModuleRunner extends DevRuntime {
+   #importers = new Map();
+ 
+   /**
+-   * A native `import(specifier)` resolved from `file`, like an `import()` in that file.
++   * A native `import(specifier)` resolved from `file`, like an `import()` in that file (Node's
++   * errors name the file too). One small script per file.
+    * @param {string} file
+    * @param {string} specifier
+    * @returns {Promise<any>}
+@@ -479,8 +533,31 @@ export class ModuleRunner extends DevRuntime {
+    */
+   __exportAll = (all, flags = 0) => {
+     const target = Object.setPrototypeOf({}, null);
++    const orUndefined = this.uninitializedExportsAsUndefined;
+     for (const name in all) {
+-      Object.defineProperty(target, name, { get: all[name], enumerable: true, configurable: true });
++      const getter = all[name];
++      Object.defineProperty(target, name, {
++        get: orUndefined
++          ? () => {
++              try {
++                return getter();
++              } catch (error) {
++                // Only the binding's TDZ error; anything else (a lazy namespace that runs a
++                // module) is not hidden.
++                if (
++                  error instanceof ReferenceError &&
++                  / before initialization$/.test(error.message) &&
++                  !this.#bodyErrors.has(error)
++                ) {
++                  return undefined;
++                }
++                throw error;
++              }
++            }
++          : getter,
++        enumerable: true,
++        configurable: true,
++      });
+     }
+     if (!(flags & 1)) Object.defineProperty(target, Symbol.toStringTag, { value: 'Module' });
+     return flags & 2 ? target : Object.preventExtensions(target);
+@@ -515,6 +592,13 @@ export class ModuleRunner extends DevRuntime {
+    */
+   moduleErrors = new Map();
+ 
++  /**
++   * Errors that module bodies threw, so that `uninitializedExportsAsUndefined` does not hide a
++   * body's own TDZ error that an export getter passes on (a lazy namespace runs the body).
++   * @type {WeakSet<object>}
++   */
++  #bodyErrors = new WeakSet();
++
+   /**
+    * @param {string} id
+    * @override
+@@ -556,6 +640,7 @@ export class ModuleRunner extends DevRuntime {
+       result = /** @type {unknown} */ (factory(id));
+     } catch (error) {
+       this.moduleErrors.set(id, error);
++      if (typeof error === 'object' && error !== null) this.#bodyErrors.add(error);
+       throw error;
+     }
+     if (result instanceof Promise) {
+@@ -579,15 +664,64 @@ export class ModuleRunner extends DevRuntime {
+    * How an external is loaded. Override to resolve another way (for example with the test
+    * runner's own rules).
+    * @param {string} id
++   * @param {string} [importer] the stable id of the module that imports it
+    */
+-  importNative(id) {
++  importNative(id, importer) {
+     if (nodePath.isAbsolute(id)) return import(pathToFileURL(id).href);
+-    // ESM resolution (`import` conditions) from the root, like an `import` in a file there.
+-    this.#importFromRoot ??= vm.runInThisContext('(id) => import(id)', {
+-      filename: nodePath.join(this.root, '__rolldown_module_runner__.js'),
+-      importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+-    });
+-    return /** @type {(id: string) => Promise<any>} */ (this.#importFromRoot)(id);
++    // ESM resolution (`import` conditions) from the importer, like an `import` in its file, or
++    // from the root when the importer is not a file (a virtual module).
++    return this.#importFrom(this.#resolveFrom(importer), id);
++  }
++
++  /**
++   * The file of the module with this stable id: without its query, and `undefined` for a
++   * virtual module (`\0`, which a stable id may spell as `\\0`).
++   * @param {string} id
++   * @returns {string | undefined}
++   */
++  #fileOf(id) {
++    if (id.startsWith('\0') || id.startsWith('\\0')) return undefined;
++    const query = id.indexOf('?');
++    return nodePath.resolve(this.root, query === -1 ? id : id.slice(0, query));
++  }
++
++  /**
++   * The file an external that `importer` imports resolves from.
++   * @param {string | undefined} importer
++   */
++  #resolveFrom(importer) {
++    return (
++      (importer === undefined ? undefined : this.#fileOf(importer)) ??
++      nodePath.join(this.root, '__rolldown_module_runner__.js')
++    );
++  }
++
++  /** @type {Map<string, NodeJS.Require>} */
++  #requires = new Map();
++
++  /**
++   * A read of `require`, `__filename` or `__dirname` in the module with this stable id: the
++   * module's own, as in Node. An ES module gets them only with `commonJsGlobalsInEsm`; otherwise
++   * the read is a read of the global, as without the runner.
++   * @param {string} id
++   * @param {'require' | '__filename' | '__dirname'} name
++   * @param {number} [flags] `1` an ES module, `2` the read is `typeof <name>`
++   */
++  commonJsGlobal(id, name, flags = 0) {
++    if (flags & 1 && !this.commonJsGlobalsInEsm) {
++      if (name in globalThis) return /** @type {any} */ (globalThis)[name];
++      if (flags & 2) return undefined;
++      throw new ReferenceError(`${name} is not defined`);
++    }
++    const filename = this.#fileOf(id) ?? nodePath.join(this.root, '__rolldown_module_runner__.js');
++    if (name === '__filename') return filename;
++    if (name === '__dirname') return nodePath.dirname(filename);
++    let require = this.#requires.get(id);
++    if (!require) {
++      require = createRequire(filename);
++      this.#requires.set(id, require);
++    }
++    return require;
+   }
+ 
+   /**
+@@ -597,7 +731,7 @@ export class ModuleRunner extends DevRuntime {
+   importMeta(id) {
+     let meta = this.#importMetas.get(id);
+     if (!meta) {
+-      const filename = nodePath.resolve(this.root, id);
++      const filename = this.#fileOf(id) ?? nodePath.resolve(this.root, id);
+       const url = pathToFileURL(filename).href;
+       meta = this.createImportMeta(id, { url, filename, dirname: nodePath.dirname(filename) });
+       this.#importMetas.set(id, meta);
+@@ -615,7 +749,13 @@ export class ModuleRunner extends DevRuntime {
+     return {
+       ...base,
+       /** @param {string} specifier */
+-      resolve: (specifier) => pathToFileURL(createRequire(base.filename).resolve(specifier)).href,
++      // CommonJS resolution (no `import` conditions); only a builtin resolves as in Node.
++      resolve: (specifier) =>
++        isBuiltin(specifier)
++          ? specifier.startsWith('node:')
++            ? specifier
++            : `node:${specifier}`
++          : pathToFileURL(createRequire(base.filename).resolve(specifier)).href,
+     };
+   }
+ }
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index ac4a4fc3..66544b5d 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -20,13 +20,15 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ ## Design principles
+ 
+ 1. **Reuse the pull protocol; add no second payload format.** A lazy pull already has the shape a runner needs: one payload per graph, per-module factories, a registry gate (`initModule`), and a request that says what the client holds, so a second graph leaves out modules the runner holds. The server keeps no state per runner, as it keeps none per page. The flag only changes what a browser payload cannot do on a server. Externals are the first case, and `import.meta` is the second.
+-2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the host (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes back with its file, and the runner pulls it like `import(file)` (`renderModuleRunnerEntry`). That module's lazy proxy has no importer in the graph, so the pull scans it, but only a proxy that `resolveDynamicImport` handed out: any other module missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
++2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id, <importer id>)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id, <module id>)`. A bare external resolves from its importer's file, as in Node: a package installed only in a workspace package's `node_modules` (a devDependency) is not visible from the root. The registry holds one module per id, so the first importer that loads an id decides what it resolves to. The first load of an id decides, a failure included: a failed load is kept for static imports (a runner may replace the module), and only a later `import()` tries again, from its importer, as in Node. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the host (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes back with its file, and the runner pulls it like `import(file)` (`renderModuleRunnerEntry`). That module's lazy proxy has no importer in the graph, so the pull scans it, but only a proxy that `resolveDynamicImport` handed out: any other module missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** The engine prepares a payload's map for `__rolldown_hmr_patch.js` in the output directory, so the runner runs the payload as `<outDir>/__rolldown_hmr_patch.js?n=<nonce>` (the nonce tells payloads apart) and the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself. The map is dropped when the runtime releases the payload (`onPayloadReleased`): then no factory or module from it is left, so no stack trace can point into it.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+-5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Reading an export before its declaration ran (an import cycle) throws as in Node, unless the host sets `uninitializedExportsAsUndefined`: then the getter gives `undefined`, as Vite's SSR transform does "for backward compat". Vitest turns it on for drop-in compatibility with its classic runner; it is a spec deviation, so it is not the default. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+ 6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy), as a module, or as the target of a proxy that `resolveDynamicImport` handed out (a computed `import()` in a module of the graph). Only this pull scans such a handed-out proxy; a page's pull of the same number is still rejected. So the host cannot make the engine load a file that neither an entry nor a module's `import()` reaches. Both `renderModuleRunnerEntry` and `resolveDynamicImport` fail unless `experimental.devMode.moduleRunner` is set.
+ 7. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs, in TDZ errors of a cycle, and in when the load error of an external it imports is thrown (on first read, like any other error of the deferred module). An `export *` source stays eager, because `__reExport` needs its exports. The verdict reads the importee's whole closure, which neither the importer's stamp nor its importee facts cover, so it is part of the importer's render cache key (`HmrStage::factory_inputs`).
+ 
++8. **CommonJS globals belong to the module.** A read of `require`, `__filename` or `__dirname` that the module does not declare becomes `__rolldown_runtime__.commonJsGlobal(id, name, flags)`: the module's own `createRequire` and paths, as in Node, not the payload's (which has none). Each read site is rewritten, not declared once in the factory, because the runner decides per runner and the factory text is shared: a CommonJS module (or a script in a CommonJS package) always gets them; an ES module only with the runner's `commonJsGlobalsInEsm`, as in Vitest's classic runner, and otherwise reads the global, with Node's `ReferenceError` (`typeof` gives `'undefined'`). `require()` of a bundled module is still rewritten to the registry; `require()` of an external calls the module's `require`, so Node loads it outside the registry (a mock does not replace it, as in Vitest's classic runner).
++
+ ## Unresolved Questions
+ 
+ - **The entry must be in the graph.** A test runner has to build an entry that `import()`s every test file. Letting the host add a file that no entry reaches would remove that step, at the cost of a second kind of scan root.
+@@ -35,8 +37,8 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ - **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
+ - **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
+ - **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
+-- **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
+-- **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
++- **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). Two importers that resolve one bare id to different files share the first one's module.
++- **`import.meta.resolve`** uses CommonJS resolution (`createRequire().resolve`, so no `import` conditions and no ESM-only packages); only builtins resolve as in Node (`node:fs`). Node has no synchronous ESM resolve from a script; Vite's `createNodeImportMeta` registers a process-wide resolve hook for it, which a host can use through `createImportMeta` (Vitest does).
+ - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
+ - **A module id outside the root** has a stable id that `toStableId` does not produce.
+ 
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index ea562e41..7f73b549 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -125,7 +125,9 @@ test(
+     expect(payloads).toHaveLength(1);
+     expect(payloads[0]).toMatch(/registerFactory\("greet\.js"/);
+     expect(payloads[0]).toMatch(/registerFactory\("nested\/meta\.js"/);
+-    expect(payloads[0]).toContain('await __rolldown_runtime__.loadExternal("node:path")');
++    expect(payloads[0]).toContain(
++      'await __rolldown_runtime__.loadExternal("node:path", "a.test.js")',
++    );
+     expect(payloads[0]).not.toMatch(/import \* as/);
+     expect(payloads[0]).not.toContain('import.meta');
+ 
+@@ -254,6 +256,81 @@ test(
+   },
+ );
+ 
++test(
++  'externals resolve from their importer; CommonJS globals; uninitialized export reads',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport } = await setup(
++      {
++        // `dep` is installed only in `pkg`, as a devDependency of a workspace package is.
++        'pkg/node_modules/dep/package.json': `{ "name": "dep", "type": "module", "exports": "./index.js" }`,
++        'pkg/node_modules/dep/index.js': `export default 'dep';`,
++        'pkg/uses-dep.js': `import dep from 'dep'; export default dep;`,
++        'root-dep.js': `import dep from 'dep'; export default dep;`,
++        'globals.test.js': `
++          import cjs from './cjs.cjs';
++          export const esm = [typeof require, typeof (__filename), typeof __dirname];
++          export const esmFile = typeof __filename === 'string' ? __filename : undefined;
++          export const read = () => __dirname;
++          export const sep = () => require('node:path').sep;
++          export { cjs };
++        `,
++        'cjs.cjs': `module.exports = { file: __filename, dir: __dirname, sep: require('node:path').sep, optional: require?.('node:path').sep };`,
++        // b -> a -> b: a reads b's binding before b's body declared it.
++        'cycle.test.js': `import './b.js'; import { seen } from './a.js'; export default seen;`,
++        'a.js': `import { bConst } from './b.js'; export const seen = [bConst];`,
++        'b.js': `import './a.js'; export const bConst = 1;`,
++      },
++      ['root-dep.js', 'pkg/uses-dep.js', 'globals.test.js', 'cycle.test.js'],
++      onTestFinished,
++      {},
++      [
++        {
++          name: 'external-dep',
++          resolveId: (id: string) => (id === 'dep' ? { id, external: true } : null),
++        },
++      ],
++    );
++    const runner = new ModuleRunner({ transport, root: dir });
++    // From the importer's file: the root has no `dep`, `pkg` has.
++    expect((await runner.import(path.join(dir, 'pkg/uses-dep.js'))).default).toBe('dep');
++    const fromRoot = new ModuleRunner({ transport, root: dir });
++    await expect(fromRoot.import(path.join(dir, 'root-dep.js'))).rejects.toThrow(
++      /Cannot find package 'dep'/,
++    );
++
++    // A CommonJS module always has its own `require`, `__filename` and `__dirname`; an ES module
++    // has them only with `commonJsGlobalsInEsm`.
++    const globals = await runner.import(path.join(dir, 'globals.test.js'));
++    expect(globals.cjs).toEqual({
++      file: path.join(dir, 'cjs.cjs'),
++      dir,
++      sep: path.sep,
++      optional: path.sep,
++    });
++    expect(globals.esm).toEqual(['undefined', 'undefined', 'undefined']);
++    expect(globals.read).toThrow(new ReferenceError('__dirname is not defined'));
++    const withGlobals = new ModuleRunner({ transport, root: dir, commonJsGlobalsInEsm: true });
++    const esm = await withGlobals.import(path.join(dir, 'globals.test.js'));
++    expect(esm.esm).toEqual(['function', 'string', 'string']);
++    expect(esm.esmFile).toBe(path.join(dir, 'globals.test.js'));
++    expect(esm.read()).toBe(dir);
++    expect(esm.sep()).toBe(path.sep);
++
++    // Reading an export before its declaration ran throws, as in Node, unless the runner reads it
++    // as `undefined`, as Vite's SSR transform does.
++    await expect(runner.import(path.join(dir, 'cycle.test.js'))).rejects.toThrow(
++      /Cannot access 'bConst' before initialization/,
++    );
++    const lenient = new ModuleRunner({
++      transport,
++      root: dir,
++      uninitializedExportsAsUndefined: true,
++    });
++    expect((await lenient.import(path.join(dir, 'cycle.test.js'))).default).toEqual([undefined]);
++  },
++);
++
+ test(
+   'the path entry serves only modules of the graph, and only to a module runner engine',
+   { timeout: TEST_TIMEOUT },
+-- 
+2.43.0
+
