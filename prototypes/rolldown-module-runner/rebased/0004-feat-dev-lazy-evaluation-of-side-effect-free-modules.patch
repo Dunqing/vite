@@ -1,0 +1,552 @@
+From 822b3c492a36979a9ae328912a8ddaeb18bddef1 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 3 Dec 2026 16:19:37 +0000
+Subject: [PATCH 04/11] feat(dev): lazy evaluation of side-effect-free modules
+ in the module runner
+
+With experimental.devMode.lazyEvaluation (and moduleRunner), an import of
+a module whose static closure has no side effects, no CommonJS, no
+top-level await and no synthesized exports binds to
+__rolldown_runtime__.lazyExports(id), and the module runs when one of its
+exports is first read. With tree-shaking off in dev mode the verdict
+comes from the statement flags.
+
+The verdict reads the importee's whole closure, which neither the
+importer's stamp nor its importee facts cover, so it is part of the
+importer's render cache key.
+---
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  | 111 ++++++++++++++++++
+ crates/rolldown/src/hmr/hmr_stage.rs          |  45 ++++++-
+ .../impl_traverse_for_hmr_ast_finalizer.rs    |  12 +-
+ crates/rolldown/src/hmr/render_cache.rs       |   3 +-
+ .../binding_experimental_options.rs           |   2 +
+ .../src/inner_bundler_options/cache_hash.rs   |   3 +-
+ .../types/dev_mode_options.rs                 |   4 +
+ .../src/runtime/module-runner.js              |  33 ++++++
+ crates/rolldown_testing/_config.schema.json   |   7 ++
+ internal-docs/module-runner/design.md         |   4 +-
+ packages/rolldown/src/binding.d.cts           |   1 +
+ .../rolldown/src/options/input-options.ts     |   7 ++
+ packages/rolldown/src/utils/validator.ts      |   1 +
+ .../tests/dev/dev-module-runner.test.ts       |  55 +++++++++
+ 14 files changed, 280 insertions(+), 8 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index 164e586d..9891dfa5 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -38,6 +38,12 @@ pub struct HmrAstFinalizer<'me, 'ast> {
+   /// `experimental.devMode.moduleRunner`: externals go through the runtime registry and
+   /// `import.meta` is created per module. See internal-docs/module-runner/design.md.
+   pub module_runner: bool,
++  /// `experimental.devMode.lazyEvaluation` (with `module_runner`).
++  pub lazy_evaluation: bool,
++  /// Memo of `is_deferrable`, for this render.
++  pub deferrable: FxHashMap<ModuleIdx, bool>,
++  /// The statements of every module, for `is_deferrable` when tree-shaking is off.
++  pub stmt_infos: &'me crate::type_alias::IndexStmtInfos,
+ 
+   // --- Internal state
+   /// For
+@@ -433,6 +439,15 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     }
+   }
+ 
++  /// Lazy evaluation: whether an import of `start` may leave it to run on first use. See
++  /// `is_deferrable`.
++  pub fn is_deferrable(&mut self, start: ModuleIdx) -> bool {
++    if !(self.lazy_evaluation && self.module_runner) {
++      return false;
++    }
++    is_deferrable(self.modules, self.stmt_infos, &mut self.deferrable, start)
++  }
++
+   /// `__rolldown_runtime__.<method>("<id>")`
+   pub fn make_runtime_call_with_id(&self, method: &str, id: &str) -> ast::Expression<'ast> {
+     Expression::new_call_with_arg(
+@@ -489,6 +504,31 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     // Use stable module ID for consistent runtime lookup
+     let id = importee.stable_id.as_ref();
+     let interop = self.module.interop(importee);
++    if interop.is_none() && self.is_deferrable(importee.idx) {
++      // var [binding_name] = __rolldown_runtime__.lazyExports(id);
++      // The module runs when one of its exports is first read. See `is_deferrable`.
++      let call_expr = self.make_runtime_call_with_id("lazyExports", id);
++      let stmt = Statement::new_variable_declaration(
++        span,
++        ast::VariableDeclarationKind::Var,
++        [ast::VariableDeclarator::new(
++          SPAN,
++          ast::BindingPattern::new_binding_identifier(
++            SPAN,
++            Str::from_str_in(binding_name, self),
++            self,
++          ),
++          None,
++          Some(call_expr),
++          false,
++          self,
++        )],
++        false,
++        self,
++      );
++      self.generated_load_exports_stmts.insert(importee.idx, stmt);
++      return;
++    }
+     let call_expr = Expression::new_call_with_arg(
+       Expression::new_member_access_expr("__rolldown_runtime__", "loadExports", self),
+       ast::Expression::new_string_literal(SPAN, Str::from_str_in(id, self), None, self),
+@@ -935,6 +975,77 @@ fn external_import_binding_name(importer_stable_id: &str, rec: u32, importee_rep
+   name
+ }
+ 
++/// Lazy evaluation: whether an import of `start` may leave it to run on first use. It may when
++/// no module in its static closure (`start` included) has side effects, is CommonJS, has
++/// top-level await, or has synthesized exports. Externals are loaded before the payload runs,
++/// so they never block it. Running such a module later, or never, changes nothing observable
++/// but the time it runs and the TDZ errors of a cycle.
++/// The verdict is part of the render cache key of an importer (`HmrStage::factory_inputs`),
++/// because it reads the whole closure. See internal-docs/module-runner/design.md.
++pub fn is_deferrable(
++  modules: &IndexModules,
++  stmt_infos: &crate::type_alias::IndexStmtInfos,
++  memo: &mut FxHashMap<ModuleIdx, bool>,
++  start: ModuleIdx,
++) -> bool {
++  if let Some(&known) = memo.get(&start) {
++    return known;
++  }
++  let mut seen = rustc_hash::FxHashSet::default();
++  seen.insert(start);
++  let mut stack = vec![start];
++  let mut deferrable = true;
++  while let Some(idx) = stack.pop() {
++    match memo.get(&idx) {
++      Some(true) => continue,
++      Some(false) => {
++        deferrable = false;
++        break;
++      }
++      None => {}
++    }
++    let Module::Normal(module) = &modules[idx] else { continue };
++    // With tree-shaking off (dev mode), modules are not analyzed: read their statements.
++    let has_side_effects = match module.side_effects {
++      rolldown_common::side_effects::DeterminedSideEffects::NoTreeshake => {
++        stmt_infos.get(idx).is_none_or(|stmt_infos| {
++          stmt_infos.iter().any(|stmt_info| {
++            stmt_info.eval_flags.contains(rolldown_common::StmtEvalFlags::UnknownSideEffect)
++          })
++        })
++      }
++      ref side_effects => side_effects.has_side_effects(),
++    };
++    if has_side_effects
++      || module.exports_kind.is_commonjs()
++      || module.ast_usage.contains(rolldown_common::EcmaModuleAstUsage::TopLevelAwait)
++      || module.meta.has_lazy_export()
++      || is_lazy_proxy(&module.id)
++    {
++      deferrable = false;
++      break;
++    }
++    for rec in &module.import_records {
++      if !rec.kind.is_static() {
++        continue;
++      }
++      if let Some(dep) = rec.resolved_module
++        && seen.insert(dep)
++      {
++        stack.push(dep);
++      }
++    }
++  }
++  if deferrable {
++    for idx in seen {
++      memo.insert(idx, true);
++    }
++  } else {
++    memo.insert(start, false);
++  }
++  deferrable
++}
++
+ #[cfg(test)]
+ mod tests {
+   use super::external_import_binding_name;
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index a160498c..b370ad26 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -1,4 +1,5 @@
+ use std::{
++  hash::{Hash, Hasher},
+   ops::{Deref, DerefMut},
+   path::Path,
+   sync::Arc,
+@@ -33,7 +34,7 @@ use crate::{
+   SharedOptions, SharedResolver,
+   bundler::HmrMergedModule,
+   hmr::{
+-    hmr_ast_finalizer::HmrAstFinalizer,
++    hmr_ast_finalizer::{HmrAstFinalizer, is_deferrable},
+     module_graph_delta::{RowsSession, assign_payload_nums, render_register_graph_source},
+     render_cache::{
+       CachedFactorySource, HmrRenderCache, PayloadKey, RenderedFactory, render_inputs,
+@@ -585,7 +586,7 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+ 
+     for (module_idx, factory) in rerendered_factories.into_iter().flatten() {
+       let Module::Normal(module) = &self.module_table().modules[module_idx] else { continue };
+-      let inputs = render_inputs(&self.module_table().modules, module);
++      let inputs = self.factory_inputs(module, &mut FxHashMap::default());
+       let stable_id = module.stable_id.as_arc_str().clone();
+       self.input.render_cache.insert(stable_id, generation, inputs, Arc::new(factory));
+     }
+@@ -867,6 +868,35 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+   /// No driver tail: the client walks its own graph, removes from its cache, and re-runs from
+   /// the factory map. Importing the payload commits rows and factories, nothing more.
+   ///
++  /// The render cache key inputs of the factory of `module`: `render_inputs`, and with lazy
++  /// evaluation the `is_deferrable` verdict of each static importee, which reads the importee's
++  /// whole closure. See internal-docs/module-runner/design.md.
++  fn factory_inputs(
++    &self,
++    module: &NormalModule,
++    deferrable: &mut FxHashMap<ModuleIdx, bool>,
++  ) -> u64 {
++    let modules = &self.module_table().modules;
++    let inputs = render_inputs(modules, module);
++    let lazy_evaluation = self.options.experimental.dev_mode.as_ref().is_some_and(|dev_mode| {
++      dev_mode.module_runner == Some(true) && dev_mode.lazy_evaluation == Some(true)
++    });
++    if !lazy_evaluation {
++      return inputs;
++    }
++    let stmt_infos = &self.cache.get_snapshot().stmt_infos;
++    let mut hasher = rustc_hash::FxHasher::default();
++    inputs.hash(&mut hasher);
++    for record in &module.import_records {
++      if let Some(importee) = record.resolved_module
++        && record.kind.is_static()
++      {
++        is_deferrable(modules, stmt_infos, deferrable, importee).hash(&mut hasher);
++      }
++    }
++    hasher.finish()
++  }
++
+   /// The caller holds the bundler, so no stamp or merge runs while this renders, and `G` names
+   /// the state of every module it renders. See internal-docs/hmr/design.md, principle 7 ("On the
+   /// wire every number is a generation").
+@@ -893,6 +923,7 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+         RowsSession::Payload(&session),
+       );
+       let modules = &self.module_table().modules;
++      let mut deferrable = FxHashMap::default();
+       let plans = carried_modules
+         .iter()
+         .map(|module_idx| {
+@@ -900,7 +931,7 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+           FactoryPlan {
+             idx: *module_idx,
+             stamp: session.render_time_stamp(module.stable_id.as_str()),
+-            inputs: render_inputs(modules, module),
++            inputs: self.factory_inputs(module, &mut deferrable),
+           }
+         })
+         .collect::<Vec<_>>();
+@@ -1102,6 +1133,14 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+           .dev_mode
+           .as_ref()
+           .is_some_and(|d| d.module_runner == Some(true)),
++        lazy_evaluation: self
++          .options
++          .experimental
++          .dev_mode
++          .as_ref()
++          .is_some_and(|d| d.lazy_evaluation == Some(true)),
++        deferrable: FxHashMap::default(),
++        stmt_infos: &self.cache.get_snapshot().stmt_infos,
+       };
+ 
+       traverse_mut(&mut finalizer, fields.allocator, fields.program, scoping, ());
+diff --git a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+index 7de26a45..f4148702 100644
+--- a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+@@ -86,9 +86,17 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
+     let mut dependencies_init_fn_stmts: Vec<ast::Statement<'ast>> = Vec::new();
+     let mut initialized = FxHashSet::default();
+     let mut next_copy = 0;
+-    for dep in &self.dependencies {
++    let dependencies = self.dependencies.iter().copied().collect::<Vec<_>>();
++    for dep in &dependencies {
+       let module = &self.modules[*dep];
+-      if module.as_normal().is_some() || self.module_runner {
++      // A deferrable dep runs on first use (`lazyExports`), unless this module copies its
++      // exports with `export *`, which needs them now.
++      let deferred = module.as_normal().is_some_and(|importee| {
++        self.module.interop(importee).is_none()
++          && !self.re_export_all_dependencies.contains(dep)
++          && self.is_deferrable(*dep)
++      });
++      if (module.as_normal().is_some() || self.module_runner) && !deferred {
+         dependencies_init_fn_stmts.push(ast::Statement::new_expression_statement(
+           SPAN,
+           self.make_init_module_call(module),
+diff --git a/crates/rolldown/src/hmr/render_cache.rs b/crates/rolldown/src/hmr/render_cache.rs
+index d4a2abff..2ce3e894 100644
+--- a/crates/rolldown/src/hmr/render_cache.rs
++++ b/crates/rolldown/src/hmr/render_cache.rs
+@@ -62,7 +62,8 @@ pub struct PayloadKey {
+   pub generation: u32,
+   pub catch_up: Option<String>,
+   pub rows: Option<String>,
+-  /// The stable id, stamp and `render_inputs` hash of each factory, in payload order.
++  /// The stable id, stamp and inputs hash (`HmrStage::factory_inputs`) of each factory, in
++  /// payload order.
+   pub factories: Vec<(ArcStr, u32, u64)>,
+ }
+ 
+diff --git a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
+index f22eeb2a..e59f547e 100644
+--- a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
++++ b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
+@@ -127,6 +127,7 @@ pub struct BindingExperimentalDevModeOptions {
+   pub lazy: Option<bool>,
+   pub hot_update: Option<bool>,
+   pub module_runner: Option<bool>,
++  pub lazy_evaluation: Option<bool>,
+ }
+ 
+ impl From<BindingExperimentalDevModeOptions> for rolldown_common::DevModeOptions {
+@@ -136,6 +137,7 @@ impl From<BindingExperimentalDevModeOptions> for rolldown_common::DevModeOptions
+       lazy: value.lazy,
+       hot_update: value.hot_update,
+       module_runner: value.module_runner,
++      lazy_evaluation: value.lazy_evaluation,
+     }
+   }
+ }
+diff --git a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
+index 20fe7271..e5af9d22 100644
+--- a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
++++ b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
+@@ -1024,11 +1024,12 @@ impl CacheHash for AssumeCacheableHooks {
+ 
+ impl CacheHash for DevModeOptions {
+   fn cache_hash(&self, h: &mut Xxh3) {
+-    let Self { implement, lazy, hot_update, module_runner } = self;
++    let Self { implement, lazy, hot_update, module_runner, lazy_evaluation } = self;
+     implement.cache_hash(h);
+     lazy.cache_hash(h);
+     hot_update.cache_hash(h);
+     module_runner.cache_hash(h);
++    lazy_evaluation.cache_hash(h);
+   }
+ }
+ 
+diff --git a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
+index 92458720..52904499 100644
+--- a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
++++ b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
+@@ -20,4 +20,8 @@ pub struct DevModeOptions {
+   /// load through `__rolldown_runtime__.loadExternal` and the registry, and `import.meta` is
+   /// created per module. See internal-docs/module-runner/design.md.
+   pub module_runner: Option<bool>,
++  /// With `module_runner`: an import of a module that, with its whole static closure, has no side
++  /// effects reads it through `__rolldown_runtime__.lazyExports(id)`, so the module runs when one
++  /// of its exports is first read. See internal-docs/module-runner/design.md.
++  pub lazy_evaluation: Option<bool>,
+ }
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index cf19f65a..fefc091e 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -302,6 +302,39 @@ export class ModuleRunner extends DevRuntime {
+     return fn(this);
+   }
+ 
++  /** @type {Map<string, object>} */
++  #lazyNamespaces = new Map();
++
++  /**
++   * Lazy evaluation (`experimental.devMode.lazyEvaluation`): the namespace of a module that runs
++   * when it is first read. Every read goes through `initModule`, so a module that `reset()` or a
++   * mock replaced is read from its current registration.
++   * @param {string} id
++   * @returns {object}
++   */
++  lazyExports(id) {
++    let namespace = this.#lazyNamespaces.get(id);
++    if (!namespace) {
++      const exportsOf = () => this.initModule(id);
++      namespace = new Proxy(Object.create(null), {
++        get: (_, key) => exportsOf()[key],
++        has: (_, key) => key in exportsOf(),
++        ownKeys: () => Reflect.ownKeys(exportsOf()),
++        getOwnPropertyDescriptor: (_, key) => {
++          const descriptor = Reflect.getOwnPropertyDescriptor(exportsOf(), key);
++          // The proxy target has none of these properties, so they must be configurable.
++          if (descriptor) descriptor.configurable = true;
++          return descriptor;
++        },
++        set: () => false,
++        defineProperty: () => false,
++        deleteProperty: () => false,
++      });
++      this.#lazyNamespaces.set(id, namespace);
++    }
++    return namespace;
++  }
++
+   /**
+    * Source maps of the evaluated payloads, by the file name their code runs under.
+    * @type {Map<string, string>}
+diff --git a/crates/rolldown_testing/_config.schema.json b/crates/rolldown_testing/_config.schema.json
+index 896b998d..2169a96d 100644
+--- a/crates/rolldown_testing/_config.schema.json
++++ b/crates/rolldown_testing/_config.schema.json
+@@ -1127,6 +1127,13 @@
+             "boolean",
+             "null"
+           ]
++        },
++        "lazyEvaluation": {
++          "description": "With `module_runner`: an import of a module that, with its whole static closure, has no side\neffects reads it through `__rolldown_runtime__.lazyExports(id)`, so the module runs when one\nof its exports is first read. See internal-docs/module-runner/design.md.",
++          "type": [
++            "boolean",
++            "null"
++          ]
+         }
+       },
+       "additionalProperties": false
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index fdbe388e..0fd668be 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -25,13 +25,15 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+ 5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+ 6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy) or as a module: the host cannot make the engine load a file that no entry reaches. It fails unless `experimental.devMode.moduleRunner` is set.
++7. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs and in TDZ errors of a cycle. An `export *` source stays eager, because `__reExport` needs its exports. The verdict reads the importee's whole closure, which neither the importer's stamp nor its importee facts cover, so it is part of the importer's render cache key (`HmrStage::factory_inputs`).
+ 
+ ## Unresolved Questions
+ 
+ - **The entry must be in the graph.** A test runner has to build an entry that `import()`s every test file. Letting the host add a file that no entry reaches would remove that step, at the cost of a second kind of scan root.
+ 
+ - **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
+-- **Lazy evaluation is not implemented.** Factories initialize every static dependency eagerly. Deferring side-effect-free dependencies until first use (what #12149 does) needs a codegen change in the finalizer.
++- **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
++- **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
+ - **Top-level await.** `ModuleRunner.import()` waits for the imported module's async factory. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
+ - **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
+ - **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
+diff --git a/packages/rolldown/src/binding.d.cts b/packages/rolldown/src/binding.d.cts
+index d4a9d6fb..1a7210d2 100644
+--- a/packages/rolldown/src/binding.d.cts
++++ b/packages/rolldown/src/binding.d.cts
+@@ -2653,6 +2653,7 @@ export interface BindingExperimentalDevModeOptions {
+   lazy?: boolean
+   hotUpdate?: boolean
+   moduleRunner?: boolean
++  lazyEvaluation?: boolean
+ }
+ 
+ export interface BindingExperimentalOptions {
+diff --git a/packages/rolldown/src/options/input-options.ts b/packages/rolldown/src/options/input-options.ts
+index 3a176435..3fec4f9c 100644
+--- a/packages/rolldown/src/options/input-options.ts
++++ b/packages/rolldown/src/options/input-options.ts
+@@ -240,6 +240,13 @@ export type DevModeOptions =
+        * @hidden not ready for public usage yet
+        */
+       moduleRunner?: boolean;
++      /**
++       * With `moduleRunner`: a module that, with everything it imports statically, has no side
++       * effects runs when one of its exports is first read, not when it is imported.
++       * @experimental
++       * @hidden not ready for public usage yet
++       */
++      lazyEvaluation?: boolean;
+     };
+ 
+ export type OptimizationOptions = {
+diff --git a/packages/rolldown/src/utils/validator.ts b/packages/rolldown/src/utils/validator.ts
+index 70a796d3..500fba9c 100644
+--- a/packages/rolldown/src/utils/validator.ts
++++ b/packages/rolldown/src/utils/validator.ts
+@@ -665,6 +665,7 @@ function createSchemas() {
+       lazy: v.optional(v.boolean()),
+       hotUpdate: v.optional(v.boolean()),
+       moduleRunner: v.optional(v.boolean()),
++      lazyEvaluation: v.optional(v.boolean()),
+     }),
+   ]);
+   isTypeTrue<IsSchemaSubType<typeof DevModeSchema, DevModeOptions>>();
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index f8df1048..1b5aaef3 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -270,3 +270,58 @@ test(
+     ).rejects.toThrow(/needs `experimental.devMode.moduleRunner: true`/);
+   },
+ );
++
++test(
++  'lazy evaluation: a module whose static closure has no side effects runs on first read',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport, payloads, updates } = await setup(
++      {
++        'lazy.test.js': `
++          import { used } from './used.js';
++          import { unused } from './unused.js';
++          import { pure } from './imports-effect.js';
++          import './effect.js';
++          export const read = () => used;
++        `,
++        'used.js': `export const used = 'used';`,
++        'unused.js': `export const unused = 'unused';`,
++        // No side effects of its own, but it imports a module that has some.
++        'imports-effect.js': `import './effect.js'; export const pure = 1;`,
++        'effect.js': `globalThis.__effectRuns = (globalThis.__effectRuns ?? 0) + 1;`,
++      },
++      ['lazy.test.js'],
++      onTestFinished,
++      { lazyEvaluation: true },
++    );
++    (globalThis as any).__effectRuns = 0;
++    const runner = new ModuleRunner({ transport, root: dir });
++    const mod = await runner.import(path.join(dir, 'lazy.test.js'));
++
++    expect(payloads[0]).toContain('__rolldown_runtime__.lazyExports("used.js")');
++    expect(payloads[0]).toContain('__rolldown_runtime__.lazyExports("unused.js")');
++    expect(payloads[0]).toContain('__rolldown_runtime__.initModule("imports-effect.js")');
++    // Side effects run at import, in order.
++    expect((globalThis as any).__effectRuns).toBe(1);
++    expect(runner.isExecuted('effect.js')).toBe(true);
++    expect(runner.isExecuted('imports-effect.js')).toBe(true);
++    // Modules without side effects wait for their first read.
++    expect(runner.isExecuted('used.js')).toBe(false);
++    expect(runner.isExecuted('unused.js')).toBe(false);
++    expect(mod.read()).toBe('used');
++    expect(runner.isExecuted('used.js')).toBe(true);
++    expect(runner.isExecuted('unused.js')).toBe(false);
++
++    // The verdict reads the importee's closure, so it is part of the importer's render cache key:
++    // when a dep of `unused.js` gains side effects, a new runner gets `lazy.test.js` rendered
++    // again, although its own source did not change. (Debug builds also render every cache hit
++    // again and compare it.)
++    fs.writeFileSync(path.join(dir, 'unused.js'), `import './effect.js'; export const unused = 1;`);
++    await vi.waitFor(() => expect(updates.some((u) => u.type === 'Changed')).toBe(true), {
++      timeout: 10_000,
++    });
++    const fresh = new ModuleRunner({ transport, root: dir });
++    await fresh.import(path.join(dir, 'lazy.test.js'));
++    expect(payloads.at(-1)).toContain('__rolldown_runtime__.initModule("unused.js")');
++  },
++);
+-- 
+2.43.0
+

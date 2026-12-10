@@ -1,0 +1,1383 @@
+From 59b264d48023ef75219091528aec88e0724c1ab7 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 11:21:32 +0000
+Subject: [PATCH 01/11] feat(dev): add an experimental module runner for server
+ runtimes
+
+A test runner or SSR server that loads modules through the dev engine
+gets browser payloads today: externals are top-level `import * as`
+statements outside the dev runtime registry, and `import.meta` belongs
+to the payload, not to the module.
+
+`experimental.devMode.moduleRunner` renders pulled payloads for a server
+runtime instead. Externals are loaded with
+`await __rolldown_runtime__.loadExternal(id)` and read through
+`initModule`/`loadExports` like bundled modules, `import('<external>')`
+becomes `importExternal(id)`, and `import.meta` becomes
+`importMeta(__rolldown_module_id__)`.
+
+`rolldown/experimental/module-runner` exports `ModuleRunner`, a
+`DevRuntime` for Node.js that pulls like a page: each request says what
+the runner holds, and the server keeps no state per runner. `import(file)`
+fetches one payload for the file and its static graph, minus modules the
+runner holds, and `reset()` re-runs modules from the factories it holds.
+Because every module goes through the registry, a subclass can replace
+bundled modules and externals by overriding `initModule`, which is what a
+test runner needs for mocks.
+
+A runner has no module number for a file before its first import, and a
+pull names modules only by number. So `DevEngine.renderModuleRunnerEntry
+(file, query)` answers that first pull: the host calls it in process, it
+serves only a module that the graph holds, and only with `moduleRunner`
+set. The pull route of pages still never reads a path.
+---
+ .../rolldown/src/bundler/impl_bundler_hmr.rs  |  10 +
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  | 112 ++++++-
+ crates/rolldown/src/hmr/hmr_stage.rs          |   6 +
+ .../impl_traverse_for_hmr_ast_finalizer.rs    |  14 +-
+ .../src/binding_dev_engine.rs                 |  46 +++
+ .../binding_experimental_options.rs           |   8 +-
+ .../src/inner_bundler_options/cache_hash.rs   |   3 +-
+ .../types/dev_mode_options.rs                 |   4 +
+ crates/rolldown_dev/src/dev_engine.rs         |  92 +++++-
+ .../src/runtime/module-runner.js              | 300 ++++++++++++++++++
+ crates/rolldown_testing/_config.schema.json   |   7 +
+ internal-docs/lazy-compilation/design.md      |   4 +-
+ internal-docs/module-runner/design.md         |  46 +++
+ packages/browser/package.json                 |   1 +
+ packages/rolldown/build.ts                    |  18 ++
+ packages/rolldown/package.json                |   2 +
+ packages/rolldown/src/api/dev/dev-engine.ts   |  18 ++
+ packages/rolldown/src/binding.d.cts           |  14 +
+ packages/rolldown/src/experimental-index.ts   |   1 +
+ .../rolldown/src/options/input-options.ts     |   8 +
+ packages/rolldown/src/utils/validator.ts      |   1 +
+ .../tests/dev/dev-module-runner.test.ts       | 242 ++++++++++++++
+ 22 files changed, 943 insertions(+), 14 deletions(-)
+ create mode 100644 crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+ create mode 100644 internal-docs/module-runner/design.md
+ create mode 100644 packages/rolldown/tests/dev/dev-module-runner.test.ts
+
+diff --git a/crates/rolldown/src/bundler/impl_bundler_hmr.rs b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
+index 61e67086..57cc9ab7 100644
+--- a/crates/rolldown/src/bundler/impl_bundler_hmr.rs
++++ b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
+@@ -142,6 +142,16 @@ impl Bundler {
+     hmr_stage.render_patch(have, lazy_ctx.as_ref(), merged).await
+   }
+ 
++  /// Whether the graph of the last successful scan holds the normal module `module_id`.
++  pub fn has_normal_module(&self, module_id: &str) -> bool {
++    let Some(snapshot) = self.cache.snapshot() else { return false };
++    self
++      .cache
++      .module_id_to_idx
++      .get(module_id)
++      .is_some_and(|state| snapshot.module_table.modules[state.idx()].is_normal())
++  }
++
+   /// Starts a new session with `epoch`. Call it before the first build.
+   pub fn set_hmr_epoch(&mut self, epoch: u32) {
+     *self.bundle_factory.hmr_session.lock() = HmrSession::new(epoch);
+diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+index 7a435309..164e586d 100644
+--- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
+@@ -35,6 +35,9 @@ pub struct HmrAstFinalizer<'me, 'ast> {
+   pub modules: &'me IndexModules,
+   pub module: &'me NormalModule,
+   pub use_pife_for_module_wrappers: bool,
++  /// `experimental.devMode.moduleRunner`: externals go through the runtime registry and
++  /// `import.meta` is created per module. See internal-docs/module-runner/design.md.
++  pub module_runner: bool,
+ 
+   // --- Internal state
+   /// For
+@@ -372,12 +375,105 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+   fn record_importee_binding(&mut self, importee: &Module, binding_name: &str, span: Span) {
+     match importee {
+       Module::Normal(importee) => self.create_load_exports_call_stmt(importee, binding_name, span),
++      Module::External(importee) if self.module_runner => {
++        self.create_load_external_stmts(importee, binding_name, span);
++      }
+       Module::External(importee) => {
+         self.create_static_import_stmt_from_external_module(importee, binding_name, span);
+       }
+     }
+   }
+ 
++  /// Module runner mode: an external is loaded by the runtime before the payload's factories
++  /// run (`await __rolldown_runtime__.loadExternal(id)` at the payload top level), and the
++  /// factory reads it from the registry like any other module, at the position of its import.
++  /// So a runner can replace an external (a mock) the same way it replaces a bundled module.
++  fn create_load_external_stmts(
++    &mut self,
++    importee: &ExternalModule,
++    binding_name: &str,
++    span: Span,
++  ) {
++    if self.generated_load_exports_stmts.contains_key(&importee.idx) {
++      return;
++    }
++    let id = importee.id.as_str();
++    // var [binding_name] = __rolldown_runtime__.loadExports(id);
++    let call_expr = Expression::new_call_with_arg(
++      Expression::new_member_access_expr("__rolldown_runtime__", "loadExports", self),
++      ast::Expression::new_string_literal(SPAN, Str::from_str_in(id, self), None, self),
++      false,
++      self,
++    );
++    let stmt = Statement::new_variable_declaration(
++      span,
++      ast::VariableDeclarationKind::Var,
++      [ast::VariableDeclarator::new(
++        SPAN,
++        ast::BindingPattern::new_binding_identifier(
++          SPAN,
++          Str::from_str_in(binding_name, self),
++          self,
++        ),
++        None,
++        Some(call_expr),
++        false,
++        self,
++      )],
++      false,
++      self,
++    );
++    self.generated_load_exports_stmts.insert(importee.idx, stmt);
++    if !self.generated_static_import_stmts_from_external.contains_key(&importee.idx) {
++      let preload = self.make_runtime_call_with_id("loadExternal", id);
++      let preload = ast::Expression::new_await_expression(SPAN, preload, self);
++      self
++        .generated_static_import_stmts_from_external
++        .insert(importee.idx, ast::Statement::new_expression_statement(SPAN, preload, self));
++    }
++  }
++
++  /// `__rolldown_runtime__.<method>("<id>")`
++  pub fn make_runtime_call_with_id(&self, method: &str, id: &str) -> ast::Expression<'ast> {
++    Expression::new_call_with_arg(
++      Expression::new_member_access_expr("__rolldown_runtime__", method, self),
++      ast::Expression::new_string_literal(SPAN, Str::from_str_in(id, self), None, self),
++      false,
++      self,
++    )
++  }
++
++  /// The id the runtime registry knows a module by: the stable id of a bundled module, and in
++  /// module runner mode the id of an external (what `loadExternal` loaded).
++  pub fn registry_id<'a>(&self, module: &'a Module) -> &'a str {
++    match module {
++      Module::External(ext) if self.module_runner => ext.id.as_str(),
++      _ => module.stable_id().as_ref(),
++    }
++  }
++
++  /// Module runner mode: `import.meta` of this module, created by the runtime from the
++  /// module id. `import.meta.hot` keeps its own rewrite.
++  pub fn rewrite_import_meta_for_module_runner(&self, expr: &mut ast::Expression<'ast>) {
++    if !self.module_runner {
++      return;
++    }
++    if expr.is_import_meta() {
++      *expr = ast::Expression::new_call_expression(
++        SPAN,
++        Expression::new_member_access_expr("__rolldown_runtime__", "importMeta", self),
++        None,
++        [ast::Argument::from(Expression::new_id_ref_expr(
++          SPAN,
++          crate::hmr::utils::MODULE_ID_PARAM_FOR_HMR,
++          self,
++        ))],
++        false,
++        self,
++      );
++    }
++  }
++
+   /// Takes a `&NormalModule` rather than a `&Module` on purpose: asking the registry for an
+   /// external is the defect this pairing exists to prevent, so it should not be expressible.
+   fn create_load_exports_call_stmt(
+@@ -467,6 +563,9 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+           self,
+         )
+       }
++      Module::External(ext) if self.module_runner => {
++        self.make_runtime_call_with_id("loadExports", ext.id.as_str())
++      }
+       Module::External(_) => Expression::new_id_ref_expr(
+         SPAN,
+         &self.generated_static_import_infos[&importee.idx()],
+@@ -562,9 +661,16 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+       return;
+     };
+ 
+-    let Module::Normal(importee) = &self.modules[importee_idx] else {
++    let importee = match &self.modules[importee_idx] {
++      Module::Normal(importee) => importee,
++      // Module runner mode: `import('<external>')` -> `__rolldown_runtime__.importExternal(id)`,
++      // so a runner resolves and can replace it.
++      Module::External(ext) if self.module_runner => {
++        *it = self.make_runtime_call_with_id("importExternal", ext.id.as_str());
++        return;
++      }
+       // Not a normal module, skip
+-      return;
++      Module::External(_) => return,
+     };
+ 
+     let is_node_mode = self.module.should_consider_node_esm_spec_for_dynamic_import();
+@@ -760,7 +866,7 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+       Expression::new_member_access_expr("__rolldown_runtime__", "initModule", self),
+       ast::Expression::new_string_literal(
+         SPAN,
+-        Str::from_str_in(module.stable_id(), self),
++        Str::from_str_in(self.registry_id(module), self),
+         None,
+         self,
+       ),
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index 19ad4ffc..a160498c 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -1096,6 +1096,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+         re_export_all_dependencies: FxIndexSet::default(),
+         generated_static_import_stmts_from_external: FxIndexMap::default(),
+         named_exports: FxHashMap::default(),
++        module_runner: self
++          .options
++          .experimental
++          .dev_mode
++          .as_ref()
++          .is_some_and(|d| d.module_runner == Some(true)),
+       };
+ 
+       traverse_mut(&mut finalizer, fields.allocator, fields.program, scoping, ());
+diff --git a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+index 3c8d628b..7de26a45 100644
+--- a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
++++ b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
+@@ -88,7 +88,7 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
+     let mut next_copy = 0;
+     for dep in &self.dependencies {
+       let module = &self.modules[*dep];
+-      if module.as_normal().is_some() {
++      if module.as_normal().is_some() || self.module_runner {
+         dependencies_init_fn_stmts.push(ast::Statement::new_expression_statement(
+           SPAN,
+           self.make_init_module_call(module),
+@@ -101,7 +101,9 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
+       initialized.insert(*dep);
+       while let Some(source) = self.re_export_all_dependencies.get_index(next_copy) {
+         let source_module = &self.modules[*source];
+-        if source_module.as_normal().is_some() && !initialized.contains(source) {
++        if (source_module.as_normal().is_some() || self.module_runner)
++          && !initialized.contains(source)
++        {
+           break;
+         }
+         dependencies_init_fn_stmts.push(self.create_re_export_call_stmt(source_module));
+@@ -318,6 +320,14 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
+     self.try_rewrite_dynamic_import(node);
+     self.try_rewrite_require(node, ctx);
+     self.rewrite_import_meta_hot(node);
++    // `import.meta` is visited before its parent: leave `import.meta.hot` to the rewrite above.
++    let is_hot_object = matches!(
++      ctx.parent(),
++      oxc_traverse::Ancestor::StaticMemberExpressionObject(member) if member.property().name == "hot"
++    );
++    if !is_hot_object {
++      self.rewrite_import_meta_for_module_runner(node);
++    }
+   }
+ 
+   fn exit_identifier_reference(
+diff --git a/crates/rolldown_binding/src/binding_dev_engine.rs b/crates/rolldown_binding/src/binding_dev_engine.rs
+index bbe407e6..e50c52bd 100644
+--- a/crates/rolldown_binding/src/binding_dev_engine.rs
++++ b/crates/rolldown_binding/src/binding_dev_engine.rs
+@@ -246,6 +246,39 @@ impl BindingDevEngine {
+     })
+   }
+ 
++  /// Answers the pull of a module runner (`experimental.devMode.moduleRunner`) that imports
++  /// `file`, an absolute path: `renderPatch` with the file's module as a lazy root. For the host
++  /// only, never for a client request: the file must be in the module graph, but the engine reads
++  /// the path the caller passes. `query` is the runner's have-set; a runner that does not know the
++  /// epoch yet leaves out `s`, and the answer gives it.
++  #[napi]
++  pub fn render_module_runner_entry<'env>(
++    &self,
++    env: &'env Env,
++    file: String,
++    query: String,
++  ) -> napi::Result<PromiseRaw<'env, BindingResult<BindingModuleRunnerEntryResponse>>> {
++    let inner = Arc::clone(&self.inner);
++    let cwd = Arc::<Path>::clone(&self.cwd);
++    spawn_boxed_future(env, async move {
++      Ok(match inner.render_module_runner_entry(&file, &query).await {
++        Ok((HmrPullResponse::Payload(patch), epoch)) => {
++          Either::B(BindingModuleRunnerEntryResponse::Patch {
++            code: patch.code,
++            sourcemap: patch.sourcemap,
++            epoch,
++          })
++        }
++        Ok((HmrPullResponse::Reload { reason }, _)) => {
++          Either::B(BindingModuleRunnerEntryResponse::Reload { reason })
++        }
++        Err(errors) => Either::A(BindingErrors::new(
++          errors.iter().map(|diagnostic| to_binding_error(diagnostic, cwd.to_path_buf())).collect(),
++        )),
++      })
++    })
++  }
++
+   #[napi(ts_return_type = "Promise<void>")]
+   pub fn close<'env>(&self, env: &'env Env) -> napi::Result<PromiseRaw<'env, ()>> {
+     let inner = Arc::clone(&self.inner);
+@@ -294,6 +327,19 @@ pub enum BindingPatchResponse {
+   },
+ }
+ 
++/// `BindingPatchResponse` with the engine's epoch, for `renderModuleRunnerEntry`.
++#[napi(discriminant = "type", object_from_js = false)]
++pub enum BindingModuleRunnerEntryResponse {
++  Patch {
++    code: String,
++    sourcemap: Option<String>,
++    epoch: u32,
++  },
++  Reload {
++    reason: String,
++  },
++}
++
+ #[napi(object)]
+ pub struct BindingBundleState {
+   pub last_build_errored: bool,
+diff --git a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
+index eeed4a8b..f22eeb2a 100644
+--- a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
++++ b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
+@@ -126,11 +126,17 @@ pub struct BindingExperimentalDevModeOptions {
+   pub implement: String,
+   pub lazy: Option<bool>,
+   pub hot_update: Option<bool>,
++  pub module_runner: Option<bool>,
+ }
+ 
+ impl From<BindingExperimentalDevModeOptions> for rolldown_common::DevModeOptions {
+   fn from(value: BindingExperimentalDevModeOptions) -> Self {
+-    Self { implement: Some(value.implement), lazy: value.lazy, hot_update: value.hot_update }
++    Self {
++      implement: Some(value.implement),
++      lazy: value.lazy,
++      hot_update: value.hot_update,
++      module_runner: value.module_runner,
++    }
+   }
+ }
+ 
+diff --git a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
+index ed8ebdd5..20fe7271 100644
+--- a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
++++ b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
+@@ -1024,10 +1024,11 @@ impl CacheHash for AssumeCacheableHooks {
+ 
+ impl CacheHash for DevModeOptions {
+   fn cache_hash(&self, h: &mut Xxh3) {
+-    let Self { implement, lazy, hot_update } = self;
++    let Self { implement, lazy, hot_update, module_runner } = self;
+     implement.cache_hash(h);
+     lazy.cache_hash(h);
+     hot_update.cache_hash(h);
++    module_runner.cache_hash(h);
+   }
+ }
+ 
+diff --git a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
+index 6e40e472..92458720 100644
+--- a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
++++ b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
+@@ -16,4 +16,8 @@ pub struct DevModeOptions {
+   pub lazy: Option<bool>,
+   /// Call the `hotUpdate` plugin hook. Off by default. The `hotUpdate` dev option also turns it on.
+   pub hot_update: Option<bool>,
++  /// Render payloads for a module runner on a server runtime instead of a browser: externals
++  /// load through `__rolldown_runtime__.loadExternal` and the registry, and `import.meta` is
++  /// created per module. See internal-docs/module-runner/design.md.
++  pub module_runner: Option<bool>,
+ }
+diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
+index db811dce..33523642 100644
+--- a/crates/rolldown_dev/src/dev_engine.rs
++++ b/crates/rolldown_dev/src/dev_engine.rs
+@@ -323,16 +323,74 @@ impl DevEngine {
+   /// update.
+   /// See internal-docs/lazy-compilation/design.md ("Repeat Visits").
+   pub async fn render_patch(&self, query: &str) -> BuildResult<HmrPullResponse<HmrPatch>> {
++    self.render_pull(query, None).await.map(|(response, _)| response)
++  }
++
++  /// Answers the pull of a module runner (`experimental.devMode.moduleRunner`) that imports
++  /// `file`, an absolute path, like `render_patch` with the module as a lazy root (`l`). Only the
++  /// host calls this, in process: a client request never reaches it, so the security gate of
++  /// `render_patch` (a request names only module numbers the session gave out) still holds. The
++  /// module must be in the graph, as a lazy route (an `import()` of it) or as a module.
++  ///
++  /// A runner that does not know the epoch yet leaves out `s`. It then holds no module numbers,
++  /// and the query is read as of this engine's epoch. Returns the epoch with the answer.
++  /// See internal-docs/module-runner/design.md.
++  pub async fn render_module_runner_entry(
++    &self,
++    file: &str,
++    query: &str,
++  ) -> BuildResult<(HmrPullResponse<HmrPatch>, u32)> {
++    let module_runner = self
++      .bundler
++      .lock()
++      .await
++      .options()
++      .experimental
++      .dev_mode
++      .as_ref()
++      .is_some_and(|dev_mode| dev_mode.module_runner == Some(true));
++    if !module_runner {
++      return Err(
++        vec![
++          anyhow::anyhow!(
++            "`renderModuleRunnerEntry` needs `experimental.devMode.moduleRunner: true`"
++          )
++          .into(),
++        ]
++        .into(),
++      );
++    }
++    self.render_pull(query, Some(file)).await
++  }
++
++  /// `render_patch`, and with `entry` the pull of a module runner (`render_module_runner_entry`).
++  async fn render_pull(
++    &self,
++    query: &str,
++    entry: Option<&str>,
++  ) -> BuildResult<(HmrPullResponse<HmrPatch>, u32)> {
+     self.create_error_if_closed()?;
+     self.dev_context.pull_requests.fetch_add(1, Ordering::Relaxed);
+     let mut bundler = self.bundler.lock().await;
++    let epoch = bundler.hmr_session().lock().epoch();
++    let with_epoch;
++    let query = if entry.is_some() && !query.split('&').any(|pair| pair.starts_with("s=")) {
++      with_epoch = format!("s={epoch}&{query}");
++      with_epoch.as_str()
++    } else {
++      query
++    };
+     // The reload check comes before the lost update: a recovery that started, even one whose
+     // full build failed, makes every older client too old. So only the first pull of each lost
+     // update queues a task, and a failed full build is not retried on every pull.
+-    let have = match self.pull_have(&bundler, query) {
++    let mut have = match self.pull_have(&bundler, query) {
+       Ok(have) => have,
+-      Err(reason) => return Ok(HmrPullResponse::Reload { reason }),
++      Err(reason) => return Ok((HmrPullResponse::Reload { reason }, epoch)),
+     };
++    if let Some(file) = entry {
++      let num = module_runner_entry_num(&bundler, file)?;
++      have.lazy = rolldown_common::HmrNumSet::from_nums(have.lazy.iter().chain([num]));
++    }
+     // The graph holds an edit that no stamp records, so a payload could mix it with modules
+     // that the client already ran. Reload instead, and start the task that reloads every
+     // client onto a full build. This does not loop: Vite sends the reload only after a
+@@ -341,12 +399,15 @@ impl DevEngine {
+     if have.lazy.is_empty() && bundler.has_lost_hmr_update() {
+       drop(bundler);
+       let _ = self.coordinator_sender.unbounded_send(CoordinatorMsg::RecoverLostHmrUpdate);
+-      return Ok(HmrPullResponse::Reload { reason: "an earlier hot update failed".to_owned() });
++      return Ok((
++        HmrPullResponse::Reload { reason: "an earlier hot update failed".to_owned() },
++        epoch,
++      ));
+     }
+     let mut merged = false;
+     let mut result = bundler.render_patch(&have, &mut merged).await;
+     if have.lazy.is_empty() || matches!(result, Ok(HmrPullResponse::Reload { .. })) {
+-      return result;
++      return result.map(|response| (response, epoch));
+     }
+ 
+     let options = Arc::clone(bundler.options());
+@@ -390,7 +451,7 @@ impl DevEngine {
+     if result.is_ok() || merged || recover_lost_update {
+       self.notify_lazy_compiled(watch_files, recover_lost_update).await;
+     }
+-    result
++    result.map(|response| (response, epoch))
+   }
+ 
+   /// Tells the coordinator that a lazy pull ran. The coordinator always watches `watch_files`,
+@@ -560,6 +621,27 @@ fn random_epoch() -> u32 {
+   u32::try_from(hash >> 32).expect("the high half of a u64 fits in a u32").max(1)
+ }
+ 
++/// The session number of the module of `file`, a module runner's entry. The module must be in
++/// the graph, as a lazy route (its proxy) or as a module, so the host cannot make the engine load
++/// a file that the build never reached. See internal-docs/module-runner/design.md.
++fn module_runner_entry_num(bundler: &Bundler, file: &str) -> BuildResult<u32> {
++  let stable_id =
++    ArcStr::from(rolldown_utils::stabilize_id::stabilize_id(file, &bundler.options().cwd));
++  let proxy_id = format!("{file}?rolldown-lazy=1");
++  if !bundler.has_normal_module(file) && !bundler.has_normal_module(&proxy_id) {
++    return Err(
++      vec![
++        anyhow::anyhow!(
++          "`{file}` is not in the module graph. A module runner imports modules that an entry reaches, for example with `import()`."
++        )
++        .into(),
++      ]
++      .into(),
++    );
++  }
++  Ok(bundler.hmr_session().lock().assign_num(&stable_id))
++}
++
+ #[cfg(test)]
+ mod tests {
+   #[cfg(feature = "testing")]
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+new file mode 100644
+index 00000000..6a641085
+--- /dev/null
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -0,0 +1,300 @@
++// @ts-check
++// A module runner for server runtimes (Node.js) on top of the dev runtime registry.
++// See internal-docs/module-runner/design.md.
++//
++// The server side is a `DevEngine` built with `experimental.devMode: { lazy: true, moduleRunner: true }`.
++// The runner pulls like a page does (internal-docs/hmr/design.md): each request carries what the
++// runner holds, and the engine answers with the modules it lacks, each as a `registerFactory`
++// registration. `import(file)` of a module the runner has no number for goes to the host-only
++// `renderModuleRunnerEntry(file, query)`; every other pull goes to `renderPatch(query)`. Modules
++// run through `initModule`, so a subclass can replace any module, bundled or external, by
++// overriding `initModule` / `loadExports` (that is how a test runner adds mocks), and `reset()`
++// makes every bundled module run again on its next import.
++import { createRequire } from 'node:module';
++import nodePath from 'node:path';
++import { pathToFileURL } from 'node:url';
++import vm from 'node:vm';
++import { DevRuntime } from './runtime-extra-dev-common.js';
++
++/**
++ * @typedef {{ type: 'Patch', code: string, sourcemap?: string | null } | { type: 'Reload', reason: string }} ModuleRunnerPatchResponse
++ * @typedef {{
++ *   renderPatch(query: string): Promise<ModuleRunnerPatchResponse>,
++ *   renderModuleRunnerEntry(file: string, query: string): Promise<ModuleRunnerPatchResponse & { epoch?: number }>,
++ * }} ModuleRunnerTransport
++ * @typedef {{
++ *   transport: ModuleRunnerTransport,
++ *   root?: string,
++ * }} ModuleRunnerOptions
++ */
++
++/** The key of the query that `importPatch` reads the entry file from. The engine never sees it. */
++const ENTRY_KEY = 'rolldown-module-runner-entry';
++
++export class ModuleRunner extends DevRuntime {
++  /**
++   * Where the runner's pulls go. A `DevEngine` of `rolldown/experimental` is one.
++   * @type {ModuleRunnerTransport}
++   */
++  transport;
++  /** The `cwd` of the bundler: stable ids are relative to it. */
++  root;
++  /**
++   * Externals loaded by `loadExternal`, by id. They live outside `moduleCache` so `reset()`
++   * keeps them, like Node keeps its own module cache.
++   * @type {Map<string, any>}
++   */
++  externals = new Map();
++  /** @type {Map<string, Promise<any>>} */
++  #loadingExternals = new Map();
++  /** @type {Map<string, object>} */
++  #importMetas = new Map();
++  /** @type {((id: string) => Promise<any>) | undefined} */
++  #importFromRoot;
++  /**
++   * The files of the entries that `import()` pulls before the runner has their number, by
++   * stable id.
++   * @type {Map<string, string>}
++   */
++  #entryFiles = new Map();
++  /** @type {Map<string, Promise<unknown>>} */
++  #entryPulls = new Map();
++
++  /**
++   * @param {ModuleRunnerOptions} options
++   */
++  constructor(options) {
++    super();
++    this.transport = options.transport;
++    this.root = options.root ?? process.cwd();
++    this.hooks = { createModuleHotContext: () => undefined, onModuleCacheRemoval: () => {} };
++    // The runner runs no build output, so it learns the generation from its first payload.
++    this.knownGen = -1;
++    // The query goes to the engine in process, so it has no URL length limit.
++    this.maxQueryLength = Infinity;
++  }
++
++  /**
++   * Import a module by its absolute path. One round trip for the module and its whole static
++   * graph, minus the modules this runner holds already.
++   * @param {string} file
++   * @returns {Promise<any>}
++   */
++  async import(file) {
++    const id = this.toStableId(file);
++    if (!this.nums.has(id) && !this.moduleCache.has(id)) await this.#pullEntry(id, file);
++    const exports = await this.requestLazy(id);
++    // A module with top-level await has an async factory: wait for its body.
++    await this.evaluating.get(id);
++    return exports;
++  }
++
++  /**
++   * The first pull of a module that the runner has no number for: its payload numbers it.
++   * @param {string} id
++   * @param {string} file
++   */
++  #pullEntry(id, file) {
++    let pull = this.#entryPulls.get(id);
++    if (!pull) {
++      this.throwIfReloadNeeded();
++      this.#entryFiles.set(id, file);
++      pull = this.pullPatch(new Set(), new Set([id])).finally(() => {
++        this.#entryFiles.delete(id);
++        this.#entryPulls.delete(id);
++      });
++      this.#entryPulls.set(id, pull);
++    }
++    return pull;
++  }
++
++  /**
++   * @param {string} file
++   */
++  toStableId(file) {
++    const relative = nodePath.relative(this.root, file);
++    return relative.split(nodePath.sep).join('/');
++  }
++
++  /**
++   * Like `DevRuntime#encodeHave`, but `s` is left out while the runner does not know the epoch:
++   * it then holds no module numbers, and the engine reads the query as of its own epoch.
++   * @param {Set<string>} updateIds
++   * @param {Set<string>} [lazyIds]
++   * @param {number} [nonce]
++   * @override
++   */
++  encodeHave(updateIds, lazyIds = new Set(), nonce) {
++    const entries = [...lazyIds].filter((id) => !this.nums.has(id));
++    const known = entries.length > 0 ? new Set([...lazyIds].filter((id) => this.nums.has(id))) : lazyIds;
++    let query = super.encodeHave(updateIds, known, nonce);
++    if (this.epoch === undefined) query = query.replace(/^s=\d+&/, '');
++    // One entry per pull: `#pullEntry` pulls it alone.
++    const file = entries.length > 0 ? this.#entryFiles.get(entries[0]) : undefined;
++    if (file !== undefined) query += `&${ENTRY_KEY}=${encodeURIComponent(file)}`;
++    return query;
++  }
++
++  /**
++   * The query is the key of the payload (see `onPayloadReleased`): no URL is fetched.
++   * @param {string} query
++   * @override
++   */
++  patchUrl(query) {
++    return query;
++  }
++
++  /**
++   * Pulls the payload of `query` from the transport and evaluates it. A `Reload` answer means
++   * this runner cannot be served any more (for example the engine restarted): the host creates
++   * a new runner.
++   * @param {string} url the query, from `patchUrl`
++   * @override
++   */
++  async importPatch(url) {
++    const params = new URLSearchParams(url);
++    const file = params.get(ENTRY_KEY);
++    let response;
++    if (file === null) {
++      response = await this.transport.renderPatch(url);
++    } else {
++      params.delete(ENTRY_KEY);
++      const entryResponse = await this.transport.renderModuleRunnerEntry(file, params.toString());
++      if (entryResponse.type === 'Patch' && this.epoch === undefined) {
++        this.epoch = entryResponse.epoch;
++      }
++      response = entryResponse;
++    }
++    if (response.type === 'Reload') {
++      this.reloadNeeded(response.reason);
++      return;
++    }
++    await this.evaluatePayload(response.code);
++  }
++
++  /**
++   * Make every bundled module run again on its next import, from the factories the runner holds.
++   * Externals stay loaded.
++   */
++  reset() {
++    for (const id of [...this.moduleCache.keys()]) {
++      if (!this.externals.has(id)) this.removeModuleCache(id);
++    }
++  }
++
++  /**
++   * A payload is a script: `await __rolldown_runtime__.loadExternal(...)` lines and
++   * `registerFactory` registrations, run once. A browser imports it as an ES module, so it runs in
++   * strict mode here too.
++   * @param {string} code
++   * @param {string} [filename]
++   */
++  evaluatePayload(code, filename = 'rolldown-module-runner-payload.js') {
++    const fn = vm.runInThisContext(`(async function (__rolldown_runtime__) {'use strict';${code}\n})`, {
++      filename: nodePath.join(this.root, filename),
++      importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
++    });
++    return fn(this);
++  }
++
++  /**
++   * Load an external before the factories that read it run, and register it under its id.
++   * @param {string} id
++   */
++  async loadExternal(id) {
++    if (this.externals.has(id)) return;
++    let loading = this.#loadingExternals.get(id);
++    if (!loading) {
++      loading = this.importNative(id).then((namespace) => {
++        this.externals.set(id, namespace);
++        this.#loadingExternals.delete(id);
++      });
++      this.#loadingExternals.set(id, loading);
++    }
++    await loading;
++  }
++
++  /**
++   * `import('<external>')` in a bundled module.
++   * @param {string} id
++   */
++  async importExternal(id) {
++    await this.loadExternal(id);
++    this.initModule(id);
++    return this.loadExports(id);
++  }
++
++  /**
++   * The bodies of async factories (modules with top-level await) still running, by id.
++   * @type {Map<string, Promise<unknown>>}
++   */
++  evaluating = new Map();
++
++  /**
++   * Like `DevRuntime#initModule`, and externals are registered on first use from the namespace
++   * that `loadExternal` loaded. The promise of an async factory is kept in `evaluating`.
++   * @param {string} id
++   * @override
++   */
++  initModule(id) {
++    if (this.moduleCache.has(id)) return this.loadExports(id);
++    const factory = this.factories.get(id);
++    if (!factory && this.externals.has(id)) {
++      this.registerModule(id, { exports: this.externals.get(id) });
++      return this.loadExports(id);
++    }
++    if (!factory) return super.initModule(id);
++    // As `DevRuntime#initModule`: the payload stays in use while a module it ran is cached.
++    this.setPayloadOf(this.modulePayloads, id, this.factoryPayloads.get(id));
++    const result = /** @type {unknown} */ (factory(id));
++    if (result instanceof Promise) {
++      const done = result.finally(() => this.evaluating.delete(id));
++      this.evaluating.set(id, done);
++    }
++    return this.loadExports(id);
++  }
++
++  /**
++   * How an external is loaded. Override to resolve another way (for example with the test
++   * runner's own rules).
++   * @param {string} id
++   */
++  importNative(id) {
++    if (nodePath.isAbsolute(id)) return import(pathToFileURL(id).href);
++    // ESM resolution (`import` conditions) from the root, like an `import` in a file there.
++    this.#importFromRoot ??= vm.runInThisContext('(id) => import(id)', {
++      filename: nodePath.join(this.root, '__rolldown_module_runner__.js'),
++      importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
++    });
++    return /** @type {(id: string) => Promise<any>} */ (this.#importFromRoot)(id);
++  }
++
++  /**
++   * `import.meta` of the module with this stable id.
++   * @param {string} id
++   */
++  importMeta(id) {
++    let meta = this.#importMetas.get(id);
++    if (!meta) {
++      const filename = nodePath.resolve(this.root, id);
++      const url = pathToFileURL(filename).href;
++      meta = this.createImportMeta(id, { url, filename, dirname: nodePath.dirname(filename) });
++      this.#importMetas.set(id, meta);
++    }
++    return meta;
++  }
++
++  /**
++   * Override to add properties (for example `env`).
++   * @param {string} _id
++   * @param {{ url: string, filename: string, dirname: string }} base
++   * @returns {object}
++   */
++  createImportMeta(_id, base) {
++    return {
++      ...base,
++      /** @param {string} specifier */
++      resolve: (specifier) => pathToFileURL(createRequire(base.filename).resolve(specifier)).href,
++    };
++  }
++}
+diff --git a/crates/rolldown_testing/_config.schema.json b/crates/rolldown_testing/_config.schema.json
+index 3d30e1e8..896b998d 100644
+--- a/crates/rolldown_testing/_config.schema.json
++++ b/crates/rolldown_testing/_config.schema.json
+@@ -1120,6 +1120,13 @@
+             "boolean",
+             "null"
+           ]
++        },
++        "moduleRunner": {
++          "description": "Render payloads for a module runner on a server runtime instead of a browser: externals\nload through `__rolldown_runtime__.loadExternal` and the registry, and `import.meta` is\ncreated per module. See internal-docs/module-runner/design.md.",
++          "type": [
++            "boolean",
++            "null"
++          ]
+         }
+       },
+       "additionalProperties": false
+diff --git a/internal-docs/lazy-compilation/design.md b/internal-docs/lazy-compilation/design.md
+index 738a8a3c..a4a96fbc 100644
+--- a/internal-docs/lazy-compilation/design.md
++++ b/internal-docs/lazy-compilation/design.md
+@@ -13,7 +13,7 @@
+ 7. **Proxy module states** - a proxy is a server-side graph node, never fetched as a chunk. Two states: **not fetched** (empty body, keeps the real module out of the build) and **fetched** (imports the real module, rooting the partial scan)
+ 8. **No build after a compile** - a lazy compile merges the route into the graph and queues no build: no page loads a lazy route from the build output. The next build of any kind links the route from the graph but leaves it out of every chunk. A repeat visit of a fetched route also skips the scan, except in the cases that [Repeat Visits](#6-repeat-visits) lists
+ 9. **Dedup** - the server skips modules the client already ran or holds a current factory of, as the request says (`HmrStage::render_patch`); in the browser `initModule` runs a factory only when the module is not yet in the module cache — a shared module never executes twice
+-10. **Error handling** - the server reads only module numbers that it gave out, and looks them up in the graph (security gate, #9969). A route that does not compile answers HTTP 500: the `import()` rejects, a later `import()` asks again, and no error overlay shows. Init errors in lazy modules reject the consumer's `await import()` catchably (#9981)
++10. **Error handling** - the server reads only module numbers that it gave out, and looks them up in the graph (security gate, #9969). The one path-taking entry, `DevEngine.renderModuleRunnerEntry`, is for the host process only and is not reachable through the pull route (see [module-runner/design.md](../module-runner/design.md), principle 5). A route that does not compile answers HTTP 500: the `import()` rejects, a later `import()` asks again, and no error overlay shows. Init errors in lazy modules reject the consumer's `await import()` catchably (#9981)
+ 11. **The request describes the client** - a lazy load is an ordinary pull. It carries the have-set of every pull, plus the target in the `l` set (see [hmr/design.md](../hmr/design.md), principle 2). The server keeps no state per tab
+ 12. **After boot, only factories** - a page gets scope-hoisted code only at boot; every lazy route reaches it as factories, even a route the server compiled before (see [After Boot, Only Factories](#5-after-boot-only-factories))
+ 
+@@ -169,7 +169,7 @@ A lazy load is an ordinary pull. There is no second endpoint and no lazy-specifi
+ The dev server passes the query to `DevEngine.renderPatch(query)` (TS) / `DevEngine::render_patch` (Rust). The engine:
+ 
+ 1. Parses the query and checks the epoch and generation first. A bad query, another engine's epoch, or a generation the session cannot catch up gives `{ type: 'Reload', reason }` and changes nothing on the server.
+-2. **Security gate**: maps each number of `l` to its module through the session, and looks up the target and its proxy (target id plus `?rolldown-lazy=1`) in the module table. The parser already rejected every number the session did not give out. A number whose target and proxy are both missing fails with `Lazy entry module not found in cache`. The server never resolves a string from the client, so a request cannot bundle an arbitrary file (analogous to Vite's `server.fs.strict`, pinned by tests, #9969).
++2. **Security gate**: maps each number of `l` to its module through the session, and looks up the target and its proxy (target id plus `?rolldown-lazy=1`) in the module table. The parser already rejected every number the session did not give out. A number whose target and proxy are both missing fails with `Lazy entry module not found in cache`. The server never resolves a string from the client, so a request cannot bundle an arbitrary file (analogous to Vite's `server.fs.strict`, pinned by tests, #9969). The host's `renderModuleRunnerEntry(file, query)` maps a path to a module of the graph and adds its number to `l`; only the host process calls it ([module-runner/design.md](../module-runner/design.md)).
+ 3. Scans the route only on a first visit, when the target's graph copy is a marked one, when the route's own proxy waits in `pending_rescans`, or when a delete removed the route's file (see [Repeat Visits](#6-repeat-visits)). The scan starts at the proxy, marked as fetched: the plugin returns the fetched template, whose `import($MODULE_ID)` loads the actual module.
+ 4. Renders the payload like any pull, with the lazy target as a root. The payload carries `registerFactory` calls only; `requestLazy` runs the module once the payload has evaluated. It starts with the `beginPayload(G, N)` prelude (`N` is the request's nonce `n`), and with a `catchUp` statement when the client's `g` is behind the session.
+ 5. After a scan that merged, delivers the assets emitted during the scan through `onAdditionalAssets` **before** it returns, so they are servable when the payload runs (#9815). A scan that fails after its merge delivers them too.
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+new file mode 100644
+index 00000000..380c93cc
+--- /dev/null
++++ b/internal-docs/module-runner/design.md
+@@ -0,0 +1,46 @@
++# Module runner — Design & Principles
++
++## Summary
++
++A module runner loads and runs modules on a server runtime (Node.js) from a Rolldown dev engine. It is meant for test runners and SSR: Vitest's experimental loader (vitest-dev/vitest#12149) and Vite's module runner fetch one module per request and link modules in JavaScript. With `experimental.devMode: { lazy: true, moduleRunner: true }` and `rolldown/experimental/module-runner`, Rolldown does the resolving, transforming and linking. The runner gets one payload per graph, and the payload registers each module as a factory in the dev runtime registry.
++
++`ModuleRunner` extends `DevRuntime` and pulls like a page does ([hmr/design.md](../hmr/design.md), principle 2): every request carries what the runner holds, and the engine answers with the modules it lacks. `import(file)` is a lazy pull of the file: the file plus every static dependency the runner neither ran nor holds a current factory of. Modules run through `initModule`, and the runtime serves their exports with `loadExports`.
++
++### Transport
++
++The runner calls the engine in process. Its transport has two methods, which `DevEngine` has too, so the engine itself is a transport:
++
++- `renderPatch(query)`: every pull of a module the runner has a number for (a lazy `import()` in a factory, a plain `import()`, a refetch), as for a page.
++- `renderModuleRunnerEntry(file, query)`: the pull of `import(file)` while the runner has no number for the file. The engine maps the absolute path to the module, gives it a number, and answers like `renderPatch` with the module as a lazy root (`l`). The payload's rows number the module, so later pulls use `renderPatch`.
++
++The runner runs no build output, so it starts with no epoch and no generation. Its first query leaves out `s` and `g`; the engine reads it as of its own epoch and the generation of its last output, and returns the epoch with the answer. `beginPayload(G, N)` gives the generation. A `Reload` answer (another engine, a generation too old to catch up) marks the runner as unusable (`reloadNeeded`); the host creates a new runner.
++
++The host forwards the engine's pushes to the runner like to any client (`markStale(staleIds, gen)`), so a factory that an edit made old is dropped and pulled again. A runner that gets no pushes runs the factories it holds until a pull brings a catch-up.
++
++## Design principles
++
++1. **Reuse the pull protocol; add no second payload format.** A lazy pull already has the shape a runner needs: one payload per graph, per-module factories, a registry gate (`initModule`), and a request that says what the client holds, so a second graph leaves out modules the runner holds. The server keeps no state per runner, as it keeps none per page. The flag only changes what a browser payload cannot do on a server. Externals are the first case, and `import.meta` is the second.
++2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
++3. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
++4. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides, `reset()` (re-run every bundled module from the factories it holds, without the server), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++
++5. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy) or as a module: the host cannot make the engine load a file that no entry reaches. It fails unless `experimental.devMode.moduleRunner` is set.
++
++## Unresolved Questions
++
++- **The entry must be in the graph.** A test runner has to build an entry that `import()`s every test file. Letting the host add a file that no entry reaches would remove that step, at the cost of a second kind of scan root.
++
++- **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
++- **Lazy evaluation is not implemented.** Factories initialize every static dependency eagerly. Deferring side-effect-free dependencies until first use (what #12149 does) needs a codegen change in the finalizer.
++- **Top-level await.** `ModuleRunner.import()` waits for the imported module's async factory. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
++- **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
++- **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
++- **A module id outside the root** has a stable id that `toStableId` does not produce.
++- **Source maps.** The runner evaluates a payload without its source map, so stack traces point into the payload.
++
++## Related
++
++- [lazy-compilation/implementation.md](../lazy-compilation/implementation.md): the payload this builds on
++- [hmr/design.md](../hmr/design.md): factories and the registry
++- `crates/rolldown_plugin_hmr/src/runtime/module-runner.js`: the runner
++- `packages/rolldown/tests/dev/dev-module-runner.test.ts`: one payload per graph, `import.meta`, externals, `reset()`, and a mocking subclass
+diff --git a/packages/browser/package.json b/packages/browser/package.json
+index 65529b33..18de96e7 100644
+--- a/packages/browser/package.json
++++ b/packages/browser/package.json
+@@ -49,6 +49,7 @@
+       "types": "./dist/experimental-runtime.d.ts",
+       "default": "./dist/experimental-runtime.mjs"
+     },
++    "./experimental/module-runner": "./dist/experimental-module-runner.mjs",
+     "./plugins": {
+       "browser": "./dist/plugins-index.browser.mjs",
+       "default": "./dist/plugins-index.mjs"
+diff --git a/packages/rolldown/build.ts b/packages/rolldown/build.ts
+index 5bacda8e..45c56cd4 100644
+--- a/packages/rolldown/build.ts
++++ b/packages/rolldown/build.ts
+@@ -67,6 +67,10 @@ const commonRuntimeInputFile = nodePath.resolve(
+   __dirname,
+   '../../crates/rolldown_plugin_hmr/src/runtime/runtime-extra-dev-common.js',
+ );
++const moduleRunnerInputFile = nodePath.resolve(
++  __dirname,
++  '../../crates/rolldown_plugin_hmr/src/runtime/module-runner.js',
++);
+ const runtimeBaseInputFile = nodePath.resolve(
+   __dirname,
+   '../../crates/rolldown/src/runtime/runtime-base.js',
+@@ -360,6 +364,20 @@ async function buildRuntimeEntry() {
+       entryFileNames: '[name].mjs',
+     },
+   });
++  // The module runner runs in Node.js, so it is built on its own: the runtime entry above must
++  // stay free of imports, and a shared build would move `DevRuntime` into a common chunk.
++  await build({
++    input: { 'experimental-module-runner': moduleRunnerInputFile },
++    platform: 'node',
++    transform: {
++      inject: Object.fromEntries(helperNames.map((name) => [name, [runtimeBaseInputFile, name]])),
++    },
++    output: {
++      dir: buildMeta.buildOutputDir,
++      format: 'esm',
++      entryFileNames: '[name].mjs',
++    },
++  });
+ }
+ 
+ function generateRuntimeTypes() {
+diff --git a/packages/rolldown/package.json b/packages/rolldown/package.json
+index a77be638..f85a6504 100644
+--- a/packages/rolldown/package.json
++++ b/packages/rolldown/package.json
+@@ -55,6 +55,7 @@
+       "types": "./dist/experimental-runtime.d.ts",
+       "default": "./dist/experimental-runtime.mjs"
+     },
++    "./experimental/module-runner": "./dist/experimental-module-runner.mjs",
+     "./filter": {
+       "dev": "./src/filter-index.ts",
+       "default": "./dist/filter-index.mjs"
+@@ -89,6 +90,7 @@
+         "types": "./dist/experimental-runtime.d.ts",
+         "default": "./dist/experimental-runtime.mjs"
+       },
++      "./experimental/module-runner": "./dist/experimental-module-runner.mjs",
+       "./filter": "./dist/filter-index.mjs",
+       "./getLogFilter": "./dist/get-log-filter.mjs",
+       "./parseAst": "./dist/parse-ast-index.mjs",
+diff --git a/packages/rolldown/src/api/dev/dev-engine.ts b/packages/rolldown/src/api/dev/dev-engine.ts
+index de7e1a0e..82fab54d 100644
+--- a/packages/rolldown/src/api/dev/dev-engine.ts
++++ b/packages/rolldown/src/api/dev/dev-engine.ts
+@@ -4,6 +4,7 @@ import {
+   type BindingDevOptions,
+   type BindingHmrUpdate,
+   type BindingModuleInfo,
++  type BindingModuleRunnerEntryResponse,
+   type BindingPatchResponse,
+   BindingRebuildStrategy,
+   type BindingResult,
+@@ -208,6 +209,23 @@ export class DevEngine {
+     return unwrapBindingResult(await this.#inner.renderPatch(query));
+   }
+ 
++  /**
++   * Answer the pull of a module runner (`experimental.devMode.moduleRunner`)
++   * that imports `file`, an absolute path: like `renderPatch`, with the file's
++   * module as a lazy root. For the host process only: never pass a path from a
++   * client request. The file must be in the module graph, as the target of an
++   * `import()` or as a module. `query` is the runner's have-set; a runner that
++   * does not know the engine's epoch yet leaves out `s`, and the answer gives
++   * it. See `rolldown/experimental/module-runner`.
++   * @experimental
++   */
++  async renderModuleRunnerEntry(
++    file: string,
++    query: string,
++  ): Promise<BindingModuleRunnerEntryResponse> {
++    return unwrapBindingResult(await this.#inner.renderModuleRunnerEntry(file, query));
++  }
++
+   async close(): Promise<void> {
+     // Claim the release before the first await so a second `close` cannot release twice.
+     const shouldRelease = !this.#asyncRuntimeReleased;
+diff --git a/packages/rolldown/src/binding.d.cts b/packages/rolldown/src/binding.d.cts
+index 26411cad..c5842f7e 100644
+--- a/packages/rolldown/src/binding.d.cts
++++ b/packages/rolldown/src/binding.d.cts
+@@ -1829,6 +1829,14 @@ export declare class BindingDevEngine {
+    * such as a lazy route that does not compile, come back as `BindingErrors`.
+    */
+   renderPatch(query: string): Promise<BindingResult<BindingPatchResponse>>
++  /**
++   * Answers the pull of a module runner (`experimental.devMode.moduleRunner`) that imports
++   * `file`, an absolute path: `renderPatch` with the file's module as a lazy root. For the host
++   * only, never for a client request: the file must be in the module graph, but the engine reads
++   * the path the caller passes. `query` is the runner's have-set; a runner that does not know the
++   * epoch yet leaves out `s`, and the answer gives it.
++   */
++  renderModuleRunnerEntry(file: string, query: string): Promise<BindingResult<BindingModuleRunnerEntryResponse>>
+   close(): Promise<void>
+   /**
+    * Same data the plugin-context `getModuleInfo` returns, readable from the engine
+@@ -2644,6 +2652,7 @@ export interface BindingExperimentalDevModeOptions {
+   implement: string
+   lazy?: boolean
+   hotUpdate?: boolean
++  moduleRunner?: boolean
+ }
+ 
+ export interface BindingExperimentalOptions {
+@@ -3040,6 +3049,11 @@ export interface BindingModuleMetaEntry {
+   json?: string
+ }
+ 
++/** `BindingPatchResponse` with the engine's epoch, for `renderModuleRunnerEntry`. */
++export type BindingModuleRunnerEntryResponse =
++  | { type: 'Patch'; code: string; sourcemap?: string; epoch: number }
++  | { type: 'Reload'; reason: string }
++
+ export interface BindingModules {
+   values: Array<BindingRenderedModule>
+   keys: Array<string>
+diff --git a/packages/rolldown/src/experimental-index.ts b/packages/rolldown/src/experimental-index.ts
+index 56cbbe2b..c4bd7c39 100644
+--- a/packages/rolldown/src/experimental-index.ts
++++ b/packages/rolldown/src/experimental-index.ts
+@@ -4,6 +4,7 @@ export type { DevOptions, DevOutputInfo, DevWatchOptions } from './api/dev/dev-o
+ export { scan } from './api/experimental';
+ export {
+   type BindingHmrUpdate,
++  type BindingModuleRunnerEntryResponse,
+   type BindingNativeMemoryStats,
+   type BindingPatchResponse,
+   BindingRebuildStrategy,
+diff --git a/packages/rolldown/src/options/input-options.ts b/packages/rolldown/src/options/input-options.ts
+index 64588de8..3a176435 100644
+--- a/packages/rolldown/src/options/input-options.ts
++++ b/packages/rolldown/src/options/input-options.ts
+@@ -232,6 +232,14 @@ export type DevModeOptions =
+        * @default false
+        */
+       hotUpdate?: boolean;
++      /**
++       * Render lazy chunks for a module runner on a server runtime (Node.js) instead of a
++       * browser: externals load through the runtime registry, so a runner can replace them,
++       * and `import.meta` is created per module.
++       * @experimental
++       * @hidden not ready for public usage yet
++       */
++      moduleRunner?: boolean;
+     };
+ 
+ export type OptimizationOptions = {
+diff --git a/packages/rolldown/src/utils/validator.ts b/packages/rolldown/src/utils/validator.ts
+index 150efc42..70a796d3 100644
+--- a/packages/rolldown/src/utils/validator.ts
++++ b/packages/rolldown/src/utils/validator.ts
+@@ -664,6 +664,7 @@ function createSchemas() {
+       skipCommonRuntimeInjection: v.optional(v.boolean()),
+       lazy: v.optional(v.boolean()),
+       hotUpdate: v.optional(v.boolean()),
++      moduleRunner: v.optional(v.boolean()),
+     }),
+   ]);
+   isTypeTrue<IsSchemaSubType<typeof DevModeSchema, DevModeOptions>>();
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+new file mode 100644
+index 00000000..349a97fe
+--- /dev/null
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -0,0 +1,242 @@
++import { getDevWatchOptionsForCi } from '@rolldown/test-dev-server';
++import crypto from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++import { dev } from 'rolldown/experimental';
++import { expect, test, vi } from 'vitest';
++
++const TEST_TIMEOUT = 60_000;
++
++// `experimental.devMode.moduleRunner` + `rolldown/experimental/module-runner`.
++// See internal-docs/module-runner/design.md.
++
++function writeFixture(files: Record<string, string>) {
++  const dir = path.join(
++    import.meta.dirname,
++    'temp',
++    `dev-module-runner-${crypto.randomUUID().slice(0, 8)}`,
++  );
++  for (const [name, code] of Object.entries(files)) {
++    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
++    fs.writeFileSync(path.join(dir, name), code);
++  }
++  return dir;
++}
++
++async function setup(
++  files: Record<string, string>,
++  entries: string[],
++  onFinished: any,
++  devMode: Record<string, boolean> = {},
++) {
++  const updates: any[] = [];
++  const dir = writeFixture({
++    ...files,
++    // The runner imports these files through lazy boundaries, so the build must see them.
++    'entry.js': entries.map((e) => `import('./${e}');`).join('\n'),
++  });
++  const engine = await dev(
++    {
++      input: path.join(dir, 'entry.js'),
++      cwd: dir,
++      platform: 'node',
++      experimental: { devMode: { lazy: true, moduleRunner: true, ...devMode } },
++    },
++    { dir: path.join(dir, 'dist') },
++    {
++      watch: getDevWatchOptionsForCi(),
++      onHmrUpdates(result) {
++        if (!(result instanceof Error)) updates.push(result.update);
++      },
++    },
++  );
++  onFinished(async () => {
++    await engine.close();
++    if (!process.env.CI) fs.rmSync(dir, { recursive: true, force: true });
++  });
++  await engine.run();
++  const { ModuleRunner } = await import('rolldown/experimental/module-runner');
++  const payloads: string[] = [];
++  // The engine is the transport; this one also records the payloads.
++  const transport = {
++    async renderPatch(query: string) {
++      const out = await engine.renderPatch(query);
++      if (out.type === 'Patch') payloads.push(out.code);
++      return out;
++    },
++    async renderModuleRunnerEntry(file: string, query: string) {
++      const out = await engine.renderModuleRunnerEntry(file, query);
++      if (out.type === 'Patch') payloads.push(out.code);
++      return out;
++    },
++  };
++  return { dir, engine, ModuleRunner, transport, payloads, updates };
++}
++
++test(
++  'one payload per graph, per-module import.meta, externals through the registry, reset',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport, payloads } = await setup(
++      {
++        'a.test.js': `
++          import { greet } from './greet.js';
++          import { url, dirname } from './nested/meta.js';
++          import { runs } from './counter.js';
++          import { basename } from 'node:path';
++          export default { greeting: greet('a'), url, dirname, runs, base: basename('/x/y.js') };
++        `,
++        'b.test.js': `
++          import { greet } from './greet.js';
++          export default greet('b');
++        `,
++        'greet.js': `export const greet = (n) => 'hello ' + n;`,
++        'counter.js': `globalThis.__counterRuns = (globalThis.__counterRuns ?? 0) + 1; export const runs = globalThis.__counterRuns;`,
++        'nested/meta.js': `export const url = import.meta.url; export const dirname = import.meta.dirname;`,
++      },
++      ['a.test.js', 'b.test.js'],
++      onTestFinished,
++    );
++    (globalThis as any).__counterRuns = 0;
++    const runner = new ModuleRunner({ transport, root: dir });
++
++    const a = (await runner.import(path.join(dir, 'a.test.js'))).default;
++    expect(a.greeting).toBe('hello a');
++    // import.meta is the module's own, not the payload's.
++    expect(a.url).toBe(pathToFileURL(path.join(dir, 'nested/meta.js')).href);
++    expect(a.dirname).toBe(path.join(dir, 'nested'));
++    expect(a.base).toBe('y.js');
++    expect(a.runs).toBe(1);
++
++    // One payload carries the whole static graph; externals load through the runtime.
++    expect(payloads).toHaveLength(1);
++    expect(payloads[0]).toMatch(/registerFactory\("greet\.js"/);
++    expect(payloads[0]).toMatch(/registerFactory\("nested\/meta\.js"/);
++    expect(payloads[0]).toContain('await __rolldown_runtime__.loadExternal("node:path")');
++    expect(payloads[0]).not.toMatch(/import \* as/);
++    expect(payloads[0]).not.toContain('import.meta');
++
++    // A second graph leaves out what this runner holds.
++    expect((await runner.import(path.join(dir, 'b.test.js'))).default).toBe('hello b');
++    expect(payloads).toHaveLength(2);
++    expect(payloads[1]).toMatch(/registerFactory\("b\.test\.js"/);
++    expect(payloads[1]).not.toMatch(/registerFactory\("greet\.js"/);
++
++    // reset(): modules run again, from the factories the runner holds, without the server.
++    runner.reset();
++    const again = (await runner.import(path.join(dir, 'a.test.js'))).default;
++    expect(again.runs).toBe(2);
++    expect(payloads).toHaveLength(2);
++  },
++);
++
++test(
++  'a runner subclass mocks a bundled module and a builtin, with importActual',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport, payloads } = await setup(
++      {
++        // The shape Vitest's mock hoisting produces: mocks first, then the imports as
++        // `await import()`, so the mocks are registered before the modules run.
++        'mocked.test.js': `
++          __mock('greet.js', () => ({ greet: (n) => 'mocked ' + n }));
++          __mock('node:fs', () => ({ existsSync: () => 'fake' }));
++          const { useBoth } = await import('./uses.js');
++          const actual = __importActual('greet.js');
++          export default { ...useBoth(), actual: actual.greet('x') };
++        `,
++        'uses.js': `
++          import { greet } from './greet.js';
++          import { existsSync } from 'node:fs';
++          export const useBoth = () => ({ greeting: greet('m'), exists: existsSync('/') });
++        `,
++        'greet.js': `export const greet = (n) => 'hello ' + n;`,
++      },
++      ['mocked.test.js'],
++      onTestFinished,
++    );
++
++    class MockingRunner extends ModuleRunner {
++      mocks = new Map<string, () => any>();
++      override initModule(id: string) {
++        const mock = this.mocks.get(id);
++        if (mock && !this.moduleCache.has(id)) this.registerModule(id, { exports: mock() });
++        return super.initModule(id);
++      }
++      importActual(id: string) {
++        const actualId = `${id}?actual`;
++        if (!this.moduleCache.has(actualId)) {
++          const factory = this.factories.get(id);
++          if (factory) factory(actualId);
++          else this.registerModule(actualId, { exports: this.externals.get(id) });
++        }
++        return this.loadExports(actualId);
++      }
++    }
++    const runner = new MockingRunner({ transport, root: dir });
++    (globalThis as any).__mock = (id: string, factory: () => any) => runner.mocks.set(id, factory);
++    (globalThis as any).__importActual = (id: string) => runner.importActual(id);
++    onTestFinished(() => {
++      delete (globalThis as any).__mock;
++      delete (globalThis as any).__importActual;
++    });
++
++    const out = (await runner.import(path.join(dir, 'mocked.test.js'))).default;
++    expect(out).toEqual({ greeting: 'mocked m', exists: 'fake', actual: 'hello x' });
++    // The test file's `await import()` is a lazy boundary: a second payload.
++    expect(payloads).toHaveLength(2);
++  },
++);
++
++test(
++  'an edit reaches the runner through the push it forwards',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const { dir, ModuleRunner, transport, payloads, updates } = await setup(
++      {
++        'a.test.js': `import { greet } from './greet.js'; export default greet('a');`,
++        'greet.js': `export const greet = (n) => 'hello ' + n;`,
++      },
++      ['a.test.js'],
++      onTestFinished,
++    );
++    const runner = new ModuleRunner({ transport, root: dir });
++    const file = path.join(dir, 'a.test.js');
++    expect((await runner.import(file)).default).toBe('hello a');
++
++    fs.writeFileSync(path.join(dir, 'greet.js'), `export const greet = (n) => 'bye ' + n;`);
++    await vi.waitFor(() => expect(updates.some((u) => u.type === 'Changed')).toBe(true), {
++      timeout: 10_000,
++    });
++    const update = updates.find((u) => u.type === 'Changed');
++    expect(update.staleIds).toContain('greet.js');
++    // The host forwards the push like to any client: the old factory is dropped.
++    runner.markStale(update.staleIds, update.gen);
++    runner.reset();
++    expect((await runner.import(file)).default).toBe('bye a');
++    // The pull carries only the module the runner lacks.
++    expect(payloads).toHaveLength(2);
++    expect(payloads[1]).toMatch(/registerFactory\("greet\.js"/);
++    expect(payloads[1]).not.toMatch(/registerFactory\("a\.test\.js"/);
++  },
++);
++
++test(
++  'the path entry serves only modules of the graph, and only to a module runner engine',
++  { timeout: TEST_TIMEOUT },
++  async ({ onTestFinished }) => {
++    const files = {
++      'a.test.js': `export default 1;`,
++      'outside.js': `export default 2;`,
++    };
++    const { dir, engine } = await setup(files, ['a.test.js'], onTestFinished);
++    await expect(engine.renderModuleRunnerEntry(path.join(dir, 'outside.js'), '')).rejects.toThrow(
++      /is not in the module graph/,
++    );
++    const plain = await setup(files, ['a.test.js'], onTestFinished, { moduleRunner: false });
++    await expect(
++      plain.engine.renderModuleRunnerEntry(path.join(plain.dir, 'a.test.js'), ''),
++    ).rejects.toThrow(/needs `experimental.devMode.moduleRunner: true`/);
++  },
++);
+-- 
+2.43.0
+

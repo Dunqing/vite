@@ -1,0 +1,143 @@
+From b6d1f9d6e5f367b5d1fe51b1af6d58eb9c8e0e79 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Wed, 9 Dec 2026 09:08:53 +0000
+Subject: [PATCH 07/11] feat(dev): make module runner exports configurable, as
+ in Vite's SSR
+
+Module namespaces in a module runner payload had non-configurable
+getters, so `vi.spyOn(namespace, 'name')` could not redefine an export.
+Vite's SSR transform defines each export as a configurable getter.
+
+`ModuleRunner` now overrides the runtime's `__exportAll` and
+`__reExport` so exports, including those from `export *`, are
+configurable getters; the namespace still accepts no new properties.
+The lazy evaluation namespace forwards `defineProperty` to the module's
+namespace, so a spy there reaches importers too. Externals keep Node's
+namespaces, as in Vite.
+---
+ .../src/runtime/module-runner.js              | 42 ++++++++++++++++++-
+ internal-docs/module-runner/design.md         |  2 +-
+ .../tests/dev/dev-module-runner.test.ts       | 37 ++++++++++++++++
+ 3 files changed, 79 insertions(+), 2 deletions(-)
+
+diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+index 16859641..235b5191 100644
+--- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
++++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
+@@ -340,7 +340,9 @@ export class ModuleRunner extends DevRuntime {
+           return descriptor;
+         },
+         set: () => false,
+-        defineProperty: () => false,
++        // A redefined export (`vi.spyOn`) lands on the module's namespace.
++        defineProperty: (_, key, descriptor) =>
++          Reflect.defineProperty(exportsOf(), key, descriptor),
+         deleteProperty: () => false,
+       });
+       this.#lazyNamespaces.set(id, namespace);
+@@ -455,6 +457,44 @@ export class ModuleRunner extends DevRuntime {
+     return importFrom(specifier);
+   }
+ 
++  /**
++   * The namespace of a bundled module. Like Vite's SSR transform, every export is a configurable
++   * getter, so a test runner can redefine it (`vi.spyOn(namespace, 'name')`).
++   * @param {Record<string, () => unknown>} all
++   * @param {number} [flags] as `__exportAll` in the runtime: `1` no `Symbol.toStringTag`, `2` stays extensible
++   * @internal
++   */
++  __exportAll = (all, flags = 0) => {
++    const target = Object.setPrototypeOf({}, null);
++    for (const name in all) {
++      Object.defineProperty(target, name, { get: all[name], enumerable: true, configurable: true });
++    }
++    if (!(flags & 1)) Object.defineProperty(target, Symbol.toStringTag, { value: 'Module' });
++    return flags & 2 ? target : Object.preventExtensions(target);
++  };
++
++  /**
++   * `export * from`: copies the exports of `mod` but `default` to `target` as configurable getters,
++   * like `__exportAll`.
++   * @param {object} target
++   * @param {any} mod
++   * @internal
++   */
++  __reExport = (target, mod) => {
++    if ((mod && typeof mod === 'object') || typeof mod === 'function') {
++      for (const key of Object.getOwnPropertyNames(mod)) {
++        if (key === 'default' || Object.prototype.hasOwnProperty.call(target, key)) continue;
++        const descriptor = Object.getOwnPropertyDescriptor(mod, key);
++        Object.defineProperty(target, key, {
++          get: () => mod[key],
++          enumerable: !descriptor || descriptor.enumerable,
++          configurable: true,
++        });
++      }
++    }
++    return target;
++  };
++
+   /**
+    * Errors thrown by module bodies, by id, until the module is evicted (`removeModuleCache`,
+    * `reset()`).
+diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
+index 36102359..5ef9d173 100644
+--- a/internal-docs/module-runner/design.md
++++ b/internal-docs/module-runner/design.md
+@@ -23,7 +23,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ 2. **Every module, bundled or external, goes through the registry.** In browser payloads, an external is an `import * as` at the payload top level, outside the registry. In module runner mode, the payload's top level does `await __rolldown_runtime__.loadExternal(id)`. The factory then reads the external with `initModule(id)` / `loadExports(id)` at the position of its import, like a bundled module. `import('<external>')` becomes `importExternal(id)`. `import(x)` with a specifier computed at runtime becomes `dynamicImport(x, <module id>)`. Left native, it would resolve from the payload's file. The runner asks the host (`transport.resolveDynamicImport`, `DevEngine#resolveDynamicImport`), which resolves the specifier from the importer as the build resolves a dynamic import (`resolveId` hooks, `external`, lazy compilation), as Vite's module runner resolves `import(x)` from its importer through the server. An external then loads like any other; a bundled module comes back with its file, and the runner pulls it like `import(file)` (`renderModuleRunnerEntry`). That module's lazy proxy has no importer in the graph, so the pull scans it, but only a proxy that `resolveDynamicImport` handed out: any other module missing from the graph is still rejected (the #9969 gate in [lazy-compilation](../lazy-compilation/implementation.md)). This lets a runner subclass replace any module by overriding `initModule`/`loadExports`, which is what mocks need.
+ 3. **Stack traces map to the sources.** The engine prepares a payload's map for `__rolldown_hmr_patch.js` in the output directory, so the runner runs the payload as `<outDir>/__rolldown_hmr_patch.js?n=<nonce>` (the nonce tells payloads apart) and the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself. The map is dropped when the runtime releases the payload (`onPayloadReleased`): then no factory or module from it is left, so no stack trace can point into it.
+ 4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
+-5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
++5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
+ 6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy), as a module, or as the target of a proxy that `resolveDynamicImport` handed out (a computed `import()` in a module of the graph). Only this pull scans such a handed-out proxy; a page's pull of the same number is still rejected. So the host cannot make the engine load a file that neither an entry nor a module's `import()` reaches. Both `renderModuleRunnerEntry` and `resolveDynamicImport` fail unless `experimental.devMode.moduleRunner` is set.
+ 7. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs, in TDZ errors of a cycle, and in when the load error of an external it imports is thrown (on first read, like any other error of the deferred module). An `export *` source stays eager, because `__reExport` needs its exports. The verdict reads the importee's whole closure, which neither the importer's stamp nor its importee facts cover, so it is part of the importer's render cache key (`HmrStage::factory_inputs`).
+ 
+diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+index a6ac6e54..6782686d 100644
+--- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
++++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
+@@ -455,3 +455,40 @@ test(
+     await expect(load('./missing.js')).rejects.toThrow(/missing\.js/);
+   },
+ );
++
++for (const lazyEvaluation of [false, true]) {
++  test(
++    `exports are configurable, so a test runner can spy on them (lazyEvaluation: ${lazyEvaluation})`,
++    { timeout: TEST_TIMEOUT },
++    async ({ onTestFinished }) => {
++      const { dir, ModuleRunner, transport } = await setup(
++        {
++          'spy.test.js': `
++            import * as math from './math.js';
++            import { double, triple } from './uses-math.js';
++            export { math, double, triple };
++          `,
++          'uses-math.js': `
++            import { add, mul } from './math.js';
++            export const double = (n) => add(n, n);
++            export const triple = (n) => mul(n, 3);
++          `,
++          'math.js': `export const add = (a, b) => a + b; export * from './mul.js';`,
++          'mul.js': `export const mul = (a, b) => a * b;`,
++        },
++        ['spy.test.js'],
++        onTestFinished,
++        { lazyEvaluation },
++      );
++      const runner = new ModuleRunner({ transport, root: dir });
++      const { math, double, triple } = await runner.import(path.join(dir, 'spy.test.js'));
++      expect(Object.getOwnPropertyDescriptor(math, 'add')?.configurable).toBe(true);
++      const add = vi.spyOn(math, 'add').mockReturnValue(100);
++      // a re-exported binding (`export *`)
++      vi.spyOn(math, 'mul').mockReturnValue(200);
++      expect(double(2)).toBe(100);
++      expect(triple(2)).toBe(200);
++      expect(add).toHaveBeenCalledWith(2, 2);
++    },
++  );
++}
+-- 
+2.43.0
+

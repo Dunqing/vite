@@ -1,0 +1,42 @@
+From c15e9d1a579c702674cb6aa711c84f45e6cf8766 Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Thu, 10 Dec 2026 03:43:57 +0000
+Subject: [PATCH 10/11] perf(dev): clone module ASTs in parallel when rendering
+ a pulled payload
+
+A pull (an HMR update or a lazy `import()`) cloned the AST of every
+carried module that the render cache missed into a new arena serially,
+then rendered the modules in parallel. The clone is a large part of the
+render: on a 53-module TypeScript graph with source maps it took about
+2.7 ms of the 8.3 ms render. A module runner's fresh client pays the
+render for each payload, so a test file in Vitest pays it once per file.
+
+Clone each AST on the rayon thread that renders it. The rendered
+payloads are byte-identical.
+---
+ crates/rolldown/src/hmr/hmr_stage.rs | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
+index 54962f97..4b46c797 100644
+--- a/crates/rolldown/src/hmr/hmr_stage.rs
++++ b/crates/rolldown/src/hmr/hmr_stage.rs
+@@ -1010,11 +1010,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+       .iter()
+       .zip(&cached)
+       .filter(|(_, cached)| cached.is_none())
+-      .map(|(plan, _)| render_input(plan.idx))
++      .map(|(plan, _)| plan.idx)
+       .collect::<Vec<_>>()
+       .into_par_iter()
+-      .map(|input| {
+-        let (code, map) = self.render_module_code(input, true);
++      .map(|module_idx| {
++        // Clone the AST on the rayon thread, not serially before the parallel render.
++        let (code, map) = self.render_module_code(render_input(module_idx), true);
+         Arc::new(RenderedFactory { code, map })
+       })
+       .collect::<Vec<_>>();
+-- 
+2.43.0
+
