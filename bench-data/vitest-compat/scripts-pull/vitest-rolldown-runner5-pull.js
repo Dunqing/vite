@@ -351,8 +351,15 @@ async function rolldownImportFile(testRunner, filepath, source) {
     }
     async importExternal(id, importer) {
       // the copy this importer gets (not recorded in `loadedExternals`: `beforeRun([key])` follows)
-      await this.syncMock(await super.loadExternal(id, importer))
-      return super.importExternal(id, importer)
+      const key = await super.loadExternal(id, importer)
+      await this.syncMock(key)
+      const exports = await super.importExternal(id, importer)
+      // a failed load that `import()` tried again may have got a copy that another directory
+      // loaded already, under that copy's key
+      const loaded = this.externalKey(id, importer)
+      if (loaded === key) return exports
+      await this.syncMock(loaded)
+      return this.loadExports(loaded)
     }
     // `importExternal` reads the exports after `initModule`
     loadExports(id) {

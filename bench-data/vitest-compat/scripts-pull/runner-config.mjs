@@ -208,16 +208,18 @@ export function runner(base, root, include, setupFiles = []) {
     .map((f) => path.join(root, f))
     .concat(setupFiles)
   const entry = path.join(root, '.vitest-rolldown-entry.js')
-  const targets = [...new Set(tests.flatMap(importActualTargets))].filter(
-    (t) => !tests.includes(t),
-  )
   // Rolldown adds a file the graph does not hold when the runner first imports it
   // (`renderModuleRunnerEntry`), so the entry can be empty. ROLLDOWN_ENTRY_ALL_TESTS=1 writes the
   // old entry that `import()`s every test file and importActual target.
   writeFileSync(
     entry,
     process.env.ROLLDOWN_ENTRY_ALL_TESTS === '1'
-      ? [...tests, ...targets]
+      ? [
+          ...tests,
+          ...[...new Set(tests.flatMap(importActualTargets))].filter(
+            (t) => !tests.includes(t),
+          ),
+        ]
           .map((t) => `import(${JSON.stringify(t)});`)
           .join('\n') + '\n'
       : '// modules are added on demand (renderModuleRunnerEntry)\n',
