@@ -82,10 +82,10 @@ async function rolldownImportFile(testRunner, filepath) {
     // Externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
     // (`deps.interopDefault`) unwraps `exports.__esModule` + `exports.default`. Vite's own runner
     // does no such interop, so Rolldown's runner does not either.
-    importNative(id) {
+    importNative(id, importer) {
       const evaluator = testRunner.moduleRunner.evaluator
       if (!evaluator?.runExternalModule || !nodePath.isAbsolute(id))
-        return super.importNative(id)
+        return super.importNative(id, importer)
       return evaluator.runExternalModule(id)
     }
     reset() {
