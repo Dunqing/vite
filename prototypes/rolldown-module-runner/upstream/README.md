@@ -16,12 +16,13 @@ comments yet. It speeds up Vite's classic runner without bundled dev, so the dra
 
 ## Proposed stack layers (if the Rolldown PR follows the issue)
 
+Lazy evaluation (0004) is left out of the proposal (the user's decision, 2026-12-10); it stays on the branch.
+
 1. Runner core on the pull protocol + payload source maps (0001, 0002).
 2. Hooks for test runners: `beforeRun`, replacing failed externals, computed `import()` (0003, 0005, 0006, 0008).
 3. Exports configurable + TLA waits (0007, 0009).
-4. Lazy evaluation (0004).
-5. Parallel AST clone (0010, 0011). Independent of the runner: could go first, on its own.
-6. Compatibility options and fixes (0012, 0013).
+4. Parallel AST clone (0010, 0011). Independent of the runner: could go first, on its own.
+5. Compatibility options and fixes (0012, 0013).
 
 ## Optional Rolldown APIs deferred in DECISIONS.md ("revisit before proposing upstream")
 
@@ -48,5 +49,5 @@ All three would make the Vitest side depend less on runtime internals; none is n
 - MOCK-PLAN.md's known limitations of A and E+F.
 - rebased/NOTES.md's open items (externals keyed by bare id, `require?.()` chains, import attributes on external or
   computed `import()`, `import.meta.resolve` via CommonJS, `beforeRun` twice for overlapping imports, HMR for targets
-  only reached via computed `import()`, lazy-evaluation verdicts in held factories, entry must list every file, TLA in
+  only reached via computed `import()`, entry must list every file, TLA in
   a first-run factory, function text indentation).

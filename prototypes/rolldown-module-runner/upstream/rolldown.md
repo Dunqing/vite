@@ -44,8 +44,7 @@ differ from Node; Vitest turns all three on:
   instead of a `ReferenceError`, as Vite's export getters do.
 - `globalThisAsTopLevelThis`: top-level `this` is `globalThis`, not `undefined`.
 
-The factory text is the same either way; the runner decides at run time. `devMode.lazyEvaluation` (opt-in, off in the
-numbers below) defers modules whose whole static closure is side-effect free until an export is read.
+The factory text is the same either way; the runner decides at run time.
 
 ## Results
 
@@ -68,11 +67,16 @@ none of them are mocks:
 - A factory that runs a module with top-level await for the first time does not wait for it.
 - Function source text is indented two levels deeper than with the plain transform.
 
+## Not included
+
+- Lazy evaluation of side-effect-free modules (`devMode.lazyEvaluation`, on the branch): on svelte.dev's Vitest suite
+  only 40 of 262 modules qualified and load time did not change measurably (measured on the series before the
+  pull-protocol port).
+
 ## Review focus
 
 - The host-only path entry (`renderModuleRunnerEntry`, `resolveDynamicImport`) and its gate: only modules the graph
   holds, or a proxy that `resolveDynamicImport` handed out.
-- `lazyEvaluation` adds the importee closure's verdict to the render cache key (`HmrStage::factory_inputs`).
 
 Design notes: `internal-docs/module-runner/design.md`. Tests: `packages/rolldown/tests/dev/dev-module-runner.test.ts`
 (one payload per graph, externals, `import.meta`, `reset()`, a mocking subclass, edits through forwarded pushes, the
