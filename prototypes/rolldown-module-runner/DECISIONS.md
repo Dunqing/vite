@@ -33,3 +33,4 @@
 ## 2026-12-11
 
 - Engine lock redesign (upstream/perf/render-reuse/LOCK-DESIGN.md: 600-1,200 lines for at most 3-7 ms/file on nuxt; most lock hold is first-visit Vite plugin transforms it would not remove). User's choice: "yes" to skipping it: not built.
+- Where the runner lives (upstream/DEVRUNTIME-OPTION.md, upstream/VITE-RUNNER-COMPARISON.md). User's choice: "sounds good to me": propose (a), the standalone `ModuleRunner extends DevRuntime` in Rolldown, as experimental; raise (b), runtime-neutral hooks in `DevRuntime` with Vite's `ModuleRunner` as the Node layer, as an open question for Vite maintainers in the Rolldown issue. Vite's bundled SSR is framed as the natural next adopter. The engine API is the same in both.
