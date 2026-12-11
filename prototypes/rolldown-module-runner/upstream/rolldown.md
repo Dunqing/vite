@@ -36,6 +36,27 @@ options copy Vitest's classic runner, and Vitest turns them on: `commonJsGlobals
 Throwing is native ESM and what vitejs/vite#18983 intended. Vite added its try/catch in vitejs/vite#19959 for Vitest
 users and planned to revisit it. The plan is to remove Vite's fallback, then this option.
 
+## Relation to Vite's module runner
+
+Vite already runs SSR on Rolldown's `DevRuntime` when an environment sets `isBundled: true` (opt-in during `serve`).
+On Vite main (`a94217f5`), the server builds `rolldownOptions.input` with `dev()` and serves whole output chunks,
+which it runs through Vite's `ssrTransform` (the TODO there points to #8376). A lazy `import()` goes through
+`compileEntry` for a client id that each runner registers. Vite's `ModuleRunner` runs the chunks with a private
+`DevRuntime` inside.
+
+This runner differs in what a test runner needs:
+
+- A file joins the graph on its first import. Vite's path needs every test file in `input` and a build before the
+  first test.
+- One pull per graph carries the modules the runner lacks, and the server keeps no state per runner.
+- Rolldown renders the payload for a server (externals, `import.meta`, CommonJS globals per module). That is the
+  `module-runner` format #8376 asks for.
+- Every module goes through `initModule`/`loadExports` of a public class, so a mocker works per module, not per chunk.
+
+The two can converge. Vite's bundled mode could use `devMode.moduleRunner` instead of its post-build `ssrTransform`,
+and pull with `renderPatch`/`renderModuleRunnerEntry` instead of fetching chunks. The standalone runner shows that
+these engine APIs are enough. It is not meant to replace Vite's runner.
+
 ## Results
 
 Module load per test file, Vitest #12149 with test files imported through the runner, against the classic runner and

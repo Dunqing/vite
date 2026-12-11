@@ -98,6 +98,9 @@ failing under the runner that pass on classic): 97 at the first sweep → 9 now,
   these builds; the timed set leaves them out).
 - Vite runner prefetch (vitejs/vite#24373): keeps the classic runner and overlaps fetches; complementary, needs no
   bundled dev.
+- Vite's own bundled SSR runner (`isBundled: true` on the node environment): stays on Vite's `ModuleRunner`, but
+  every test file must be in `rolldownOptions.input` and built before the first test, and mocks would see chunks, not
+  modules (from reading Vite `a94217f5`, not tried). Not timed. See `VITE-RUNNER-COMPARISON.md`.
 
 ## Known gaps
 
