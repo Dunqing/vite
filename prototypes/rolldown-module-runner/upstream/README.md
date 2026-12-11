@@ -28,8 +28,10 @@ comments yet. It speeds up Vite's classic runner without bundled dev, so the dra
 
 Vite main (`a94217f5`) already runs SSR on Rolldown's `DevRuntime` with `isBundled: true`, which is opt-in for
 server environments: a `dev()` build of `rolldownOptions.input`, whole chunks per fetch run through Vite's
-`ssrTransform`, `compileEntry` per registered client for lazy imports. The Rolldown runner instead adds test files on
-demand (no input list, no build first), pulls one payload per graph with no server state per runner, gets payloads
+`ssrTransform`, `compileEntry` per registered client for lazy imports. Vite's `rolldown-canary` (`833c1f0`) has moved
+lazy imports and HMR to `renderPatch`, so it keeps no graph state per runner either; the input list, the build first
+and the transformed chunks remain there. The Rolldown runner instead adds test files on demand (no input list, no
+build first), pulls one payload per graph, gets payloads
 Rolldown renders for a server (what rolldown/rolldown#8376 asks for), and exposes per-module hooks for mocks. The
 drafts present it as the engine API that Vite's bundled mode could adopt, not as a replacement. File:line references,
 round trips per test file, what's unverified, and the convergence steps:

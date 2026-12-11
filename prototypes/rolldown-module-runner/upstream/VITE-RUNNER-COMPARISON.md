@@ -5,6 +5,8 @@ Reference notes for the drafts' "Relation to Vite's module runner" sections. Not
 Sources, read 2026-12-11:
 
 - vitejs/vite main `a94217f5` (2026-12-11), paths under `packages/vite/src/`.
+- vitejs/vite `rolldown-canary` `833c1f0` (2026-12-10), the Vite our timing harness uses. It has moved bundled dev to
+  the pull protocol; see "rolldown-canary" below. Line numbers without a branch are main's.
 - Dunqing/rolldown `feat/dev-module-runner` `ea1598b8`: `crates/rolldown_plugin_hmr/src/runtime/module-runner.js` and
   `internal-docs/module-runner/design.md`.
 
@@ -49,16 +51,33 @@ true`, as `playground/ssr-bundled-dev/vite.config.ts` sets. Then the environment
 (grep of `packages/vite/src`). Vite main pins `rolldown: ~1.4.0` (`packages/vite/package.json:75`); the fork is on
 v1.5.0 plus the pull protocol (#11944).
 
+## rolldown-canary (`833c1f0`): already on the pull protocol
+
+- No `registerClient` or `compileEntry` left in `packages/vite/src` (grep). `BundledDev.renderPatch(query)` resolves
+  the client's have-query and calls `devEngine.renderPatch(have)` (`node/server/bundledDev.ts:395-410`).
+- The runner's `ViteDevRuntime` overrides `importPatch` (`module-runner/runner.ts:608-609`), so lazy `import()`s and
+  HMR patches fetch `/<patch file>?<have-query>`, which `fetchModule` serves through `bundledDev.renderPatch`
+  (`node/ssr/fetchModule.ts:153-170`). The engine keeps no graph state per runner.
+- Vite still registers each runner (`vite:client-connected`, `runner.ts:141-150`), now only so the server can send it
+  HMR pushes, build errors and reloads; it keeps a client map and a `HaveQueryStore` for queries sent in a POST body
+  (`bundledDev.ts:123`).
+- Unchanged from main: fetches wait for the initial build (`fetchModule.ts:147`); an entry must be in
+  `rolldownOptions.input` (`:177-192`, message at `:186`); entry and chunk fetches return whole output chunks from
+  `memoryFiles` (`:204`) rewritten with `ssrTransform` (`:240`, `:273`; the rolldown#8376 TODO at `:237`); bare imports
+  resolve on the server with `tryNodeResolve` (`:67-94`); the runner caches by URL (`runner.ts:366`); `DevRuntime` is
+  a private class inside the runner (`runner.ts:597`).
+- `package.json` declares `rolldown: ~1.3.4` (`:75`); the branch runs against a linked Rolldown build.
+
 ## Round trips per test file
 
 Counted from the code above. Not measured.
 
-| Step                                      | Vite bundled SSR (`a94217f5`)                                                          | Rolldown module runner (`ea1598b8`)                                             |
+| Step                                      | Vite bundled SSR (main `a94217f5`; canary `833c1f0` where noted)                       | Rolldown module runner (`ea1598b8`)                                             |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Before the first test file                | a build of every input                                                                 | none (the host's entry can be empty)                                            |
 | A test file's static graph                | 1 fetch for its entry chunk, plus 1 per shared chunk it imports (first use per runner) | 1 pull (`renderModuleRunnerEntry`) with every module the runner lacks           |
 | Each external specifier                   | 1 fetch (server-side resolve, then a native import)                                    | 0 round trips: resolved in the runner from the importer's file (`importNative`) |
-| Each `import()`, incl. `vi.mock` hoisting | 1 fetch to `/@vite/lazy` (`compileEntry`)                                              | 1 pull (`renderPatch`)                                                          |
+| Each `import()`, incl. `vi.mock` hoisting | main: 1 fetch to `/@vite/lazy` (`compileEntry`); canary: 1 pull (`renderPatch`)        | 1 pull (`renderPatch`)                                                          |
 | A computed `import(x)`                    | **unverified**                                                                         | 1 call to `resolveDynamicImport`, plus a pull the first time                    |
 | A test file not in `input`                | error (`fetchModule.ts:194-209`)                                                       | added to the graph on its first import                                          |
 
@@ -68,19 +87,22 @@ How many chunks and externals a real test file touches there was not measured.
 ## What the Rolldown runner does differently
 
 1. **Direct pulls, no state per runner on the server.** The runner sends what it holds with every pull (`renderPatch`,
-   design.md "Transport"). Vite's path registers each runner as a client and calls `compileEntry` per client id.
+   design.md "Transport"). Vite main registers each runner as a client and calls `compileEntry` per client id. **Not a
+   difference on rolldown-canary**, which pulls with `renderPatch` too; it keeps only a client map for pushes. What
+   remains is how the first graph arrives: canary fetches output chunks, the fork pulls the file's graph.
 2. **Test files join the graph on demand.** `renderModuleRunnerEntry(file, query)` is host-only (design.md principle
-   6). Vite's path needs every file it serves as an entry in `rolldownOptions.input` before the build starts.
+   6). Vite's path needs every file it serves as an entry in `rolldownOptions.input` before the build starts (main
+   and canary).
 3. **Payloads made for a server by Rolldown.** `devMode.moduleRunner` renders externals, `import.meta` and
    `require`/`__filename`/`__dirname` per module (principles 2, 4, 8). Vite gets browser-style chunks and rewrites them
-   with `ssrTransform` (the rolldown#8376 TODO).
+   with `ssrTransform` (the rolldown#8376 TODO; main and canary).
 4. **Externals keyed by the copy each importer gets** (`id` / `<id>\0<dir>`, principle 2). Vite's runner caches modules
-   by URL (`runner.ts:308-326`). Whether two copies of one package resolved from two directories stay apart there:
+   by URL (main `runner.ts:308-326`, canary `:366`). Whether two copies of one package resolved from two directories stay apart there:
    **unverified**.
 5. **Hooks a mocker needs on module granularity.** Every module, bundled or external, goes through
    `initModule`/`loadExports` of a public class that a test runner subclasses, with `beforeRun`, `reset()` and
    configurable export getters (principle 5). In Vite's path the `DevRuntime` is a private class inside the runner
-   (`runner.ts:517-545`), and Vite's own module hooks see chunk URLs, not source modules. So `vi.mock` of a module that
+   (main `runner.ts:517-545`, canary `:597`), and Vite's own module hooks see chunk URLs, not source modules. So `vi.mock` of a module that
    sits inside a chunk would not be caught by Vitest's current interception. Inference from the code; **not tested**.
 
 ## What Vitest would gain or lose on each path
@@ -90,8 +112,8 @@ Vite's bundled SSR path:
 - Gains: stays on Vite's `ModuleRunner`, which `VitestModuleRunner` already extends, so Vite's transport, evaluator,
   `import.meta` and HMR come for free. Chunk fetches cut round trips against classic.
 - Loses: every test file must be an input before the first test runs, and a full build runs first. Mocks need Vitest
-  to reach into a runtime it doesn't own, at chunk granularity. One fetch per external specifier. The server keeps
-  state per worker.
+  to reach into a runtime it doesn't own, at chunk granularity. One fetch per external specifier. On main, the server
+  keeps graph state per worker; on canary it doesn't.
 
 Rolldown's runner:
 
@@ -109,12 +131,12 @@ Yes, in steps that don't block each other:
    TODO asks for (rolldown#8376). Vite could drop its post-build `ssrTransform` for bundled environments once it uses
    it. Needs: the payload's registry calls (`loadExternal`, `importMeta`, `commonJsGlobal`) served by Vite's runner,
    which already holds a `DevRuntime`.
-2. **Vite's runner pulls.** Its `rolldownRuntime` mode could call `renderPatch` / `renderModuleRunnerEntry` over Vite's
-   transport (two `invoke` methods) instead of fetching chunks and `/@vite/lazy`. That removes the per-client
-   registration and the input list, and Vite's SSR would get the same one-pull-per-graph load. Needs: Vite to move to a
-   Rolldown with the pull protocol and these APIs; HMR to move from `BundledDevHMRClient`'s client-id pushes to
-   `markStale` with a have-set; and a decision on what `EvaluatedModules` (Vite's per-URL cache, which Vitest reads) holds
-   when modules live in the Rolldown registry.
+2. **Vite's runner pulls its entries too.** rolldown-canary already pulls lazy imports and HMR patches with
+   `renderPatch`, so half of this step is done there. What's left is the entry: call `renderModuleRunnerEntry` instead
+   of fetching output chunks. That removes the input list and the build before the first fetch, and Vite's SSR would
+   get one pull per graph. Needs: Vite to take a Rolldown release with `renderModuleRunnerEntry` (canary declares
+   `~1.3.4` and runs a linked build; main pins `~1.4.0` and is still on `compileEntry`), and a decision on what
+   `EvaluatedModules` (Vite's per-URL cache, which Vitest reads) holds when modules live in the Rolldown registry.
 3. **One runner class.** After 2, Vite's `ModuleRunner` in bundled mode and Rolldown's `ModuleRunner` do the same job.
    Either Vite's subclasses Rolldown's, or Rolldown's stays a thin reference runner for hosts without Vite. Not
    designed; the drafts don't propose it.

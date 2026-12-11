@@ -100,7 +100,7 @@ failing under the runner that pass on classic): 97 at the first sweep → 9 now,
   bundled dev.
 - Vite's own bundled SSR runner (`isBundled: true` on the node environment): stays on Vite's `ModuleRunner`, but
   every test file must be in `rolldownOptions.input` and built before the first test, and mocks would see chunks, not
-  modules (from reading Vite `a94217f5`, not tried). Not timed. See `VITE-RUNNER-COMPARISON.md`.
+  modules (from reading Vite main `a94217f5` and `rolldown-canary` `833c1f0`, not tried). Not timed. See `VITE-RUNNER-COMPARISON.md`.
 
 ## Known gaps
 
