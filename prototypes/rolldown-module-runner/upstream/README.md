@@ -59,10 +59,10 @@ All three would make the Vitest side depend less on runtime internals; none is n
 
 ## Known gaps carried into the drafts
 
-- The 9 files that fail under the runner only (bench-data/vitest-compat/PULL-RESULTS.md), measured with
-  `globalThisAsTopLevelThis` on. Dropping the option adds a 10th: Vitest's `test/unit/test/top-level-this.test.ts`
-  (1 test, asserts that a module's top-level `this` is `globalThis`). It was the only file that needed the option
-  (PULL-RESULTS.md, `pull-fix3/vitest-unit/compare.md`); not rerun with the option off.
+- 10 files that fail under the runner only, measured on `ea1598b8` (release binding) with `globalThisAsTopLevelThis`
+  off (bench-data/vitest-compat/PULL-RESULTS.md, `pull-tlt-off/`): the 9 measured earlier with the option on, plus
+  Vitest's `test/unit/test/top-level-this.test.ts` (1 test, asserts that a module's top-level `this` is `globalThis`).
+  No other file changes; no file fails only on classic.
 - MOCK-PLAN.md's known limitations of A and E+F.
 - rebased/NOTES.md's open items: `require?.()` chains with the call inside, import attributes on external or computed
   `import()`, `import.meta.resolve` via CommonJS, a computed `import()` skipping the registry without

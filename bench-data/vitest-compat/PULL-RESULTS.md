@@ -49,6 +49,13 @@ on its first import): C matches the earlier C exactly (Vitest 224/1, Vite 84/2, 
 the same tests as `pull-lexer/` (Vitest 8 of 225, Vite 4 of 86, vue 0 of 185), so the 9 N-only files are unchanged
 and no suite needs the generated all-test-files entry any more. Mock fixture 10/15 under C and N. Data: `pull-entry/`.
 
+`globalThisAsTopLevelThis` off (compat rerun worker, 2026-12-11, Rolldown `ea1598b8` release binding, Vite `833c1f0`,
+Vitest #12149 `4e8041b`; scripts-pull `831931b65` with `RMR_TOP_LEVEL_THIS=0`, other runner options unchanged, empty
+entry as at `1489dca78`): on a freshly set up `/home/user/w`, C matches the earlier C exactly (Vitest 224/1, Vite 84/2,
+vue 185/0). N fails Vitest 9 of 225, Vite 4 of 86, vue 0 of 185: the same 9 N-only files as `pull-entry/`, plus
+Vitest's `test/top-level-this.test.ts` (1 test; it passes with the option on and fails with it off when run alone).
+That is 10 N-only files; no file passes under N and fails under C. Data: `pull-tlt-off/`.
+
 C: Vitest 224/1, Vite 84/2 (`http.spec.ts` IPv6 and create-vite's CLI, both also fail on N), vue 185/0. No file passes
 under N and fails under C. Data: `pull-baseline/` (C and N on `eec006d6`), `pull-fix3/` (N on `239acd86`; C.json is
 the baseline's). `pull-fix1/` is an intermediate build (before review fixes); its numbers match `pull-fix3/` except

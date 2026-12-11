@@ -55,9 +55,9 @@ the engine-wide lock; rendering is already cheap, since the render cache (#11953
 [perf/render-reuse](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf/render-reuse),
 measured on `e5bb04d4`; the last commit (options read without the lock) measured within noise of it.
 
-On Vitest's, Vite's and vuejs/core's unit tests, 9 files fail through the runner but pass on classic. None are mocks;
-most need Vite's plugin pipeline in bundled dev. One more, Vitest's own `top-level-this.test.ts`, expects classic's
-`globalThis` as top-level `this`.
+On Vitest's, Vite's and vuejs/core's unit tests, 10 files fail through the runner but pass on classic (measured on
+`ea1598b8` with top-level `this` left `undefined`). None are mocks; most need Vite's plugin pipeline in bundled dev. One,
+Vitest's own `top-level-this.test.ts`, expects classic's `globalThis` as top-level `this`.
 
 ## Limitations and review focus
 
