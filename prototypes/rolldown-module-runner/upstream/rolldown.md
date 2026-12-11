@@ -60,6 +60,25 @@ and pull entries with `renderModuleRunnerEntry` instead of fetching chunks (`rol
 `renderPatch` for the rest). The standalone runner shows that
 these engine APIs are enough. It is not meant to replace Vite's runner.
 
+## Open design question: where the runner lives
+
+The engine API above is the same either way. What's open is where the runner code goes:
+
+- **(a) A standalone runner in Rolldown**, as in this branch. About a third of `module-runner.js` is
+  environment-neutral (module hooks, `beforeRun`, `reset()`, TLA waits, configurable exports), a sixth routes pulls
+  for a server host, and the rest is Node (`vm`, externals, `import.meta`, CommonJS globals, source maps). Pages are
+  untouched and Vite needs no change. The cost is a second runner class beside Vite's, which Vitest wires to Vite's
+  interceptor and import.meta itself.
+- **(b) The neutral parts in `DevRuntime`, with Vite's `ModuleRunner` as the Node layer.** Vitest stays on Vite's
+  runner and gets mocks through it. `DevRuntime` also ships to every bundled-dev page: moving the neutral members
+  adds about 0.9 KB gzip to the page runtime (1.5 KB with the host routing), unless they ship in a server-only entry.
+  Configurable exports and TLA waits would need to stay off for pages. Vite would pull entries with
+  `renderModuleRunnerEntry`, run `devMode.moduleRunner` payloads instead of `ssrTransform`, and let a subclass
+  override the runtime it holds.
+
+Feedback from Vite maintainers on (b) would decide whether this runner stays a public entry or becomes a reference
+for Vite's.
+
 ## Results
 
 Module load per test file, Vitest #12149 with test files imported through the runner, against the classic runner and

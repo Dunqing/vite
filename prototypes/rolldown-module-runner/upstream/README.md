@@ -37,6 +37,17 @@ drafts present it as the engine API that Vite's bundled mode could adopt, not as
 round trips per test file, what's unverified, and the convergence steps:
 [VITE-RUNNER-COMPARISON.md](VITE-RUNNER-COMPARISON.md). Vite's bundled SSR path has not been timed under Vitest.
 
+## Open design question: where the runner lives
+
+(a) Keep the standalone `ModuleRunner` in Rolldown, as prototyped, or (b) move its environment-neutral parts into
+`DevRuntime` and let Vite's `ModuleRunner` be the Node layer, with Vitest's mocks going through Vite. Split of
+`module-runner.js` (`ea1598b8`): 280 lines neutral, 165 neutral but only for a server host, 415 Node-only, 43 not
+proposed. (b) costs pages +0.9 KB gzip (+1.5 KB with the host routing) on a 3.8 KB runtime unless the neutral part
+ships in a server-only entry, and roughly 3–6 days in Vite plus a Vite API decision; (a) costs a second runner class
+beside Vite's. The engine side of the perf numbers and the compatibility results carry over; module load per file and
+the mock results would need re-measuring. Details, the recommendation (propose (a), raise (b) as a question) and what
+each project would decide: [DEVRUNTIME-OPTION.md](DEVRUNTIME-OPTION.md).
+
 ## Proposed stack layers (if the Rolldown PR follows the issue)
 
 Left out of the proposal, still on the branch (the user's decisions, 2026-12-10/11): lazy evaluation (0004) and

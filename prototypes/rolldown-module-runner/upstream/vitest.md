@@ -101,6 +101,10 @@ failing under the runner that pass on classic): 97 at the first sweep → 9 now,
 - Vite's own bundled SSR runner (`isBundled: true` on the node environment): stays on Vite's `ModuleRunner`, but
   every test file must be in `rolldownOptions.input` and built before the first test, and mocks would see chunks, not
   modules (from reading Vite main `a94217f5` and `rolldown-canary` `833c1f0`, not tried). Not timed. See `VITE-RUNNER-COMPARISON.md`.
+- Open design question (where the runner lives): the mock layer could subclass Vite's `ModuleRunner` instead of
+  Rolldown's, if Rolldown moves the neutral runner parts into `DevRuntime` and Vite exposes the runtime's module
+  hooks. That drops the second runner class; the reliance on registry internals stays until a public replace API
+  exists. See `DEVRUNTIME-OPTION.md`.
 
 ## Known gaps
 
