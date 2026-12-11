@@ -9,28 +9,34 @@ Drafts for review. Nothing here is posted.
 | [vite-tdz.md](vite-tdz.md) | vitejs/vite       | Later, the user's proposal: remove the SSR transform's `undefined` fallback for uninitialized exports, then the runner's `uninitializedExportsAsUndefined`. Outline (Vite's AI policy also asks for the author's own words).        |
 | [perf/](perf/)             | both              | Timing data behind every number in the drafts.                                                                                                                                                                                      |
 
-Code: Dunqing/rolldown `feat/dev-module-runner` = `5c4ad564`, 13 commits on rolldown/rolldown main `8f03933d` (v1.5.0).
-Vitest side: `bench-data/vitest-compat/scripts-pull/` on this branch.
+Code: Dunqing/rolldown `feat/dev-module-runner` = `ea1598b8`, 16 commits on rolldown/rolldown main `8f03933d` (v1.5.0).
+Vitest side: `bench-data/vitest-compat/scripts-pull/` on this branch (runner config `1489dca78`: empty entry).
 
-Numbers in the drafts: Rolldown `5c4ad564` release binding, Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b`
-
-- scripts-pull at `6c2de10f`, measured 2026-12-10 ([perf/svelte.dev](perf/svelte.dev/README.md),
-  [perf/nuxt](perf/nuxt/README.md)). `6c2de10f` fixed the harness's CommonJS check (typescript.js was bundled; before it,
-  N showed no gain on svelte.dev: [perf/svelte-pre-lexer](perf/svelte-pre-lexer/summary.md)). After the fix, N fails the
-  same files on the three compatibility suites as before (`bench-data/vitest-compat/pull-lexer/`).
+Numbers in the drafts: Rolldown `e5bb04d4` release binding, Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b`
+plus the scripts-pull patch with an empty runner entry, measured 2026-12-10
+([perf/render-reuse](perf/render-reuse/README.md)). `ea1598b8` is `e5bb04d4` plus `0016`, which was timed in the same
+rounds and is within run-to-run noise of `e5bb04d4` on both suites, so these numbers stand for the current code.
+[perf/svelte.dev](perf/svelte.dev/README.md) and [perf/nuxt](perf/nuxt/README.md) are an earlier run on `5c4ad564`
+with the all-test-files entry; machine speed differed (classic nuxt 194 vs 215 ms/file), so don't mix the two.
+Compatibility on `e5bb04d4` with the empty entry: the same 9 runner-only files as before
+(`bench-data/vitest-compat/pull-entry/`).
 
 Related: vitejs/vite#24373 (Vite module runner prefetch, the user's other line of work) is an open issue with no
 comments yet. It speeds up Vite's classic runner without bundled dev, so the drafts present it as complementary.
 
 ## Proposed stack layers (if the Rolldown PR follows the issue)
 
-Lazy evaluation (0004) is left out of the proposal (the user's decision, 2026-12-10); it stays on the branch.
+Left out of the proposal, still on the branch (the user's decisions, 2026-12-10/11): lazy evaluation (0004) and
+0013's `globalThisAsTopLevelThis` runner option. Top-level `this` is `undefined`, as in native ESM.
 
 1. Runner core on the pull protocol + payload source maps (0001, 0002).
 2. Hooks for test runners: `beforeRun`, replacing failed externals, computed `import()` (0003, 0005, 0006, 0008).
 3. Exports configurable + TLA waits (0007, 0009).
 4. Parallel AST clone (0010, 0011). Independent of the runner: could go first, on its own.
-5. Compatibility options and fixes (0012, 0013).
+5. Compatibility options and fixes (0012, 0013 without `globalThisAsTopLevelThis`), externals keyed by the copy
+   each importer gets (0014).
+6. Entry on demand: `renderModuleRunnerEntry` adds a file the graph lacks, so the host's entry can be empty (0015);
+   it reads the bundler options without taking the bundler lock (0016).
 
 ## Optional Rolldown APIs deferred in DECISIONS.md ("revisit before proposing upstream")
 
@@ -53,9 +59,18 @@ All three would make the Vitest side depend less on runtime internals; none is n
 
 ## Known gaps carried into the drafts
 
-- The 9 files that fail under the runner only (bench-data/vitest-compat/PULL-RESULTS.md).
+- The 9 files that fail under the runner only (bench-data/vitest-compat/PULL-RESULTS.md), measured with
+  `globalThisAsTopLevelThis` on. Dropping the option adds a 10th: Vitest's `test/unit/test/top-level-this.test.ts`
+  (1 test, asserts that a module's top-level `this` is `globalThis`). It was the only file that needed the option
+  (PULL-RESULTS.md, `pull-fix3/vitest-unit/compare.md`); not rerun with the option off.
 - MOCK-PLAN.md's known limitations of A and E+F.
-- rebased/NOTES.md's open items (externals keyed by bare id, `require?.()` chains, import attributes on external or
-  computed `import()`, `import.meta.resolve` via CommonJS, `beforeRun` twice for overlapping imports, HMR for targets
-  only reached via computed `import()`, entry must list every file, TLA in
-  a first-run factory, function text indentation).
+- rebased/NOTES.md's open items: `require?.()` chains with the call inside, import attributes on external or computed
+  `import()`, `import.meta.resolve` via CommonJS, a computed `import()` skipping the registry without
+  `resolveDynamicImport`, `beforeRun` twice for overlapping imports, HMR for a root added on demand or reached only via
+  computed `import()` after a full rebuild, TLA in a first-run factory, function text indentation, no `types` entry.
+- Behavior change from 0014: runner subclasses see registry keys (`<id>\0<dir>` for a second copy of a package) in
+  their hooks, not specifiers.
+- nuxt: the runner is 12 ms/file slower than `lazyImports` and its main process peaks ~70 MB higher. The cost left is
+  first-visit scans (mostly Vite plugin transforms) under the engine lock; the render cache already serves 93.6% of
+  factories. The lock redesign that would let pulls skip waiting on a scan is sized, not built
+  (perf/render-reuse/LOCK-DESIGN.md).

@@ -19,48 +19,60 @@ It builds on the pull protocol (#11944), so the server keeps no state per runner
   belong to each module.
 - `ModuleRunner` extends `DevRuntime` and pulls like a page, with its own have-set (`renderPatch`). A file it has no
   module number for goes through a new host-only `DevEngine.renderModuleRunnerEntry(file, query)`. It is never
-  reachable from the pull route, and it serves only modules the graph already holds. A computed `import(x)` asks
+  reachable from the pull route. If the graph does not hold the file yet, the engine resolves it as an `import()` with
+  no importer and scans it, so the host's entry can be empty and test files join the graph on first import. It
+  refuses externals, missing files and paths that resolve to another module. A computed `import(x)` asks
   `DevEngine.resolveDynamicImport(specifier, importer)`, also host-only.
+- Externals are keyed by the copy each importer gets: one id resolved from two directories that Node maps to two
+  copies gets two registry entries (`id` and `<id>\0<dir>`), so a mock or a failure of one copy stays with it.
 - Payload source maps resolve, so stack traces map to sources.
 - Mocking stays out of Rolldown. Every module goes through `initModule`/`loadExports`, so a subclass can replace any
   of them. `beforeRun(ids)` runs before a payload's modules (for async mock factories), `reset()` re-runs modules, and
   exports are configurable getters so `vi.spyOn` works.
 
-The runner follows Node by default. Three runner options copy Vitest's classic runner, and Vitest turns them on:
-`commonJsGlobalsInEsm`, `globalThisAsTopLevelThis`, and `uninitializedExportsAsUndefined` (a TDZ read in an import
-cycle gives `undefined`). The last is a temporary shim. Throwing is native ESM and what vitejs/vite#18983 intended.
-Vite added its try/catch in vitejs/vite#19959 for Vitest users and planned to revisit it. The plan is to remove Vite's
-fallback, then this option.
+The runner follows Node by default: payloads are strict, so a module's top-level `this` is `undefined`. Two runner
+options copy Vitest's classic runner, and Vitest turns them on: `commonJsGlobalsInEsm` and
+`uninitializedExportsAsUndefined` (a TDZ read in an import cycle gives `undefined`). The last is a temporary shim.
+Throwing is native ESM and what vitejs/vite#18983 intended. Vite added its try/catch in vitejs/vite#19959 for Vitest
+users and planned to revisit it. The plan is to remove Vite's fallback, then this option.
 
 ## Results
 
 Module load per test file, Vitest #12149 with test files imported through the runner, against the classic runner and
-#12149's `lazyImports`. Same builds, warm-up plus 5 rotated rounds, and an A/A pair for noise:
+#12149's `lazyImports`. Same builds, warm-up plus 5 rotated rounds, and a repeat classic run as a noise check
+(Classic Vitest, repeat run − Classic Vitest):
 
-| Suite                   | Classic | `lazyImports` | Module runner | Runner − classic, per round       |
-| ----------------------- | ------- | ------------- | ------------- | --------------------------------- |
-| svelte.dev (8 files)    | 951 ms  | 746 ms        | **392 ms**    | −440 to −609 ms (A/A −126 to +70) |
-| nuxt `unit` (306 files) | 194 ms  | **149 ms**    | 161 ms        | −28 to −39 ms (A/A −18 to +8)     |
+| Suite                   | Classic Vitest | Vitest #12149 `lazyImports` | Rolldown module runner | Runner − classic, per round | Noise check, per round |
+| ----------------------- | -------------- | --------------------------- | ---------------------- | --------------------------- | ---------------------- |
+| svelte.dev (8 files)    | 1114 ms        | 846 ms                      | **481 ms**             | −559 to −715 ms             | −73 to +56 ms          |
+| nuxt `unit` (306 files) | 215 ms         | **167 ms**                  | 178 ms                 | −24 to −61 ms               | −7 to +2 ms            |
 
-svelte.dev's wall time falls from 8.5 to 6.3 s. nuxt's small graphs leave wall time unchanged. Data:
-[perf/](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf).
+On svelte.dev the runner also beats `lazyImports` in every round (−306 to −427 ms/file), and wall time falls from
+10.5 s (classic) to 7.5 s. On nuxt the runner is 36 ms/file faster than classic and 12 ms/file slower than
+`lazyImports` (+6 to +17 per round); wall time is level on all sides, and the main process (Vite server plus the dev
+engine) peaks ~70 MB higher. The cost left on nuxt is first-visit scans, mostly Vite plugin transforms, which run under
+the engine-wide lock; rendering is already cheap, since the render cache (#11953) serves 93.6% of factories. Data:
+[perf/render-reuse](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf/render-reuse),
+measured on `e5bb04d4`; the last commit (options read without the lock) measured within noise of it.
 
 On Vitest's, Vite's and vuejs/core's unit tests, 9 files fail through the runner but pass on classic. None are mocks;
-most need Vite's plugin pipeline in bundled dev.
+most need Vite's plugin pipeline in bundled dev. One more, Vitest's own `top-level-this.test.ts`, expects classic's
+`globalThis` as top-level `this`.
 
 ## Limitations and review focus
 
 Known limits:
 
-- the host must write an entry that `import()`s every test file;
-- externals are keyed by bare id, so the first importer's resolution wins;
 - `import.meta.resolve` uses CommonJS resolution;
-- a factory that first runs a top-level-await module does not wait for it.
+- a factory that first runs a top-level-await module does not wait for it;
+- a root added on demand, like a computed `import()` target, may stop getting updates after a full rebuild;
+- runner subclasses see registry keys, not specifiers, for a second copy of an external.
 
-Not proposed: lazy evaluation (on the branch), which helped nothing on svelte.dev, where 40 of 262 modules qualified.
+Not proposed (both stay on the branch): lazy evaluation, which helped nothing on svelte.dev, where 40 of 262 modules
+qualified; and a `globalThisAsTopLevelThis` option, which only one test file needed.
 
-Please look hardest at the host-only path entry and its gate in the lazy compilation plugin. Design notes:
-`internal-docs/module-runner/design.md`. Tests: `packages/rolldown/tests/dev/dev-module-runner.test.ts`. Rust HMR,
+Please look hardest at the host-only path entry (it can now add a file to the graph) and its gate in the lazy
+compilation plugin. Design notes: `internal-docs/module-runner/design.md`. Tests: `packages/rolldown/tests/dev/dev-module-runner.test.ts`. Rust HMR,
 lazy and dev-mode tests and the Node suites pass. Code:
 [Dunqing/rolldown `feat/dev-module-runner`](https://github.com/Dunqing/rolldown/tree/feat/dev-module-runner).
 
