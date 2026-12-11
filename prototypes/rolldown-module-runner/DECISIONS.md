@@ -29,3 +29,7 @@
 - Externals/entry fixes landed: Dunqing/rolldown feat/dev-module-runner e5bb04d4 (4d376e79 externals keyed by the copy each importer gets; e5bb04d4 renderModuleRunnerEntry adds a file the graph lacks). Compat unchanged (the same 9 N-only files) with an empty harness entry. Runner subclasses now see registry keys (`<id>\0<dir>` for a second copy) in their hooks. Render-reuse worker rebases its lock fix 2ee5c084 onto e5bb04d4 and times on that base.
 - Lock fix ea1598b8 (0016, +11/−6, no measured gain or loss: NR−N within the A/A spread). User's choice: "keep it as a sepreate commit now": fast-forward feat/dev-module-runner from e5bb04d4 to ea1598b8, unchanged. The render-reuse worker pushes it; the user approves the push in that worker's session if its permission check refuses.
 - `globalThisAsTopLevelThis` framing. User's choice: "drop it": the upstream drafts no longer propose the option (proposal text only, like `lazyEvaluation`; `feat/dev-module-runner` keeps the code). The drafts state that top-level `this` is `undefined` as in native ESM, and what that costs on the compat suites.
+
+## 2026-12-11
+
+- Engine lock redesign (upstream/perf/render-reuse/LOCK-DESIGN.md: 600-1,200 lines for at most 3-7 ms/file on nuxt; most lock hold is first-visit Vite plugin transforms it would not remove). User's choice: "yes" to skipping it: not built.
