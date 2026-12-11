@@ -6,6 +6,17 @@ From session `👑 vite runner prefetch` (session_018ogydcJSiUjWvXWeU6YvEr). Tha
 
 Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (one fetch per graph, Rolldown doing the linking and analysis, lazy evaluation), so Vitest can use it instead of a JS re-implementation.
 
+## Update 2026-12-11 (coordinator session_018ogydZPhPqkUByTpghXbRu)
+
+This section supersedes the older ones where they disagree.
+
+- Dunqing/rolldown `feat/dev-module-runner` = ea1598b8 (16 commits): the lock fix 0016 landed as its own commit (user: "keep it as a sepreate commit now"). It measured within noise of e5bb04d4.
+- `globalThisAsTopLevelThis` is dropped from the upstream proposal (user: "drop it"); its code stays on the branch.
+- Upstream drafts refreshed for team sharing (wip 651d96c6): ea1598b8, e5bb04d4 numbers with plain side names, option dropped. No team summary (user: "no").
+- Workers: session_018ogydaiJND869BWsJzFQQc (draft refresh) is done; archive once it has been idle 30+ min. A new worker is rerunning the three compat suites on ea1598b8 with `globalThisAsTopLevelThis` off, to replace the inferred "10th N-only file" in the drafts with a measured count.
+- Still open: lock redesign (recommendation: don't build); public venue (Rolldown issue first; Vitest issue first).
+- render-reuse worker session_018ogydYG4jU4ZaRrrDvN1XX is archived.
+
 ## Update 2026-12-10 evening (coordinator rotation from session_018ogydaL6ddgp3fjzYmWSAW)
 
 This section supersedes the older ones where they disagree. Decisions of the day are in DECISIONS.md.
