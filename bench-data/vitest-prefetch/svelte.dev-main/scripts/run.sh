@@ -7,7 +7,7 @@ bash $S/link.sh $side || exit 4
 build=$W/vite-$side/packages/vite; want=$( [ $side = B ] && echo 435ab59 || echo 7ef42b1 )
 for p in apps/svelte.dev packages/repl packages/site-kit; do bash $S/clear.sh $side $(basename $p); done
 for state in cold warm; do
-  out=$W/out/$state; mkdir -p $out; total=0; recs=()
+  out=${OUT:-$W/out}/$state; mkdir -p $out; total=0; recs=()
   for p in apps/svelte.dev packages/repl packages/site-kit; do
     n=$(basename $p); dir=$W/app/$p
     vt=$(readlink -f $dir/node_modules/vitest)
