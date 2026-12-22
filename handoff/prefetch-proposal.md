@@ -63,7 +63,23 @@ Coordinator session_018ogyda5U4UsKe3Ro43LZRg ("👑 vite prefetch proposal (r2)"
 - Open: the earlier vinext README doesn't describe the @cloudflare/vite-plugin module-runner swap; the rerun applied it to all sides. The earlier integration numbers were similar (−15.7 s), so it likely had it.
 - The issue draft's sentence "each svelte.dev test file spends about 1.4 s loading modules and only 60 ms running tests" is from the earlier, slower container (the rerun measured about 1.0 s load per file on main); left unchanged.
 
+## Vitest main rerun (2026-12-22, done)
+
+Vitest main 5570eb0 built from source with a `staticImports` passthrough patch (getCachedResult, fs module cache, repeat fetches and the fetchWarmModules snapshot) on every side; Vitest defaults (fsModuleCache on); A = A2 = Vite 7ef42b1, B = 435ab59; cold = caches cleared, warm = next run. Worker-reported; branches and commit identities checked.
+
+| Suite                         | cold B−A                                                     | warm B−A               | Vitest 4.1 (cold) | Branch @ SHA                                  |
+| ----------------------------- | ------------------------------------------------------------ | ---------------------- | ----------------- | --------------------------------------------- |
+| vinext integration (workerd)  | −16.8% over 10 rounds (bimodal; −9% / −13% within each mode) | −14.5%, 5/5 beyond A/A | −16.6%            | wip/vitest-main-prefetch-vinext @ 1346c44     |
+| elk (nuxt environment)        | −13.1%, 5/5 beyond A/A                                       | −6.9%, 3/5 beyond A/A  | −11.8%            | wip/vitest-main-prefetch-elk @ 883889f        |
+| svelte.dev (node environment) | −0.2%, within noise                                          | +4.4%, within noise    | −16%              | wip/vitest-main-prefetch-svelte.dev @ 27c54e9 |
+
+- svelte.dev: Vitest main's prewarm (server transforms the test file graph in parallel) plus fetchWarmModules leave about one fetch RPC per test file, so prefetch has nothing left to save. With fetchWarmModules disabled, prefetch saved ~40 ms load per file but no established wall gain; prewarm alone was not isolated.
+- Prewarm never runs for elk (nuxt environment) or the workerd pool. fetchWarmModules ran everywhere but returned ~2 entries per call on vinext (snapshot taken at the setup file's first import) and did not remove elk's warm gain.
+- Vitest main breaks @cloudflare/vitest-plugin 1.9.2 / 1.13.2 (its node:vm shim lacks measureMemory, since vitest 22942f4fc); the vinext worker stubbed it on all sides.
+- The @cloudflare/vite-plugin bundled-runner swap has no effect in the vinext integration suite: workerd loads the linked Vite's dist (resolves the 2026-12-09 open question).
+- Implication: on Vitest main, prefetch mainly helps where Vitest's prewarm doesn't run (custom environments such as nuxt, the workerd pool). The Vitest table in vitejs/vite#24373 is from Vitest 4.1 and overstates the gain for node-environment suites.
+
 ## Next steps
 
 1. The team agreed on Discord; the user opened vitejs/vite#24373 on 2026-12-09 from `handoff/drafts/issue-prefetch.md`. Related and not linked from it: vitejs/vite#23821 (same problem, open, no maintainer comments) and its draft PR vitejs/vite#23822 (runner scans code for `__vite_ssr_import__`, limit 16, HMR-based reuse; rejected a server-side import list over runner/server version skew). Keep the `wip/vitest-prefetch-final-*` and `-data` branches while #24373 is open: the issue links them.
-2. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}, wip/vitest-prefetch-final-{tanstack,vinext,react-router,elk,svelte.dev}.
+2. Branches for the user to delete when done (the cloud git proxy may refuse remote deletes): wip/module-runner-prefetch-{unlimited,data,issue-order,stall-fix,final}, wip/module-runner-reuse-prototype(-data, keep until the proposal settles), wip/framework-pretransform-{tanstack,react-router,solid}, wip/framework-prefetch-{tanstack,vinext,astro,solid,react-router}, wip/vitest-prefetch-{tanstack,vinext,react-router,elk,svelte.dev}, wip/vitest-prefetch-final-{tanstack,vinext,react-router,elk,svelte.dev}, wip/vitest-main-prefetch-{vinext,elk,svelte.dev}.
