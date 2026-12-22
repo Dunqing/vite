@@ -96,7 +96,7 @@ All three would make the Vitest side depend less on runtime internals; none is n
 - rebased/NOTES.md's open items: `require?.()` chains with the call inside, import attributes on external or computed
   `import()`, `import.meta.resolve` via CommonJS, a computed `import()` skipping the registry without
   `resolveDynamicImport`, `beforeRun` twice for overlapping imports, HMR for a root added on demand or reached only via
-  computed `import()` after a full rebuild, TLA in a first-run factory, function text indentation, no `types` entry.
+  computed `import()` after a full rebuild, a static importer that does not wait for a dependency's first top-level `await` (TLA-OPTIONS.md), function text indentation, no `types` entry.
 - Behavior change from 0014: runner subclasses see registry keys (`<id>\0<dir>` for a second copy of a package) in
   their hooks, not specifiers.
 - nuxt: the runner loads 20–25 ms/file slower than `lazyImports`, shows no end-to-end gain over classic, and its main

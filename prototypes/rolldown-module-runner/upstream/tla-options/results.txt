@@ -1,0 +1,72 @@
+
+direct importer
+  native        ["t start","t end","a ready"]
+  runner DIFFERS ["t start","import failed: Cannot access 'v' before initialization","t end"]
+  async  same   ["t start","t end","a ready"]
+  build  same   ["t start","t end","a ready"]
+
+through a module
+  native        ["m","a ready!"]
+  runner DIFFERS ["import failed: Cannot access 'v' before initialization"]
+  async  same   ["m","a ready!"]
+  build  same   ["m","a ready!"]
+
+sync sibling runs during the wait
+  native        ["t start","s","t end","a"]
+  runner DIFFERS ["t start","s","a","t end"]
+  async  same   ["t start","s","t end","a"]
+  build  DIFFERS ["t start","t end","s","a"]
+
+two async siblings overlap
+  native        ["t start","u start","u end","t end","a"]
+  runner DIFFERS ["t start","u start","a","u end","t end"]
+  async  same   ["t start","u start","u end","t end","a"]
+  build  DIFFERS ["t start","t end","u start","u end","a"]
+
+rejection: the importer does not run
+  native        ["import failed: t failed"]
+  runner DIFFERS ["a ran","unhandled t failed"]
+  async  same   ["import failed: t failed"]
+  build  same   ["import failed: t failed"]
+
+cycle beside an async module
+  native        ["b ready","a readyfunction"]
+  runner DIFFERS ["import failed: Cannot access 'v' before initialization"]
+  async  same   ["b ready","a readyfunction"]
+  build  same   ["b ready","a readyfunction"]
+
+cycle through an async module
+  native        ["import failed: Cannot access 'f' before initialization"]
+  runner DIFFERS ["import failed: Cannot access 'v' before initialization","t"]
+  async  DIFFERS ["import failed: Cannot access 'v' before initialization","t"]
+  build  same   ["import failed: Cannot access 'f' before initialization"]
+
+two imports at once
+  native        ["t","a ready","b ready"]
+  runner DIFFERS ["t","import failed: Cannot access 'v' before initialization","b ready"]
+  async  same   ["t","a ready","b ready"]
+  build  same   ["t","a ready","b ready"]
+
+import() inside a module
+  native        ["m ready","a ready"]
+  runner DIFFERS ["import failed: Cannot access 'v' before initialization"]
+  async  same   ["m ready","a ready"]
+  build  same   ["m ready","a ready"]
+
+a require() that does not run stays unrun
+  native        ["c","a ready"]
+  runner DIFFERS ["c","import failed: Cannot access 'v' before initialization"]
+  async  same   ["c","a ready"]
+  build  same   ["c","a ready"]
+
+require() of an async module
+  native        ["c ERR_REQUIRE_ASYNC_MODULE"]
+  runner DIFFERS ["c got v"]
+  async  DIFFERS ["c got v"]
+  build  DIFFERS ["import failed: Cannot find module '/tmp/tla-q75ySQ/dist/entry.js' imported from /home/user/vite/prototypes/rolldown-module-runner/upstream/tla-options/repro.mjs"]
+
+live binding
+  native        [5,6]
+  runner DIFFERS [1,2]
+  async  same   [5,6]
+  build  same   [5,6]

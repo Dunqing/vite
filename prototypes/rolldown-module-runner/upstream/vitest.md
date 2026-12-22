@@ -135,7 +135,8 @@ tests pass under the runner and classic.
   a swap interrupted by `vi.resetModules()`; self-import detection approximates the call-stack check; `vi.importActual`
   of a bare external loads a second copy.
 - Not done: coverage hooks, watch mode re-runs, browser mode, `import.meta.env` beyond what Vite's define gives.
-- Rolldown open items that Vitest users would hit: TLA in a first-run factory; a computed `import()` skips the
+- Rolldown open items that Vitest users would hit: a module does not wait for a static dependency whose top-level `await` runs
+  for the first time, which also breaks a helper that calls `vi.doMock` and has other imports (`TLA-OPTIONS.md`); a computed `import()` skips the
   registry (and mocks) without `resolveDynamicImport`; a test file added on demand may stop getting updates after a
   full rebuild (matters for watch mode); `import.meta.resolve` goes through Vite's `createNodeImportMeta` because
   Rolldown's uses CommonJS resolution.
