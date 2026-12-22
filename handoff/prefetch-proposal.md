@@ -36,7 +36,7 @@ Written 2026-12-09 by the coordinator session that ran the benchmarks (session_0
 - `@cloudflare/vite-plugin` bundles its own copy of Vite's module runner into workerd; to test a Vite build there, re-bundle `dist/node/module-runner.js` with `rolldown --format esm --platform neutral` and swap it in. Cloudflare users only get prefetch once the plugin rebundles from a Vite release that has it.
 - Use one dependency-optimizer cacheDir per linked build; a shared one re-optimizes when switching builds.
 - Nested `pnpm` inside pnpm 12 scripts fails ("Exec format error") in the cloud container; call `node_modules/.bin/*` directly (e.g. `build-types-roll`, `build-types-check`).
-- Vitest 4.1 drops `staticImports` in `getCachedResult` and the fs-cache metadata; the passthrough patch is in `bench-data/vitest-prefetch/*/scripts/`. Vitest 5.1.2 still defaults `fsModuleCache` to false.
+- Vitest 4.1 drops `staticImports` in `getCachedResult` and the fs-cache metadata; the passthrough patch is in `bench-data/vitest-prefetch/*/scripts/`. (Corrected 2026-12-22: Vitest 5.1.2 defaults `fsModuleCache` to true, since 5.0.4; `getCachedResult` in 5.1.2 still drops `staticImports`, so the passthrough patch is still needed. Vitest 5.2.0-beta adds `fetchWarmModules`, one RPC for already-transformed modules; vitest#12149 is still an unmerged draft.)
 
 ## Gotchas (dated 2026-12-09)
 
