@@ -1,0 +1,44 @@
+
+ RUN  v5.2.0-beta.3 /home/user/elk
+
+stdout | tests/nuxt/content-rich.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+stdout | tests/unit/reorder-timeline.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/unit/reorder-timeline.test.ts (2 tests) 764ms
+stdout | tests/nuxt/html-parse.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/nuxt/html-parse.test.ts (10 tests) 912ms
+ ✓ |nuxt| tests/nuxt/content-rich.test.ts (27 tests) 886ms
+stdout | tests/unit/language.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/unit/language.test.ts (1 test) 391ms
+stdout | tests/unit/permalinks.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/unit/permalinks.test.ts (6 tests) 467ms
+stdout | tests/nuxt/html-to-text.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/nuxt/html-to-text.test.ts (3 tests) 269ms
+stdout | tests/unit/hashtag-suggestion.test.ts
+<Suspense> is an experimental feature and its API will likely change.
+
+ ✓ |nuxt| tests/unit/hashtag-suggestion.test.ts (4 tests) 177ms
+
+ Test Files  7 passed (7)
+      Tests  53 passed (53)
+       Seed  31295873674534
+      Cache  286 from disk, 1 transformed
+   Start at  07:26:51
+   Duration  3.65s (tests 45%, environment 27%, setup 11%, import 9%, transform 7%)
+
+    Isolate  7 workers spawned · ~447ms startup each (spawn + environment, per file)
+             at least ~596ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+[phases] {"transform":572.7785189999977,"setup":942.1042080000007,"import":793.2796510000015,"tests":3866.1589950000002,"env":2341.109937,"load":2308.162378}

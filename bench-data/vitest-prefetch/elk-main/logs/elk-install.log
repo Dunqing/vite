@@ -1,0 +1,218 @@
+Scope: all 2 workspace projects
+? Verifying lockfile against supply-chain policies (2440 entries)...
+✓ Lockfile passes supply-chain policies (2440 entries in 16.7s)
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] deprecated @vercel/kv@3.0.0: Vercel KV is deprecated. If you had an existing KV store, it should have moved to Upstash Redis which you will see under Vercel Integrations. For new projects, install a Redis integration from Vercel Marketplace: https://vercel.com/marketplace?category=storage&search=redis
+Progress: resolved 91, reused 15, downloaded 70, added 0
+[WARN] deprecated eslint@9.39.4: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+Progress: resolved 126, reused 18, downloaded 106, added 0
+Progress: resolved 204, reused 31, downloaded 128, added 0
+Progress: resolved 346, reused 72, downloaded 183, added 0
+Progress: resolved 477, reused 100, downloaded 280, added 0
+Progress: resolved 609, reused 137, downloaded 403, added 0
+Progress: resolved 793, reused 197, downloaded 503, added 0
+Progress: resolved 926, reused 224, downloaded 588, added 0
+Progress: resolved 1070, reused 266, downloaded 644, added 0
+Progress: resolved 1239, reused 321, downloaded 732, added 0
+Progress: resolved 1374, reused 374, downloaded 813, added 0
+Progress: resolved 1502, reused 408, downloaded 872, added 0
+Progress: resolved 1658, reused 454, downloaded 931, added 0
+Progress: resolved 1869, reused 607, downloaded 984, added 0
+Progress: resolved 2014, reused 624, downloaded 1062, added 0
+[WARN] Request took 13359ms: https://registry.npmjs.org/@typescript-eslint%2Fparser
+Progress: resolved 2057, reused 650, downloaded 1124, added 0
+[WARN] Request took 10931ms: https://registry.npmjs.org/@typescript-eslint%2Ftypes
+Progress: resolved 2190, reused 677, downloaded 1196, added 0
+[WARN] Request took 15141ms: https://registry.npmjs.org/@typescript-eslint%2Feslint-plugin
+[WARN] Request took 11498ms: https://registry.npmjs.org/@typescript-eslint%2Fscope-manager
+Progress: resolved 2216, reused 680, downloaded 1217, added 0
+[WARN] Request took 12823ms: https://registry.npmjs.org/@typescript-eslint%2Ftypescript-estree
+Progress: resolved 2288, reused 700, downloaded 1267, added 0
+Progress: resolved 2311, reused 710, downloaded 1278, added 0
+Progress: resolved 2328, reused 710, downloaded 1282, added 0
+Progress: resolved 2388, reused 710, downloaded 1322, added 0
+[WARN] 12 deprecated subdependencies found: @types/parse-path@7.1.0, @ungap/structured-clone@1.3.0, @unlazy/core@1.0.0, glob@10.5.0, glob@11.1.0, glob@13.0.6, image-size@2.0.2, prebuild-install@7.1.3, source-map@0.8.0-beta.0, sourcemap-codec@1.4.8, unplugin-vue-router@0.16.2, whatwg-encoding@3.1.1
+Progress: resolved 2431, reused 715, downloaded 1373, added 0
+Packages: +2121
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 2431, reused 715, downloaded 1378, added 2121, done
+.../node_modules/simple-git-hooks postinstall$ node ./postinstall.js
+.../node_modules/better-sqlite3 install$ prebuild-install || node-gyp rebuild --release
+.../sharp@0.34.5/node_modules/sharp install$ node install/check.js || npm run build
+.../node_modules/simple-git-hooks postinstall: [INFO] Successfully set the pre-commit with command: npx nano-staged
+.../sharp@0.34.5/node_modules/sharp install: Done
+.../node_modules/simple-git-hooks postinstall: Done
+.../node_modules/better-sqlite3 install: Done
+. postinstall$ simple-git-hooks && nuxt prepare
+. postinstall: * Types generated in .nuxt.
+. postinstall: Done
+. prepare$ node scripts/prepare-translation-status.ts && node scripts/prepare.ts
+. prepare: Comparing ar-EG... العربية
+. prepare: Comparing ca-ES... Català
+. prepare: Comparing ca-valencia... Valencià
+. prepare: Comparing ckb... کوردیی ناوەندی
+. prepare: Comparing cs-CZ... Česky
+. prepare: Comparing cy... Cymraeg
+. prepare: Comparing de-DE... Deutsch
+. prepare: Comparing el-GR... Ελληνικά
+. prepare: Comparing en-CA... English (Canada)
+. prepare: Comparing en-GB... English (UK)
+. prepare: Comparing eo... Esperanto
+. prepare: Comparing es-419... Español (Latinoamérica)
+. prepare: Comparing es-ES... Español (España)
+. prepare: Comparing eu-ES... Euskara
+. prepare: Comparing fa-IR... فارسی
+. prepare: Comparing fi... Suomi
+. prepare: Comparing fr-FR... Français
+. prepare: Comparing gl-ES... Galego
+. prepare: Comparing he... עברית
+. prepare: Comparing hu-HU... Magyar
+. prepare: Comparing id-ID... Indonesia
+. prepare: Comparing it-IT... Italiano
+. prepare: Comparing ja-JP... 日本語
+. prepare: Comparing ko-KR... 한국어
+. prepare: Comparing nl-NL... Nederlands
+. prepare: Comparing pl-PL... Polski
+. prepare: Comparing pt-BR... Português (Brasil)
+. prepare: Comparing pt-PT... Português (Portugal)
+. prepare: Comparing ru-RU... Русский
+. prepare: Comparing sv... Svenska
+. prepare: Comparing th-TH... ไทย
+. prepare: Comparing tl-PH... Tagalog
+. prepare: Comparing tr-TR... Türkçe
+. prepare: Comparing uk-UA... Українська
+. prepare: Comparing vi-VN... Tiếng Việt
+. prepare: Comparing zh-CN... 简体中文
+. prepare: Comparing zh-TW... 繁體中文
+. prepare: Done
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+dependencies:
++ @emoji-mart/data 1.2.1
++ @fnando/sparkline 0.3.10
++ @iconify-emoji/twemoji 1.0.2
++ @iconify/json 2.2.388 (2.2.572 is available)
++ @iconify/utils 3.1.0 (3.1.8 is available)
++ @intlify/core-base 11.4.24 (11.5.3 is available)
++ @intlify/message-compiler 11.1.12 (11.5.3 is available)
++ @intlify/shared 11.4.24 (11.5.3 is available)
++ @nuxt/devtools 3.3.1 (4.4.0 is available)
++ @nuxt/test-utils 4.4.0 (4.5.0 is available)
++ @nuxtjs/color-mode 4.0.0 (4.2.0 is available)
++ @nuxtjs/i18n 10.2.1 (10.8.0 is available)
++ @pinia/nuxt 0.11.2 (1.0.4 is available)
++ @tiptap/core 2.27.2 (3.35.3 is available)
++ @tiptap/extension-bold 2.27.2 (3.35.3 is available)
++ @tiptap/extension-character-count 2.27.2 (3.35.3 is available)
++ @tiptap/extension-code 2.27.2 (3.35.3 is available)
++ @tiptap/extension-code-block 2.27.2 (3.35.3 is available)
++ @tiptap/extension-document 2.27.2 (3.35.3 is available)
++ @tiptap/extension-hard-break 2.27.2 (3.35.3 is available)
++ @tiptap/extension-history 2.27.2 (3.35.3 is available)
++ @tiptap/extension-italic 2.27.2 (3.35.3 is available)
++ @tiptap/extension-mention 2.27.2 (3.35.3 is available)
++ @tiptap/extension-paragraph 2.27.2 (3.35.3 is available)
++ @tiptap/extension-placeholder 2.27.2 (3.35.3 is available)
++ @tiptap/extension-text 2.27.2 (3.35.3 is available)
++ @tiptap/pm 2.27.2 (3.35.3 is available)
++ @tiptap/starter-kit 2.27.2 (3.35.3 is available)
++ @tiptap/suggestion 2.27.2 (3.35.3 is available)
++ @tiptap/vue-3 2.27.2 (3.35.3 is available)
++ @types/punycode 2.1.4
++ @unhead/schema 2.0.17 (3.5.5 is available)
++ @unlazy/nuxt 1.0.0 (3.1.0 is available)
++ @unocss/nuxt 66.5.2 (66.14.0 is available)
++ @upstash/redis 1.35.4 (1.41.1 is available)
++ @vercel/kv 3.0.0 deprecated
++ @vue-macros/nuxt 3.1.2 (3.1.4 is available)
++ @vueuse/core 13.9.0 (15.1.0 is available)
++ @vueuse/gesture 2.0.0
++ @vueuse/integrations 13.9.0 (15.1.0 is available)
++ @vueuse/math 13.9.0 (15.1.0 is available)
++ @vueuse/motion 3.0.3
++ @vueuse/nuxt 14.1.0 (15.1.0 is available)
++ @vueuse/shared 13.9.0 (15.1.0 is available)
++ blurhash 2.0.5
++ browser-fs-access 0.38.0 (0.40.0 is available)
++ cheerio 1.1.2 (1.2.0 is available)
++ chroma-js 3.1.2 (3.3.0 is available)
++ emoji-mart 5.6.0
++ exsolve 1.2.0 (1.3.1 is available)
++ file-saver 2.0.5
++ floating-vue 5.2.2 (5.4.0 is available)
++ focus-trap 7.6.5 (8.2.6 is available)
++ fuse.js 7.5.0
++ github-reserved-names 2.1.0 (2.2.0 is available)
++ happy-dom 21.0.4
++ idb-keyval 6.2.2 (6.3.0 is available)
++ iso-639-1 3.1.5 (3.1.7 is available)
++ lru-cache 11.5.3 (11.6.6 is available)
++ magic-string 0.30.21 (1.5.2 is available)
++ masto 7.12.0 (8.0.1 is available)
++ mocked-exports 0.1.1
++ node-emoji 2.2.0
++ nuxt 4.7.0 (4.7.1 is available)
++ nuxt-security 2.4.0 (2.7.0 is available)
++ pathe 2.0.3
++ pinia 3.0.3 (4.1.1 is available)
++ postcss-nested 7.0.2 (9.0.1 is available)
++ prosemirror-highlight 0.15.0 (0.18.1 is available)
++ prosemirror-state 1.4.3 (1.4.4 is available)
++ punycode 2.3.1
++ shiki 3.20.0 (4.8.0 is available)
++ simple-git 4.1.0 (4.3.0 is available)
++ slimeform 0.10.0
++ std-env 3.10.0 (4.3.0 is available)
++ string-length 5.0.1 (7.0.1 is available)
++ theme-vitesse 1.0.0
++ tiny-decode 0.1.3
++ tippy.js 6.3.7
++ ufo 1.6.4
++ ultrahtml 1.7.0
++ unimport 5.7.0 (7.2.2 is available)
++ unstorage 1.17.5 (2.0.0-beta.0 is available)
++ virtua 0.49.1 (0.56.1 is available)
++ vite 8.4.0 (8.4.5 is available)
++ vite-plugin-pwa 1.2.0 (2.0.0 is available)
++ vue 3.5.46 (3.5.48 is available)
++ vue-advanced-cropper 2.8.9
++ vue-i18n 11.4.24 (11.5.3 is available)
++ vue-router 5.5.3 (5.7.6 is available)
++ workbox-build 7.4.0 (7.4.1 is available)
++ workbox-cacheable-response 7.4.0 (7.4.1 is available)
++ workbox-core 7.4.0 (7.4.1 is available)
++ workbox-expiration 7.4.0 (7.4.1 is available)
++ workbox-precaching 7.4.0 (7.4.1 is available)
++ workbox-routing 7.4.0 (7.4.1 is available)
++ workbox-strategies 7.4.0 (7.4.1 is available)
++ workbox-window 7.4.0 (7.4.1 is available)
++ ws 8.21.0 (8.23.4 is available)
+
+devDependencies:
++ @antfu/eslint-config 7.7.3 (10.0.0 is available)
++ @types/chroma-js 3.1.3
++ @types/file-saver 2.0.7
++ @types/fnando__sparkline 0.3.7
++ @types/fs-extra 11.0.4
++ @types/wicg-file-system-access 2023.10.7
++ @types/ws 8.18.2
++ @unocss/eslint-config 66.13.0 (66.14.0 is available)
++ @vue/test-utils 2.6.0
++ bumpp 11.1.0 (12.3.0 is available)
++ consola 3.4.2
++ eslint 9.39.4 (10.17.0 is available) deprecated
++ eslint-plugin-format 2.0.1
++ flat 6.0.1
++ nano-staged 1.0.2
++ ofetch 1.5.1
++ page-lifecycle 0.1.2
++ prettier 3.8.4 (3.10.3 is available)
++ sharp 0.35.5 (0.35.6 is available)
++ sharp-ico 0.1.5
++ simple-git-hooks 2.14.0
++ typescript 5.9.3 (7.1.2 is available)
++ vitest 5.2.0-beta.3
++ vue-component-type-helpers 3.3.14 (3.4.4 is available)
++ vue-tsc 2.2.12 (3.4.4 is available)
+
+Done in 50.7s using pnpm v11.6.0

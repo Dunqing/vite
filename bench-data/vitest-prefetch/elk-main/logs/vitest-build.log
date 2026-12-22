@@ -1,0 +1,202 @@
+$ pnpm -r --filter @vitest/ui --filter='./packages/**' run build
+Scope: 14 of 43 workspace projects
+[WARN] The tasks form a dependency cycle and run in an arbitrary order relative to each other because ignoreWorkspaceCycles is set: packages/ui#build → packages/browser-preview#build → packages/browser#build → packages/ui#build; packages/browser-playwright#build → packages/vitest#build → packages/coverage-v8#build → packages/browser-playwright#build
+packages/browser-preview build$ premove dist && pnpm rollup -c
+packages/pretty-format build$ premove dist && rollup -c
+packages/spy build$ premove dist && rollup -c
+packages/pretty-format build: 
+packages/pretty-format build: src/index.ts → dist...
+packages/spy build: 
+packages/spy build: src/index.ts → dist...
+packages/spy build: created dist in 125ms
+packages/spy build: 
+packages/spy build: dist/.types/index.d.ts → dist...
+packages/pretty-format build: created dist in 241ms
+packages/pretty-format build: 
+packages/pretty-format build: dist/.types/index.d.ts → dist...
+packages/spy build: created dist in 101ms
+packages/spy build: Done
+packages/pretty-format build: created dist in 57ms
+packages/pretty-format build: Done
+packages/utils build$ premove dist && rollup -c
+packages/browser-preview build: 
+packages/browser-preview build: ./src/index.ts, ./src/locators.ts → dist...
+packages/utils build: 
+packages/utils build: src/index.ts, src/helpers.ts, src/diff/index.ts, src/error.ts, src/source-map.ts, src/source-map/node.ts, src/types.ts, src/constants.ts, src/offset.ts, src/timers.ts, src/trace.ts, src/display.ts, src/resolver.ts, src/serialize.ts, src/random-source.ts, src/random-tape.ts → dist...
+packages/browser-preview build: created dist in 123ms
+packages/browser-preview build: 
+packages/browser-preview build: dist/.types/index.d.ts → dist...
+packages/browser-preview build: created dist in 41ms
+packages/browser-preview build: Done
+packages/utils build: created dist in 439ms
+packages/utils build: 
+packages/utils build: dist/.types/index.d.ts, dist/.types/helpers.d.ts, dist/.types/diff.d.ts, dist/.types/error.d.ts, dist/.types/source-map.d.ts, dist/.types/source-map/node.d.ts, dist/.types/types.d.ts, dist/.types/constants.d.ts, dist/.types/offset.d.ts, dist/.types/timers.d.ts, dist/.types/trace.d.ts, dist/.types/display.d.ts, dist/.types/resolver.d.ts, dist/.types/serialize.d.ts, dist/.types/random-source.d.ts, dist/.types/random-tape.d.ts → dist...
+packages/utils build: created dist in 170ms
+packages/utils build: Done
+packages/ui build$ premove dist && pnpm build:node && pnpm build:client
+packages/snapshot build$ premove dist && rollup -c
+packages/expect build$ premove dist && rollup -c
+packages/mocker build$ premove dist && rollup -c
+packages/expect build: 
+packages/expect build: src/index.ts → dist...
+packages/mocker build: 
+packages/mocker build: src/index.ts, src/node/index.ts, src/node/redirect.ts, src/node/automock.ts, src/browser/index.ts, src/browser/register.ts, src/browser/auto-register.ts, src/node/transforms.ts → dist...
+packages/snapshot build: 
+packages/snapshot build: src/index.ts, src/environment.ts, src/manager.ts → dist...
+packages/ui build: $ rollup -c
+packages/snapshot build: created dist in 259ms
+packages/snapshot build: 
+packages/snapshot build: dist/.types/index.d.ts, dist/.types/environment.d.ts, dist/.types/manager.d.ts → dist...
+packages/expect build: created dist in 316ms
+packages/expect build: 
+packages/expect build: dist/.types/index.d.ts → dist...
+packages/snapshot build: {
+packages/snapshot build:   message: '[plugin dts] Entry "environment.d.ts" still references private shared type exports with no public re-export: SnapshotEnvironmentOptions. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.',
+packages/snapshot build:   code: 'PLUGIN_WARNING',
+packages/snapshot build:   plugin: 'dts',
+packages/snapshot build:   originalMessage: 'Entry "environment.d.ts" still references private shared type exports with no public re-export: SnapshotEnvironmentOptions. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.',
+packages/snapshot build:   [Symbol(augmented)]: true
+packages/snapshot build: }
+packages/snapshot build: {
+packages/snapshot build:   message: '[plugin dts] Entry "index.d.ts" still references private shared type exports with no public re-export: RawSnapshotInfo. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.',
+packages/snapshot build:   code: 'PLUGIN_WARNING',
+packages/snapshot build:   plugin: 'dts',
+packages/snapshot build:   originalMessage: 'Entry "index.d.ts" still references private shared type exports with no public re-export: RawSnapshotInfo. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.',
+packages/snapshot build:   [Symbol(augmented)]: true
+packages/snapshot build: }
+packages/snapshot build: created dist in 167ms
+packages/snapshot build: Done
+packages/expect build: created dist in 215ms
+packages/expect build: Done
+packages/mocker build: created dist in 609ms
+packages/mocker build: 
+packages/mocker build: dist/.types/index.d.ts, dist/.types/node.d.ts, dist/.types/redirect.d.ts, dist/.types/automock.d.ts, dist/.types/browser.d.ts, dist/.types/register.d.ts, dist/.types/auto-register.d.ts, dist/.types/transforms.d.ts → dist...
+packages/ui build: 
+packages/ui build: ./node/index.ts, ./node/reporter.ts → dist...
+packages/mocker build: created dist in 181ms
+packages/mocker build: Done
+packages/ui build: created dist in 155ms
+packages/ui build: 
+packages/ui build: dist/.types/index.d.ts → dist...
+packages/ui build: created dist in 24ms
+packages/ui build: $ vite build
+packages/ui build: vite v8.3.5 building client environment for production...
+packages/ui build: transforming...
+packages/ui build: ✓ 411 modules transformed.
+packages/ui build: rendering chunks...
+packages/ui build: computing gzip size...
+packages/ui build: dist/client/index.html                             1.01 kB │ gzip:   0.55 kB
+packages/ui build: dist/client/assets/ModuleSourceMap-DMk0DBy9.css    0.81 kB │ gzip:   0.38 kB
+packages/ui build: dist/client/assets/index-cOdyarXP.css            115.45 kB │ gzip:  22.07 kB
+packages/ui build: dist/client/assets/ModuleSourceMap-DwMqhRMf.js    14.78 kB │ gzip:   6.32 kB
+packages/ui build: dist/client/assets/index-CRE0Mr-1.js             889.95 kB │ gzip: 302.24 kB
+packages/ui build: ✓ built in 1.86s
+packages/ui build: [plugin builtin:vite-reporter] 
+packages/ui build: (!) Some chunks are larger than 500 kB after minification. Consider:
+packages/ui build: - Using dynamic import() to code-split the application
+packages/ui build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+packages/ui build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+packages/ui build: Done
+packages/browser build$ premove dist && pnpm build:node && pnpm build:client
+packages/browser build: $ rollup -c
+packages/browser build: 
+packages/browser build: ./src/node/index.ts → dist...
+packages/browser build: created dist in 499ms
+packages/browser build: 
+packages/browser build: ./src/client/tester/locators.ts, ./src/client/tester/expect-element.ts → dist...
+packages/browser build: created dist in 438ms
+packages/browser build: 
+packages/browser build: ./src/client/tester/context.ts → dist/context.js...
+packages/browser build: created dist/context.js in 40ms
+packages/browser build: 
+packages/browser build: ./src/client/client.ts → dist/client.js...
+packages/browser build: created dist/client.js in 35ms
+packages/browser build: 
+packages/browser build: ./src/client/tester/state.ts → dist/state.js...
+packages/browser build: created dist/state.js in 41ms
+packages/browser build: 
+packages/browser build: dist/.types/index.d.ts → dist...
+packages/browser build: created dist in 51ms
+packages/browser build: 
+packages/browser build: dist/.types-client/tester/locators.d.ts → dist...
+packages/browser build: (!) Unresolved dependencies
+packages/browser build: https://rollupjs.org/troubleshooting/#warning-treating-module-as-external-dependency
+packages/browser build: ivya/aria (imported by "dist/.types-client/utils.d.ts")
+packages/browser build: @rrweb/types (imported by "../../node_modules/.pnpm/rrweb-snapshot@2.1.1_patch_hash=b66b30796877352a5f887f3f4115c4e7265ddc11772af2223da4bd92293716f6/node_modules/rrweb-snapshot/dist/index.d.ts")
+packages/browser build: created dist in 115ms
+packages/browser build: 
+packages/browser build: ./src/vendor-types.ts → dist...
+packages/browser build: (!) Generated an empty chunk
+packages/browser build: "vendor-types"
+packages/browser build: created dist in 35ms
+packages/browser build: 
+packages/browser build: ./dist/.types/vendor-types.d.ts → dist...
+packages/browser build: created dist in 44ms
+packages/browser build: $ vite build src/client
+packages/browser build: vite v8.3.5 building client environment for production...
+packages/browser build: transforming...
+packages/browser build: ✓ 45 modules transformed.
+packages/browser build: rendering chunks...
+packages/browser build: computing gzip size...
+packages/browser build: dist/client/tester/tester.html                               0.48 kB │ gzip:  0.31 kB
+packages/browser build: dist/client/orchestrator.html                                0.96 kB │ gzip:  0.50 kB
+packages/browser build: dist/client/.vite/manifest.json                              1.30 kB │ gzip:  0.37 kB
+packages/browser build: dist/client/__vitest_browser__/defineProperty-DnAvpYen.js   12.94 kB │ gzip:  4.30 kB
+packages/browser build: dist/client/__vitest_browser__/orchestrator-BK75fP6p.js     17.49 kB │ gzip:  5.01 kB
+packages/browser build: dist/client/__vitest_browser__/tester-Bh0mOvms.js           88.13 kB │ gzip: 24.10 kB
+packages/browser build: dist/client/__vitest_browser__/rrweb-snapshot-QSzxfrsk.js  151.40 kB │ gzip: 36.51 kB
+packages/browser build: ✓ built in 94ms
+packages/browser build: Done
+packages/browser-playwright build$ premove dist && pnpm rollup -c
+packages/browser-playwright build: 
+packages/browser-playwright build: ./src/index.ts, ./src/locators.ts → dist...
+packages/browser-playwright build: created dist in 222ms
+packages/browser-playwright build: 
+packages/browser-playwright build: dist/.types/index.d.ts → dist...
+packages/browser-playwright build: created dist in 49ms
+packages/browser-playwright build: Done
+packages/vitest build$ premove dist && rollup -c
+packages/vitest build: 
+packages/vitest build: src/paths.ts, src/public/index.ts, src/node/cli.ts, src/public/config.ts, src/public/node.ts, src/public/browser.ts, src/integrations/spy.ts, src/public/runtime.ts, src/public/worker.ts, src/runtime/moduleRunner/moduleEvaluator.ts, src/runtime/nodejsWorkerLoader.ts, src/utils/traces.ts, src/utils/tasks.ts, src/runtime/workers/forks.ts, src/runtime/workers/threads.ts, src/runtime/workers/vmThreads.ts, src/runtime/workers/vmForks.ts, src/runtime/workers/watchdog.ts, src/runtime/runVmTests.ts → dist...
+packages/vitest build: created dist in 4.4s
+packages/vitest build: 
+packages/vitest build: src/public/config.ts → dist/config.cjs...
+packages/vitest build: created dist/config.cjs in 18ms
+packages/vitest build: 
+packages/vitest build: dist/.types/index.d.ts, dist/.types/node.d.ts, dist/.types/browser.d.ts, dist/.types/runtime.d.ts, dist/.types/config.d.ts, dist/.types/worker.d.ts, dist/.types/module-evaluator.d.ts → dist...
+packages/vitest build: (!) [plugin dts] Entry "browser.d.ts" still references private shared type exports with no public re-export: RuntimeCoverageModuleLoader, SerializedDiffOptions. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "config.d.ts" still references private shared type exports with no public re-export: FieldsWithDefaultValues. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "index.d.ts" still references private shared type exports with no public re-export: Awaitable, BirpcReturn, MaybeMocked, MaybeMockedDeep, MaybePartiallyMocked, MaybePartiallyMockedDeep, ModuleDefinitionDiagnostic, ModuleDefinitionDurationsDiagnostic, ModuleDefinitionLocation, RuntimeOptions, SourceModuleDiagnostic, SourceModuleLocations, SuiteHooks, TaskPopulated, TemporalTimelike, TestFailureReport, Traces, UntrackedModuleDefinitionDiagnostic, VitestRunnerImportSource, createChainable, createFileTask, fn, getCurrentTest, spyOn. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "module-evaluator.d.ts" still references private shared type exports with no public re-export: GetterTracker. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "node.d.ts" still references private shared type exports with no public re-export: Awaitable, CoverageMap. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "runtime.d.ts" still references private shared type exports with no public re-export: SnapshotEnvironmentOptions. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) [plugin dts] Entry "worker.d.ts" still references private shared type exports with no public re-export: Awaitable, BirpcOptions, Traces, WorkerSetupContext. rollup-plugin-dts will not invent new public exports for these types. Re-export them from a public entry to avoid downstream TS2742 errors.
+packages/vitest build: (!) Unresolved dependencies
+packages/vitest build: https://rollupjs.org/troubleshooting/#warning-treating-module-as-external-dependency
+packages/vitest build: node:path (imported by "../../node_modules/.pnpm/@vitest+istanbul-lib-report@2.2.0/node_modules/@vitest/istanbul-lib-report/dist/path.d.mts")
+packages/vitest build: created dist in 938ms
+packages/vitest build: Done
+packages/coverage-istanbul build$ premove dist && rollup -c
+packages/coverage-v8 build$ premove dist && rollup -c
+packages/web-worker build$ premove dist && rollup -c
+packages/coverage-v8 build: 
+packages/coverage-v8 build: src/index.ts, src/browser.ts, src/provider.ts → dist...
+packages/coverage-istanbul build: 
+packages/coverage-istanbul build: src/index.ts, src/browser.ts, src/provider.ts → dist...
+packages/web-worker build: 
+packages/web-worker build: src/index.ts, src/pure.ts → dist...
+packages/coverage-v8 build: created dist in 171ms
+packages/coverage-v8 build: 
+packages/coverage-v8 build: dist/.types/index.d.ts, dist/.types/browser.d.ts, dist/.types/provider.d.ts → dist...
+packages/coverage-istanbul build: created dist in 170ms
+packages/coverage-istanbul build: 
+packages/coverage-istanbul build: dist/.types/index.d.ts, dist/.types/browser.d.ts, dist/.types/provider.d.ts → dist...
+packages/coverage-v8 build: created dist in 40ms
+packages/coverage-v8 build: Done
+packages/web-worker build: created dist in 170ms
+packages/web-worker build: 
+packages/web-worker build: dist/.types/pure.d.ts → dist...
+packages/coverage-istanbul build: created dist in 42ms
+packages/coverage-istanbul build: Done
+packages/web-worker build: created dist in 24ms
+packages/web-worker build: Done

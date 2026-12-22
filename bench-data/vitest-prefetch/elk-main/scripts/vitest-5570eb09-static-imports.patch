@@ -1,0 +1,99 @@
+diff --git a/packages/vitest/src/node/cache/fsModuleCache.ts b/packages/vitest/src/node/cache/fsModuleCache.ts
+index 61220884e..7c04fdbb0 100644
+--- a/packages/vitest/src/node/cache/fsModuleCache.ts
++++ b/packages/vitest/src/node/cache/fsModuleCache.ts
+@@ -187,6 +187,7 @@ export class FileSystemModuleCache {
+       code,
+       sourceMap,
+       imports: meta.imports,
++      staticImports: meta.staticImports,
+       mappings: meta.mappings,
+       moduleType: meta.moduleType,
+       deps: meta.deps,
+@@ -212,6 +213,7 @@ export class FileSystemModuleCache {
+         imports,
+         mappings,
+         moduleType: fetchResult.moduleType,
++        staticImports: (fetchResult as any).staticImports,
+         deps: transformResult?.deps,
+         dynamicDeps: transformResult?.dynamicDeps,
+         staticMocks: transformResult?.__vitestStaticMocks,
+@@ -687,6 +689,7 @@ async function removeDirectory(directory: string): Promise<void> {
+ }
+ 
+ export interface CachedInlineModuleMeta {
++  staticImports?: string[]
+   id: string
+   file: string | null
+   code: string
+diff --git a/packages/vitest/src/node/environments/transformService.ts b/packages/vitest/src/node/environments/transformService.ts
+index d7025ed2c..87a671ced 100644
+--- a/packages/vitest/src/node/environments/transformService.ts
++++ b/packages/vitest/src/node/environments/transformService.ts
+@@ -359,6 +359,7 @@ export class ModuleTransformService {
+         tmp: moduleGraphModule.transformResult.__vitestTmp,
+         url: moduleGraphModule.url,
+         invalidate: false,
++        staticImports: moduleGraphModule.transformResult.__vitestStaticImports,
+         moduleType: await this.cachedModuleType(
+           moduleGraphModule.file,
+           moduleGraphModule.transformResult.code,
+@@ -409,6 +410,7 @@ export class ModuleTransformService {
+       __vitestModuleType: moduleType,
+       __vitestStaticMocks: cachedModule.staticMocks,
+       __vitestSourceMap: cachedModule.sourceMap ?? null,
++      __vitestStaticImports: cachedModule.staticImports,
+     }
+ 
+     // we populate the module graph to make the watch mode work because it relies on importers
+@@ -434,7 +436,8 @@ export class ModuleTransformService {
+       url: moduleGraphModule.url,
+       invalidate: false,
+       moduleType,
+-    }
++      staticImports: cachedModule.staticImports,
++    } as FetchCachedFileSystemResult
+   }
+ 
+   // the cached code imports the urls that Vite resolved when the module was
+@@ -499,6 +502,9 @@ export class ModuleTransformService {
+       )
+     }
+     const transformResult = moduleGraphModule.transformResult
++    if (transformResult && 'code' in result) {
++      transformResult.__vitestStaticImports = (result as any).staticImports
++    }
+     if (transformResult && moduleGraphModule.id) {
+       transformResult.__vitestStaticMocks ??=
+         getStaticMocks(environment, moduleGraphModule.id) ?? null
+@@ -674,7 +680,8 @@ function getCachedResult(
+     url: result.url,
+     invalidate: result.invalidate,
+     moduleType: result.moduleType,
+-  }
++    staticImports: (result as any).staticImports,
++  } as FetchCachedFileSystemResult
+ }
+ 
+ function parseSourceMap(map: string): Rollup.SourceMap {
+@@ -719,5 +726,6 @@ declare module 'vite' {
+     __vitestStaticMocks?: StaticMockCall[] | null
+     // the source map sent to workers; null when the module has none
+     __vitestSourceMap?: string | null
++    __vitestStaticImports?: string[]
+   }
+ }
+diff --git a/packages/vitest/src/node/pools/rpc.ts b/packages/vitest/src/node/pools/rpc.ts
+index 1a20afbf6..7bab4a906 100644
+--- a/packages/vitest/src/node/pools/rpc.ts
++++ b/packages/vitest/src/node/pools/rpc.ts
+@@ -162,7 +162,8 @@ export function createMethodsRPC(
+           url: node.url,
+           invalidate: false,
+           moduleType: transformResult.__vitestModuleType,
+-        }
++          staticImports: transformResult.__vitestStaticImports,
++        } as FetchCachedFileSystemResult
+         warm[node.url] = entry
+         if (node.id !== node.url) {
+           warm[node.id] = entry
