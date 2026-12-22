@@ -1,0 +1,149 @@
+[
+  {
+    "t": 85.103515,
+    "m": "rolldownRunnerOutDir",
+    "a": "[\"ssr\"]",
+    "ms": 1.2524619999999942,
+    "bytes": 24
+  },
+  {
+    "t": 86.192877,
+    "m": "onUnhandledError",
+    "a": "[{\"stack\":\"TypeError: Converting circular structure to JSON\\n    --> starting at object with constructor 'Object'\\n    --- property 'file' closes the circle\\n    at JSON.stri\",\"message\":\"Converting circular structure to ",
+    "ms": 1.2545120000000054,
+    "bytes": 0
+  },
+  {
+    "t": 87.3155,
+    "m": "rolldownRunnerEntry",
+    "a": "[\"ssr\",\"/home/user/w/nuxt/test/setup-env.ts\",\"n=1\"]",
+    "ms": 6.191884000000002,
+    "bytes": 3066
+  },
+  {
+    "t": 111.599634,
+    "m": "resolve",
+    "a": "[\"vitest\",\"/home/user/w/nuxt/test/setup-env.ts\",\"ssr\"]",
+    "ms": 4.960273000000001,
+    "bytes": 179
+  },
+  {
+    "t": 118.575116,
+    "m": "rolldownRunnerEntry",
+    "a": "[\"ssr\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"s=2409428808&g=0&e=bAg&n=2\"]",
+    "ms": 15.151772999999977,
+    "bytes": 15918
+  },
+  {
+    "t": 141.43742099999997,
+    "m": "resolve",
+    "a": "[\"#internal/nuxt/host\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 1.1704050000000166,
+    "bytes": 206
+  },
+  {
+    "t": 141.214563,
+    "m": "resolve",
+    "a": "[\"#nitro/virtual/runtime-config\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 1.966116999999997,
+    "bytes": 86
+  },
+  {
+    "t": 141.36423000000002,
+    "m": "resolve",
+    "a": "[\"#internal/nuxt/runtime-config-schema\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 1.8559339999999906,
+    "bytes": 100
+  },
+  {
+    "t": 166.495448,
+    "m": "rolldownRunnerPatch",
+    "a": "[\"ssr\",\"s=2409428808&g=0&l=bCA&e=bBg&n=3\"]",
+    "ms": 67.84832499999999,
+    "bytes": 1196349
+  },
+  {
+    "t": 292.306482,
+    "m": "resolveSnapshotPath",
+    "a": "[\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\"]",
+    "ms": 1.0644780000000083,
+    "bytes": 88
+  },
+  {
+    "t": 292.628629,
+    "m": "onUnhandledError",
+    "a": "[{\"stack\":\"TypeError: Converting circular structure to JSON\\n    --> starting at object with constructor 'Object'\\n    |     property 'tasks' -> object with constructor 'Arr\",\"message\":\"Converting circular structure to J",
+    "ms": 11.41122200000001,
+    "bytes": 0
+  },
+  {
+    "t": 293.819789,
+    "m": "onTaskUpdate",
+    "a": "[[[\"1841663030\",{\"state\":\"run\",\"startTime\":1797921440128},{}]],[[\"1841663030\",\"suite-prepare\",null]]]",
+    "ms": 10.236136999999985,
+    "bytes": 0
+  },
+  {
+    "t": 321.04644,
+    "m": "onUserConsoleLog",
+    "a": "[{\"type\":\"stderr\",\"content\":\"[NUXT_B9012] Nitro does not provide `#nitro/virtual/runtime-config` in the form Nuxt reads the runtime config from. This version of Nitro is not supported by th\",\"taskId\":\"1841663030_0_1\",\"ti",
+    "ms": 20.179303000000004,
+    "bytes": 0
+  },
+  {
+    "t": 364.212525,
+    "m": "onUserConsoleLog",
+    "a": "[{\"type\":\"stderr\",\"content\":\"[NUXT_B9012] Nitro does not provide `useRuntimeConfig` in the form Nuxt reads the runtime config from. This version of Nitro is not supported by this version of\",\"taskId\":\"1841663030_0_4\",\"ti",
+    "ms": 0.8271499999999605,
+    "bytes": 0
+  },
+  {
+    "t": 366.019971,
+    "m": "rolldownRunnerPatch",
+    "a": "[\"ssr\",\"s=2409428808&g=0&l=bEA&e=bzv__________Dw&n=4\"]",
+    "ms": 14.162660000000017,
+    "bytes": 111900
+  },
+  {
+    "t": 438.73356,
+    "m": "onTaskUpdate",
+    "a": "[[[\"1841663030_0\",{\"state\":\"pass\",\"startTime\":1797921440129,\"duration\":70.92644100000001},{}],[\"1841663030_0_0\",{\"state\":\"pass\",\"startTime\":1797921440129,\"retryCount\":0,\"attempts\":[{\"state\":\"pass\",\"duration\":21.431025000",
+    "ms": 1.7075179999999932,
+    "bytes": 0
+  },
+  {
+    "t": 438.552768,
+    "m": "rolldownRunnerPatch",
+    "a": "[\"ssr\",\"s=2409428808&g=0&l=bIA&e=b3v__________Dw&f=bAAAAAAAAAAAA8D8D&n=5\"]",
+    "ms": 8.518353999999988,
+    "bytes": 3189
+  },
+  {
+    "t": 448.093878,
+    "m": "resolve",
+    "a": "[\"#nitro/virtual/runtime-config\",\"/home/user/w/nuxt/packages/nitro-server/src/runtime/runtime-config.ts\",\"ssr\"]",
+    "ms": 1.1963460000000055,
+    "bytes": 86
+  },
+  {
+    "t": 449.396965,
+    "m": "resolve",
+    "a": "[\"#internal/nuxt/runtime-config-schema\",\"/home/user/w/nuxt/packages/nitro-server/src/runtime/runtime-config.ts\",\"ssr\"]",
+    "ms": 0.8789299999999685,
+    "bytes": 100
+  },
+  {
+    "t": 452.639233,
+    "m": "snapshotSaved",
+    "a": "[{\"filepath\":\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"added\":0,\"fileDeleted\":false,\"matched\":0,\"unchecked\":0,\"uncheckedKeys\":[],\"unmatched\":0,\"updated\":0}]",
+    "ms": 0.5829690000000483,
+    "bytes": 0
+  },
+  {
+    "t": 453.4796,
+    "m": "onTaskUpdate",
+    "a": "[[[\"1841663030_1_0\",{\"state\":\"pass\",\"startTime\":1797921440200,\"retryCount\":0,\"attempts\":[{\"state\":\"pass\",\"duration\":86.47103800000002,\"startTime\":1797921440200,\"retryIndex\":0,\"repeatIndex\":0}],\"repeatCount\":0,\"duration\":",
+    "ms": 0.6943150000000173,
+    "bytes": 0
+  }
+]

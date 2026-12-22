@@ -1,0 +1,53 @@
+median per-file diff 1.6415213333333394 median of medians 1.5542210000000054
+C tests 0-50: n 150 sum d 563 mean d 3.8 slower 104 sig+ 29 sig- 4
+C tests 50-200: n 72 sum d 1320 mean d 18.3 slower 45 sig+ 22 sig- 4
+C tests 200-1000: n 42 sum d 710 mean d 16.9 slower 29 sig+ 11 sig- 2
+C tests 1000-5000: n 26 sum d 195 mean d 7.5 slower 20 sig+ 10 sig- 0
+C tests 5000-1000000000.0: n 16 sum d -6723 mean d -420.2 slower 4 sig+ 1 sig- 1
+import() in test file 89 sum d 1481 mean 16.6 load d -20.3 sig+ 28
+none 217 sum d -5416 mean -25.0 load d -51.2 sig+ 45
+sum d of sig+ 5937.423992916667 sig- -2549.430360916665
+sig+ by t:
+packages/vite-server/test/ssr.test.ts                                       C 64 d +101 se 5 load -51 dyn 0 mock 0
+packages/nuxt/test/virtual.test.ts                                          C 68 d +68 se 4 load -85 dyn 0 mock 0
+packages/vite/test/replace.test.ts                                          C 103 d +161 se 12 load -7 dyn 0 mock 0
+packages/nuxt/test/component-names.test.ts                                  C 35 d +41 se 4 load -93 dyn 0 mock 0
+packages/nuxt/test/components-transform.test.ts                             C 44 d +54 se 5 load -85 dyn 2 mock 0
+packages/webpack/test/postcss.test.ts                                       C 84 d +69 se 7 load -41 dyn 1 mock 1
+packages/nuxt/test/prehydrate.test.ts                                       C 20 d +28 se 3 load -67 dyn 0 mock 0
+packages/nitro-server/test/legacy-storage.test.ts                           C 95 d +110 se 13 load -81 dyn 0 mock 0
+packages/webpack/test/server-externals.test.ts                              C 19 d +18 se 2 load -68 dyn 0 mock 0
+packages/nitro-server/test/scan-suffixes.test.ts                            C 140 d +87 se 10 load -92 dyn 0 mock 0
+packages/vite-server/test/dev.test.ts                                       C 144 d +140 se 18 load -61 dyn 0 mock 0
+packages/nitro-server/test/runtime-config.test.ts                           C 86 d +119 se 15 load -54 dyn 2 mock 3
+packages/vite-server/test/runtime-config.test.ts                            C 14 d +18 se 2 load -31 dyn 0 mock 0
+packages/vite/test/resolve-deep-imports.test.ts                             C 23 d +27 se 4 load -53 dyn 4 mock 1
+packages/kit/test/components.test.ts                                        C 40 d +25 se 3 load -8 dyn 0 mock 0
+packages/rsbuild/test/preprocessors.test.ts                                 C 52 d +52 se 7 load -56 dyn 1 mock 1
+packages/nitro-server/test/dev-errors-plugin.test.ts                        C 26 d +75 se 10 load +8 dyn 2 mock 3
+packages/nuxt/test/update-runtime-config.test.ts                            C 1091 d +305 se 44 load -139 dyn 0 mock 0
+packages/nuxt/test/diagnostics-catalog.test.ts                              C 44 d +27 se 4 load -136 dyn 0 mock 0
+packages/nuxt/test/island-transform.test.ts                                 C 56 d +33 se 5 load -85 dyn 0 mock 0
+packages/nuxt/test/extract-async-data-handlers.test.ts                      C 61 d +33 se 5 load -57 dyn 15 mock 0
+packages/nitro-server/test/ssr-reuse.test.ts                                C 34 d +29 se 5 load -98 dyn 0 mock 0
+packages/vite/test/resolved-externals.test.ts                               C 78 d +34 se 6 load -42 dyn 0 mock 0
+packages/nuxt/test/render-list.test.ts                                      C 41 d +22 se 4 load -79 dyn 0 mock 0
+packages/nuxt/test/keyed-functions.test.ts                                  C 91 d +26 se 5 load -77 dyn 1 mock 0
+packages/nitro-server/test/route-rules-encoded-slash.test.ts                C 43 d +35 se 7 load +5 dyn 1 mock 1
+packages/vite/test/optimize-deps.test.ts                                    C 1214 d +203 se 41 load -59 dyn 0 mock 0
+packages/nuxt/test/tree-shake.test.ts                                       C 69 d +28 se 6 load -115 dyn 0 mock 0
+packages/nuxt/test/builder-load.test.ts                                     C 118 d +74 se 16 load -92 dyn 0 mock 0
+packages/nuxt/test/app-context.test.ts                                      C 9 d +8 se 2 load +12 dyn 3 mock 0
+faster:
+packages/nuxt/test/tracing-channel.test.ts                                  C 95 d -67 se 4 load +32 dyn 3 mock 1
+packages/kit/test/async-nuxt-storage.test.ts                                C 77 d -43 se 4 load -43 dyn 9 mock 0
+packages/nitro-server/test/error-channel-handler.test.ts                    C 36 d -21 se 2 load +76 dyn 1 mock 1
+packages/nuxt/test/builder.test.ts                                          C 42500 d -2267 se 268 load -1760 dyn 0 mock 0
+packages/vite/test/optimize-deps-hint.test.ts                               C 50 d -18 se 3 load -12 dyn 1 mock 1
+packages/nuxt/test/utils.test.ts                                            C 33 d -13 se 3 load -23 dyn 0 mock 0
+packages/vite/test/logger.test.ts                                           C 12 d -4 se 2 load +71 dyn 1 mock 1
+packages/nitro-server/test/compat.test.ts                                   C 725 d -50 se 19 load -136 dyn 9 mock 2
+packages/rsbuild/test/build-report.test.ts                                  C 544 d -58 se 23 load -156 dyn 0 mock 0
+packages/nitro-server/test/base-url.test.ts                                 C 13 d -2 se 1 load -0 dyn 0 mock 0
+packages/nuxt/test/prefetch-scheduler.test.ts                               C 117 d -6 se 3 load +2 dyn 0 mock 0
+packages/nuxt/test/navigate-to-server.test.ts                               C 39 d -4 se 2 load -35 dyn 1 mock 1

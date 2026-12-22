@@ -1,0 +1,807 @@
+[
+  {
+    "t": 89.361745,
+    "m": "onUnhandledError",
+    "a": "[{\"stack\":\"TypeError: Converting circular structure to JSON\\n    --> starting at object with constructor 'Object'\\n    --- property 'file' closes the circle\\n    at JSON.stri\",\"message\":\"Converting circular structure to ",
+    "ms": 0.8860080000000039,
+    "bytes": 0
+  },
+  {
+    "t": 88.290429,
+    "m": "resolve",
+    "a": "[\"/home/user/w/nuxt/test/setup-env.ts\",null,\"ssr\"]",
+    "ms": 4.336138999999989,
+    "bytes": 116
+  },
+  {
+    "t": 93.728189,
+    "m": "fetch",
+    "a": "[\"/test/setup-env.ts\",null,\"ssr\",{\"cached\":false},null]",
+    "ms": 9.92667200000001,
+    "bytes": 228
+  },
+  {
+    "t": 107.02313699999999,
+    "m": "fetchWarmModules",
+    "a": "[\"ssr\",[\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\"]]",
+    "ms": 0.8233879999999942,
+    "bytes": 520
+  },
+  {
+    "t": 107.942173,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/consola@3.4.2/node_modules/consola/dist/index.mjs\",\"/home/user/w/nuxt/test/setup-env.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.49486400000000685,
+    "bytes": 120
+  },
+  {
+    "t": 126.324038,
+    "m": "resolve",
+    "a": "[\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",null,\"ssr\"]",
+    "ms": 2.3925279999999987,
+    "bytes": 212
+  },
+  {
+    "t": 128.872377,
+    "m": "fetch",
+    "a": "[\"/packages/nitro-server/test/runtime-config.test.ts\",null,\"ssr\",{\"cached\":false},null]",
+    "ms": 20.54961,
+    "bytes": 324
+  },
+  {
+    "t": 152.519379,
+    "m": "resolve",
+    "a": "[\"#nitro/virtual/runtime-config\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 1.964981000000023,
+    "bytes": 4
+  },
+  {
+    "t": 152.701505,
+    "m": "resolve",
+    "a": "[\"#internal/nuxt/runtime-config-schema\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 1.8427780000000098,
+    "bytes": 4
+  },
+  {
+    "t": 152.757468,
+    "m": "resolve",
+    "a": "[\"#internal/nuxt/host\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\"]",
+    "ms": 2.0185490000000073,
+    "bytes": 206
+  },
+  {
+    "t": 155.262484,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/pathe@2.0.3/node_modules/pathe/dist/index.mjs\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.6942939999999851,
+    "bytes": 116
+  },
+  {
+    "t": 158.278828,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/exsolve@1.2.0/node_modules/exsolve/dist/index.mjs\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.6783479999999997,
+    "bytes": 120
+  },
+  {
+    "t": 162.417961,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/rolldown@1.3.3/node_modules/rolldown/dist/index.mjs\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.640357999999992,
+    "bytes": 122
+  },
+  {
+    "t": 188.104729,
+    "m": "fetch",
+    "a": "[\"/packages/nitro-server/src/runtime-config.ts\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 9.95652100000001,
+    "bytes": 306
+  },
+  {
+    "t": 199.068539,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/index.ts\",\"/home/user/w/nuxt/packages/nitro-server/src/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 10.644342000000023,
+    "bytes": 252
+  },
+  {
+    "t": 210.93511,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/constants.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.043537999999984,
+    "bytes": 264
+  },
+  {
+    "t": 215.55231,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/module/define.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.374316999999991,
+    "bytes": 276
+  },
+  {
+    "t": 223.639473,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/defu@6.1.7/node_modules/defu/dist/defu.mjs\",\"/home/user/w/nuxt/packages/kit/src/module/define.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.7932610000000011,
+    "bytes": 113
+  },
+  {
+    "t": 225.386584,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/untyped@2.0.0/node_modules/untyped/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/module/define.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.634286000000003,
+    "bytes": 120
+  },
+  {
+    "t": 229.014955,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/context.ts\",\"/home/user/w/nuxt/packages/kit/src/module/define.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.351117999999985,
+    "bytes": 258
+  },
+  {
+    "t": 235.262093,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/unctx@3.0.1_magic-string@1.4.5_oxc-parser@0.159.0_rolldown@1.3.3_unplugin@3.7.0_@rsbuil_8e6222e310159c5a49d98c10d27979d2/node_modules/unctx/\",\"/home/user/w/nuxt/packages/kit/src/context.ts\",\"ssr\",{\"",
+    "ms": 0.5758089999999925,
+    "bytes": 225
+  },
+  {
+    "t": 236.69569,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/kit-api.ts\",\"/home/user/w/nuxt/packages/kit/src/context.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.929562999999973,
+    "bytes": 294
+  },
+  {
+    "t": 244.301855,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/nostics@1.4.0/node_modules/nostics/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/kit-api.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.3882639999999924,
+    "bytes": 120
+  },
+  {
+    "t": 245.29704399999997,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/_shared.ts\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/kit-api.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.015363000000036,
+    "bytes": 294
+  },
+  {
+    "t": 253.129543,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/nostics@1.4.0/node_modules/nostics/dist/formatters/ansi.mjs\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/_shared.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.4219059999999786,
+    "bytes": 130
+  },
+  {
+    "t": 254.161274,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/consola@3.4.2/node_modules/consola/dist/utils.mjs\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/_shared.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.5396499999999946,
+    "bytes": 120
+  },
+  {
+    "t": 255.65693900000002,
+    "m": "fetch",
+    "a": "[\"/packages/kit/package.json\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/_shared.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.081666999999982,
+    "bytes": 252
+  },
+  {
+    "t": 261.496169,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/logger.ts\",\"/home/user/w/nuxt/packages/kit/src/diagnostics/_shared.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.057502999999997,
+    "bytes": 255
+  },
+  {
+    "t": 266.708217,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/compatibility.ts\",\"/home/user/w/nuxt/packages/kit/src/module/define.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 12.609409000000028,
+    "bytes": 276
+  },
+  {
+    "t": 281.108027,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/verkit@0.5.0/node_modules/verkit/dist/index.js\",\"/home/user/w/nuxt/packages/kit/src/compatibility.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 1.104344000000026,
+    "bytes": 117
+  },
+  {
+    "t": 288.667352,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/package-json.ts\",\"/home/user/w/nuxt/packages/kit/src/compatibility.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 8.865762000000018,
+    "bytes": 300
+  },
+  {
+    "t": 298.733185,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/esm.ts\",\"/home/user/w/nuxt/packages/kit/src/compatibility.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 8.270399999999995,
+    "bytes": 273
+  },
+  {
+    "t": 307.863358,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/interop.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/esm.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.280387000000019,
+    "bytes": 285
+  },
+  {
+    "t": 312.640967,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/trace.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/esm.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.545537000000024,
+    "bytes": 279
+  },
+  {
+    "t": 317.804676,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/errx@0.2.2/node_modules/errx/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/trace.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.5460290000000327,
+    "bytes": 114
+  },
+  {
+    "t": 319.240046,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/resolve.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/esm.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 8.872360000000015,
+    "bytes": 258
+  },
+  {
+    "t": 328.900742,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/tinyglobby@0.2.17/node_modules/tinyglobby/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/resolve.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.5110860000000343,
+    "bytes": 127
+  },
+  {
+    "t": 336.131864,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/pathe@2.0.3/node_modules/pathe/dist/utils.mjs\",\"/home/user/w/nuxt/packages/kit/src/resolve.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.447133000000008,
+    "bytes": 116
+  },
+  {
+    "t": 337.337794,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/node-module.ts\",\"/home/user/w/nuxt/packages/kit/src/resolve.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 8.44787500000001,
+    "bytes": 297
+  },
+  {
+    "t": 346.46551,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/ignore.ts\",\"/home/user/w/nuxt/packages/kit/src/resolve.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.7271709999999985,
+    "bytes": 255
+  },
+  {
+    "t": 353.908956,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/ignore@7.0.17/node_modules/ignore/index.js\",\"/home/user/w/nuxt/packages/kit/src/ignore.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 2.6180140000000165,
+    "bytes": 113
+  },
+  {
+    "t": 358.993138,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/layers.ts\",\"/home/user/w/nuxt/packages/kit/src/ignore.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.127444000000025,
+    "bytes": 255
+  },
+  {
+    "t": 364.617108,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/utils.ts\",\"/home/user/w/nuxt/packages/kit/src/resolve.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 3.596695000000011,
+    "bytes": 252
+  },
+  {
+    "t": 368.793921,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/module/install.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 24.092747999999972,
+    "bytes": 279
+  },
+  {
+    "t": 394.394116,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/rc9@3.1.0/node_modules/rc9/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/module/install.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.45730099999997265,
+    "bytes": 112
+  },
+  {
+    "t": 396.732378,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/paths.ts\",\"/home/user/w/nuxt/packages/kit/src/module/install.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.459202000000005,
+    "bytes": 279
+  },
+  {
+    "t": 401.908611,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/dependency.ts\",\"/home/user/w/nuxt/packages/kit/src/module/install.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.7279120000000034,
+    "bytes": 267
+  },
+  {
+    "t": 410.65684699999997,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/tinyexec@1.4.0/node_modules/tinyexec/dist/main.mjs\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 1.1992760000000544,
+    "bytes": 121
+  },
+  {
+    "t": 414.080596,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/package-manager-detector@1.9.0/node_modules/package-manager-detector/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.7049139999999738,
+    "bytes": 154
+  },
+  {
+    "t": 417.035183,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/std-env@4.3.0/node_modules/std-env/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.4815529999999626,
+    "bytes": 120
+  },
+  {
+    "t": 418.723863,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/terminal.ts\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.829772999999989,
+    "bytes": 261
+  },
+  {
+    "t": 425.025207,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/terminal-host.ts\",\"/home/user/w/nuxt/packages/kit/src/terminal.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.239440999999999,
+    "bytes": 303
+  },
+  {
+    "t": 429.770283,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/build.ts\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.757432999999992,
+    "bytes": 288
+  },
+  {
+    "t": 437.394362,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/config.ts\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.310387999999989,
+    "bytes": 291
+  },
+  {
+    "t": 445.58495,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/node-support.ts\",\"/home/user/w/nuxt/packages/kit/src/dependency.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 9.760424999999998,
+    "bytes": 300
+  },
+  {
+    "t": 455.989949,
+    "m": "fetch",
+    "a": "[\"/packages/nuxt/package.json\",\"/home/user/w/nuxt/packages/kit/src/internal/node-support.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.449414999999988,
+    "bytes": 255
+  },
+  {
+    "t": 461.169506,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/jiti.ts\",\"/home/user/w/nuxt/packages/kit/src/module/install.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 12.614576,
+    "bytes": 276
+  },
+  {
+    "t": 474.796157,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/module/compatibility.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.978943000000015,
+    "bytes": 297
+  },
+  {
+    "t": 481.985879,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/loader/config.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 20.47984500000001,
+    "bytes": 276
+  },
+  {
+    "t": 503.632284,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/c12@4.0.0-rc.4_dotenv@18.0.10_giget@3.3.1_jiti@2.7.0_magicast@0.5.5/node_modules/c12/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/loader/config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.6627599999999347,
+    "bytes": 170
+  },
+  {
+    "t": 507.016665,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/microdiff@1.6.0/node_modules/microdiff/dist/index.js\",\"/home/user/w/nuxt/packages/kit/src/loader/config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.7099990000000389,
+    "bytes": 123
+  },
+  {
+    "t": 508.53870900000004,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/runtime-config.ts\",\"/home/user/w/nuxt/packages/kit/src/loader/config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 16.399418999999966,
+    "bytes": 306
+  },
+  {
+    "t": 526.537288,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/destr@2.0.5/node_modules/destr/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.6419349999999895,
+    "bytes": 116
+  },
+  {
+    "t": 527.588086,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/klona@2.0.6/node_modules/klona/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.3119619999999941,
+    "bytes": 116
+  },
+  {
+    "t": 528.442662,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/scule@1.3.0/node_modules/scule/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.46160699999995813,
+    "bytes": 116
+  },
+  {
+    "t": 529.135314,
+    "m": "fetch",
+    "a": "[\"/packages/nuxt/src/runtime/server/runtime-config/schema.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.4479370000000245,
+    "bytes": 348
+  },
+  {
+    "t": 537.392259,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/loader/schema.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.179656000000023,
+    "bytes": 276
+  },
+  {
+    "t": 542.065543,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/loader/nuxt.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.853578999999968,
+    "bytes": 270
+  },
+  {
+    "t": 550.589313,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/head.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.916098000000034,
+    "bytes": 249
+  },
+  {
+    "t": 558.098457,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/imports.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.26465399999995,
+    "bytes": 258
+  },
+  {
+    "t": 563.847065,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/app-config.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.076026999999954,
+    "bytes": 267
+  },
+  {
+    "t": 568.3906929999999,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/runtime-config.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.503758000000062,
+    "bytes": 279
+  },
+  {
+    "t": 574.353278,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/nitro.ts\",\"/home/user/w/nuxt/packages/kit/src/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.950191999999902,
+    "bytes": 252
+  },
+  {
+    "t": 582.0693679999999,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/build.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.505365000000097,
+    "bytes": 252
+  },
+  {
+    "t": 589.367062,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/components.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 9.663317000000006,
+    "bytes": 267
+  },
+  {
+    "t": 600.859135,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/components.ts\",\"/home/user/w/nuxt/packages/kit/src/components.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.78937899999994,
+    "bytes": 303
+  },
+  {
+    "t": 608.727923,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/exports.ts\",\"/home/user/w/nuxt/packages/kit/src/components.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.8012619999999515,
+    "bytes": 285
+  },
+  {
+    "t": 616.158176,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/layout.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.882410999999934,
+    "bytes": 255
+  },
+  {
+    "t": 624.679826,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/pages.ts\",\"/home/user/w/nuxt/packages/kit/src/layout.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 8.544382999999925,
+    "bytes": 288
+  },
+  {
+    "t": 634.419138,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/template.ts\",\"/home/user/w/nuxt/packages/kit/src/layout.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 18.94195400000001,
+    "bytes": 261
+  },
+  {
+    "t": 655.30758,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/types.ts\",\"/home/user/w/nuxt/packages/kit/src/template.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.6936150000000225,
+    "bytes": 252
+  },
+  {
+    "t": 663.909356,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/pages.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.958768999999961,
+    "bytes": 252
+  },
+  {
+    "t": 669.455592,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/plugin.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.451671999999917,
+    "bytes": 255
+  },
+  {
+    "t": 675.716759,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/plugins.ts\",\"/home/user/w/nuxt/packages/kit/src/plugin.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 18.05705999999998,
+    "bytes": 294
+  },
+  {
+    "t": 694.673427,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/watch.ts\",\"/home/user/w/nuxt/packages/kit/src/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.764671000000021,
+    "bytes": 252
+  },
+  {
+    "t": 701.103163,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/index.ts\",\"/home/user/w/nuxt/packages/nitro-server/src/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 7.878377999999998,
+    "bytes": 279
+  },
+  {
+    "t": 709.954863,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/head.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.144153999999958,
+    "bytes": 285
+  },
+  {
+    "t": 714.714196,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/diagnostics/bundler.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.655431000000021,
+    "bytes": 294
+  },
+  {
+    "t": 721.632267,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/pending-templates.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.401691000000028,
+    "bytes": 315
+  },
+  {
+    "t": 729.08792,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/postcss.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.238030999999978,
+    "bytes": 285
+  },
+  {
+    "t": 736.084719,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/subpath-imports.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 3.966282000000092,
+    "bytes": 309
+  },
+  {
+    "t": 740.522377,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/vue-packages.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.8823979999999665,
+    "bytes": 300
+  },
+  {
+    "t": 746.017167,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/decorators.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.53226200000006,
+    "bytes": 294
+  },
+  {
+    "t": 751.191342,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/route-path.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.791044000000056,
+    "bytes": 294
+  },
+  {
+    "t": 758.659797,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/route-rules.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 11.535523000000012,
+    "bytes": 297
+  },
+  {
+    "t": 771.322141,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/rou3@1.0.0/node_modules/rou3/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/route-rules.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.5311599999999999,
+    "bytes": 114
+  },
+  {
+    "t": 775.248761,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/rou3@1.0.0/node_modules/rou3/dist/compiler.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/route-rules.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.5351500000000442,
+    "bytes": 117
+  },
+  {
+    "t": 776.968684,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/url-pattern.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.8691219999999475,
+    "bytes": 297
+  },
+  {
+    "t": 782.227561,
+    "m": "fetch",
+    "a": "[\"/node_modules/.pnpm/unrouting@0.3.3/node_modules/unrouting/dist/index.mjs\",\"/home/user/w/nuxt/packages/kit/src/internal/url-pattern.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 0.3352589999999509,
+    "bytes": 124
+  },
+  {
+    "t": 787.028456,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/server-build.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.603748999999993,
+    "bytes": 300
+  },
+  {
+    "t": 793.244587,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/allowed-hosts.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 3.5083809999999858,
+    "bytes": 303
+  },
+  {
+    "t": 797.248903,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/build-report.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 5.477382999999918,
+    "bytes": 300
+  },
+  {
+    "t": 803.286825,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/client-build-state.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.795860999999945,
+    "bytes": 318
+  },
+  {
+    "t": 810.671832,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/renderer.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.230686999999989,
+    "bytes": 288
+  },
+  {
+    "t": 817.548674,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/spa-loading-template.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/index.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 4.320802999999955,
+    "bytes": 324
+  },
+  {
+    "t": 822.281657,
+    "m": "fetch",
+    "a": "[\"/packages/kit/src/internal/templates/spa-loading-icon.ts\",\"/home/user/w/nuxt/packages/kit/src/internal/spa-loading-template.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 2.9897640000000365,
+    "bytes": 342
+  },
+  {
+    "t": 825.730842,
+    "m": "fetch",
+    "a": "[\"/packages/nitro-server/src/diagnostics.ts\",\"/home/user/w/nuxt/packages/nitro-server/src/runtime-config.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 12.51733999999999,
+    "bytes": 297
+  },
+  {
+    "t": 842.178015,
+    "m": "resolveSnapshotPath",
+    "a": "[\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\"]",
+    "ms": 1.0037550000000692,
+    "bytes": 88
+  },
+  {
+    "t": 842.569398,
+    "m": "onUnhandledError",
+    "a": "[{\"stack\":\"TypeError: Converting circular structure to JSON\\n    --> starting at object with constructor 'Object'\\n    |     property 'tasks' -> object with constructor 'Arr\",\"message\":\"Converting circular structure to J",
+    "ms": 0.6367219999999634,
+    "bytes": 0
+  },
+  {
+    "t": 843.862375,
+    "m": "onTaskUpdate",
+    "a": "[[[\"1841663030\",{\"state\":\"run\",\"startTime\":1797921425152},{}]],[[\"1841663030\",\"suite-prepare\",null]]]",
+    "ms": 9.757427000000007,
+    "bytes": 0
+  },
+  {
+    "t": 870.231373,
+    "m": "onUserConsoleLog",
+    "a": "[{\"type\":\"stderr\",\"content\":\"[NUXT_B9012] Nitro does not provide `#nitro/virtual/runtime-config` in the form Nuxt reads the runtime config from. This version of Nitro is not supported by th\",\"taskId\":\"1841663030_0_1\",\"ti",
+    "ms": 2.742385000000013,
+    "bytes": 0
+  },
+  {
+    "t": 890.513271,
+    "m": "onUserConsoleLog",
+    "a": "[{\"type\":\"stderr\",\"content\":\"[NUXT_B9012] Nitro does not provide `useRuntimeConfig` in the form Nuxt reads the runtime config from. This version of Nitro is not supported by this version of\",\"taskId\":\"1841663030_0_4\",\"ti",
+    "ms": 0.9684419999999818,
+    "bytes": 0
+  },
+  {
+    "t": 893.91721,
+    "m": "fetch",
+    "a": "[\"/packages/nitro-server/src/runtime/runtime-config.ts\",\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"ssr\",{\"cached\":false},null]",
+    "ms": 6.627558000000022,
+    "bytes": 330
+  },
+  {
+    "t": 903.658854,
+    "m": "snapshotSaved",
+    "a": "[{\"filepath\":\"/home/user/w/nuxt/packages/nitro-server/test/runtime-config.test.ts\",\"added\":0,\"fileDeleted\":false,\"matched\":0,\"unchecked\":0,\"uncheckedKeys\":[],\"unmatched\":0,\"updated\":0}]",
+    "ms": 0.589478999999983,
+    "bytes": 0
+  },
+  {
+    "t": 904.499458,
+    "m": "onTaskUpdate",
+    "a": "[[[\"1841663030_0\",{\"state\":\"pass\",\"startTime\":1797921425153,\"duration\":47.37570399999993},{}],[\"1841663030_0_0\",{\"state\":\"pass\",\"startTime\":1797921425153,\"retryCount\":0,\"attempts\":[{\"state\":\"pass\",\"duration\":20.334838999",
+    "ms": 2.2724739999999883,
+    "bytes": 0
+  }
+]

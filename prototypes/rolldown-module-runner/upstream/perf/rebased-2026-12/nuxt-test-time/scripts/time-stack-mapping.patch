@@ -1,0 +1,15 @@
+--- /tmp/claude-0/s/967638480997/scratchpad/prof/module-runner.orig.js	2026-12-22 06:37:44.172332704 +0000
++++ /tmp/claude-0/s/967638480997/scratchpad/prof/patched/module-runner.timed.js	2026-12-22 06:41:38.779252195 +0000
+@@ -1353,6 +1353,12 @@
+ 	} : null;
+ }
+ function mapSourcePosition(position) {
++	const T = globalThis.__SM_TIMES;
++	if (!T || T.in) return mapSourcePosition0(position);
++	T.in = true; const t = performance.now();
++	try { return mapSourcePosition0(position); } finally { T.in = false; const d = performance.now() - t; T.n++; T.ms += d; if (d > 0.5) T.big.push([Math.round(performance.timeOrigin + t), +d.toFixed(2), String(position.source).slice(-60)]); }
++}
++function mapSourcePosition0(position) {
+ 	if (!position.source) return position;
+ 	let sourceMap = getRunnerSourceMap(position);
+ 	if (sourceMap ||= sourceMapCache[position.source], !sourceMap) {
