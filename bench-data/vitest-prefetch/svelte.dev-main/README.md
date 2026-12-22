@@ -43,7 +43,7 @@ Same rounds with the snapshot returned empty on every side (scripts/nowarm.mjs).
 | State | Wall s, A / A2 / B | B−A wall | Load ms/file, A / A2 / B | B−A load | Wall rounds beyond A/A | Load rounds beyond A/A |
 | --- | --- | --- | --- | --- | --- | --- |
 | cold | 5.84 / 5.97 / 5.80 | −0.04 s (−0.7%) | 552 / 550 / 509 | −44 (−7.9%) | 0 / 0 (spread 0.76 s) | 3 / 0 (spread 37 ms) |
-| warm | 4.34 / 4.39 / 4.19 | −0.15 s (−3.5%) | 312 / 295 / 273 | −39 (−12.5%) | 3 / 2 (spread 0.22 s) | 2 / 0 (spread 49 ms) |
+| warm | 4.34 / 4.39 / 4.19 | −0.15 s (−3.5%) | 312 / 295 / 273 | −39 (−12.5%) | 2 / 1 (spread 0.22 s) | 2 / 0 (spread 49 ms) |
 
 Without the snapshot the prefetch moves waiting around (import −172 / −185 ms per file, fetch wait +129 / +146 ms) and saves about 40 ms of load per file, with no wall-time gain established. So `fetchWarmModules` removes what little is left, but it is not the only reason the large 4.1 gain is gone: the gain stays small without it. Prewarm, which transforms the graph on the server while the worker starts, is the likely other reason; it was not turned off to test that.
 
