@@ -1,7 +1,7 @@
-From 59b264d48023ef75219091528aec88e0724c1ab7 Mon Sep 17 00:00:00 2001
+From e5d3827198ca8475d6d4e0bbca447754bcab912a Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 11:21:32 +0000
-Subject: [PATCH 01/11] feat(dev): add an experimental module runner for server
+Subject: [PATCH] feat(dev): add an experimental module runner for server
  runtimes
 
 A test runner or SSR server that loads modules through the dev engine
@@ -39,7 +39,7 @@ set. The pull route of pages still never reads a path.
  .../binding_experimental_options.rs           |   8 +-
  .../src/inner_bundler_options/cache_hash.rs   |   3 +-
  .../types/dev_mode_options.rs                 |   4 +
- crates/rolldown_dev/src/dev_engine.rs         |  92 +++++-
+ crates/rolldown_dev/src/dev_engine.rs         |  93 +++++-
  .../src/runtime/module-runner.js              | 300 ++++++++++++++++++
  crates/rolldown_testing/_config.schema.json   |   7 +
  internal-docs/lazy-compilation/design.md      |   4 +-
@@ -53,13 +53,13 @@ set. The pull route of pages still never reads a path.
  .../rolldown/src/options/input-options.ts     |   8 +
  packages/rolldown/src/utils/validator.ts      |   1 +
  .../tests/dev/dev-module-runner.test.ts       | 242 ++++++++++++++
- 22 files changed, 943 insertions(+), 14 deletions(-)
+ 22 files changed, 944 insertions(+), 14 deletions(-)
  create mode 100644 crates/rolldown_plugin_hmr/src/runtime/module-runner.js
  create mode 100644 internal-docs/module-runner/design.md
  create mode 100644 packages/rolldown/tests/dev/dev-module-runner.test.ts
 
 diff --git a/crates/rolldown/src/bundler/impl_bundler_hmr.rs b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
-index 61e67086..57cc9ab7 100644
+index 61e67086b..57cc9ab7c 100644
 --- a/crates/rolldown/src/bundler/impl_bundler_hmr.rs
 +++ b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
 @@ -142,6 +142,16 @@ impl Bundler {
@@ -80,7 +80,7 @@ index 61e67086..57cc9ab7 100644
    pub fn set_hmr_epoch(&mut self, epoch: u32) {
      *self.bundle_factory.hmr_session.lock() = HmrSession::new(epoch);
 diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
-index 7a435309..164e586d 100644
+index 7a4353090..164e586d6 100644
 --- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
 +++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
 @@ -35,6 +35,9 @@ pub struct HmrAstFinalizer<'me, 'ast> {
@@ -238,7 +238,7 @@ index 7a435309..164e586d 100644
          self,
        ),
 diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
-index 19ad4ffc..a160498c 100644
+index 19ad4ffc3..a160498c7 100644
 --- a/crates/rolldown/src/hmr/hmr_stage.rs
 +++ b/crates/rolldown/src/hmr/hmr_stage.rs
 @@ -1096,6 +1096,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
@@ -255,7 +255,7 @@ index 19ad4ffc..a160498c 100644
  
        traverse_mut(&mut finalizer, fields.allocator, fields.program, scoping, ());
 diff --git a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
-index 3c8d628b..7de26a45 100644
+index 3c8d628be..7de26a453 100644
 --- a/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
 +++ b/crates/rolldown/src/hmr/impl_traverse_for_hmr_ast_finalizer.rs
 @@ -88,7 +88,7 @@ impl<'ast> Traverse<'ast, ()> for HmrAstFinalizer<'_, 'ast> {
@@ -294,7 +294,7 @@ index 3c8d628b..7de26a45 100644
  
    fn exit_identifier_reference(
 diff --git a/crates/rolldown_binding/src/binding_dev_engine.rs b/crates/rolldown_binding/src/binding_dev_engine.rs
-index bbe407e6..e50c52bd 100644
+index bbe407e6a..e50c52bdf 100644
 --- a/crates/rolldown_binding/src/binding_dev_engine.rs
 +++ b/crates/rolldown_binding/src/binding_dev_engine.rs
 @@ -246,6 +246,39 @@ impl BindingDevEngine {
@@ -358,7 +358,7 @@ index bbe407e6..e50c52bd 100644
  pub struct BindingBundleState {
    pub last_build_errored: bool,
 diff --git a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
-index eeed4a8b..f22eeb2a 100644
+index eeed4a8b0..f22eeb2ac 100644
 --- a/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
 +++ b/crates/rolldown_binding/src/options/binding_input_options/binding_experimental_options.rs
 @@ -126,11 +126,17 @@ pub struct BindingExperimentalDevModeOptions {
@@ -381,7 +381,7 @@ index eeed4a8b..f22eeb2a 100644
  }
  
 diff --git a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
-index ed8ebdd5..20fe7271 100644
+index ed8ebdd52..20fe72712 100644
 --- a/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
 +++ b/crates/rolldown_common/src/inner_bundler_options/cache_hash.rs
 @@ -1024,10 +1024,11 @@ impl CacheHash for AssumeCacheableHooks {
@@ -398,7 +398,7 @@ index ed8ebdd5..20fe7271 100644
  }
  
 diff --git a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
-index 6e40e472..92458720 100644
+index 6e40e472f..924587200 100644
 --- a/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
 +++ b/crates/rolldown_common/src/inner_bundler_options/types/dev_mode_options.rs
 @@ -16,4 +16,8 @@ pub struct DevModeOptions {
@@ -411,10 +411,18 @@ index 6e40e472..92458720 100644
 +  pub module_runner: Option<bool>,
  }
 diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
-index db811dce..33523642 100644
+index 605bd8d64..9cf69d6ac 100644
 --- a/crates/rolldown_dev/src/dev_engine.rs
 +++ b/crates/rolldown_dev/src/dev_engine.rs
-@@ -323,16 +323,74 @@ impl DevEngine {
+@@ -1,6 +1,7 @@
+ use std::sync::{Arc, Mutex as StdMutex, atomic::Ordering};
+ 
+ use anyhow::Context;
++use arcstr::ArcStr;
+ use async_lock::Mutex;
+ use futures::channel::mpsc::unbounded;
+ use futures::{FutureExt, future::Shared};
+@@ -324,16 +325,74 @@ impl DevEngine {
    /// update.
    /// See internal-docs/lazy-compilation/design.md ("Repeat Visits").
    pub async fn render_patch(&self, query: &str) -> BuildResult<HmrPullResponse<HmrPatch>> {
@@ -491,7 +499,7 @@ index db811dce..33523642 100644
      // The graph holds an edit that no stamp records, so a payload could mix it with modules
      // that the client already ran. Reload instead, and start the task that reloads every
      // client onto a full build. This does not loop: Vite sends the reload only after a
-@@ -341,12 +399,15 @@ impl DevEngine {
+@@ -342,12 +401,15 @@ impl DevEngine {
      if have.lazy.is_empty() && bundler.has_lost_hmr_update() {
        drop(bundler);
        let _ = self.coordinator_sender.unbounded_send(CoordinatorMsg::RecoverLostHmrUpdate);
@@ -509,7 +517,7 @@ index db811dce..33523642 100644
      }
  
      let options = Arc::clone(bundler.options());
-@@ -390,7 +451,7 @@ impl DevEngine {
+@@ -391,7 +453,7 @@ impl DevEngine {
      if result.is_ok() || merged || recover_lost_update {
        self.notify_lazy_compiled(watch_files, recover_lost_update).await;
      }
@@ -518,7 +526,7 @@ index db811dce..33523642 100644
    }
  
    /// Tells the coordinator that a lazy pull ran. The coordinator always watches `watch_files`,
-@@ -560,6 +621,27 @@ fn random_epoch() -> u32 {
+@@ -557,6 +619,27 @@ fn random_epoch() -> u32 {
    u32::try_from(hash >> 32).expect("the high half of a u64 fits in a u32").max(1)
  }
  
@@ -548,7 +556,7 @@ index db811dce..33523642 100644
    #[cfg(feature = "testing")]
 diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 new file mode 100644
-index 00000000..6a641085
+index 000000000..6a641085f
 --- /dev/null
 +++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 @@ -0,0 +1,300 @@
@@ -853,7 +861,7 @@ index 00000000..6a641085
 +  }
 +}
 diff --git a/crates/rolldown_testing/_config.schema.json b/crates/rolldown_testing/_config.schema.json
-index 3d30e1e8..896b998d 100644
+index 538087b78..22dfeb5e7 100644
 --- a/crates/rolldown_testing/_config.schema.json
 +++ b/crates/rolldown_testing/_config.schema.json
 @@ -1120,6 +1120,13 @@
@@ -871,7 +879,7 @@ index 3d30e1e8..896b998d 100644
        },
        "additionalProperties": false
 diff --git a/internal-docs/lazy-compilation/design.md b/internal-docs/lazy-compilation/design.md
-index 738a8a3c..a4a96fbc 100644
+index 738a8a3c8..a4a96fbc3 100644
 --- a/internal-docs/lazy-compilation/design.md
 +++ b/internal-docs/lazy-compilation/design.md
 @@ -13,7 +13,7 @@
@@ -894,7 +902,7 @@ index 738a8a3c..a4a96fbc 100644
  5. After a scan that merged, delivers the assets emitted during the scan through `onAdditionalAssets` **before** it returns, so they are servable when the payload runs (#9815). A scan that fails after its merge delivers them too.
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
 new file mode 100644
-index 00000000..380c93cc
+index 000000000..380c93cc0
 --- /dev/null
 +++ b/internal-docs/module-runner/design.md
 @@ -0,0 +1,46 @@
@@ -945,7 +953,7 @@ index 00000000..380c93cc
 +- `crates/rolldown_plugin_hmr/src/runtime/module-runner.js`: the runner
 +- `packages/rolldown/tests/dev/dev-module-runner.test.ts`: one payload per graph, `import.meta`, externals, `reset()`, and a mocking subclass
 diff --git a/packages/browser/package.json b/packages/browser/package.json
-index 65529b33..18de96e7 100644
+index 5b54c54b0..56d46bd21 100644
 --- a/packages/browser/package.json
 +++ b/packages/browser/package.json
 @@ -49,6 +49,7 @@
@@ -957,7 +965,7 @@ index 65529b33..18de96e7 100644
        "browser": "./dist/plugins-index.browser.mjs",
        "default": "./dist/plugins-index.mjs"
 diff --git a/packages/rolldown/build.ts b/packages/rolldown/build.ts
-index 5bacda8e..45c56cd4 100644
+index 5bacda8eb..45c56cd48 100644
 --- a/packages/rolldown/build.ts
 +++ b/packages/rolldown/build.ts
 @@ -67,6 +67,10 @@ const commonRuntimeInputFile = nodePath.resolve(
@@ -993,10 +1001,10 @@ index 5bacda8e..45c56cd4 100644
  
  function generateRuntimeTypes() {
 diff --git a/packages/rolldown/package.json b/packages/rolldown/package.json
-index a77be638..f85a6504 100644
+index bacbf67a3..9f6270bc5 100644
 --- a/packages/rolldown/package.json
 +++ b/packages/rolldown/package.json
-@@ -55,6 +55,7 @@
+@@ -54,6 +54,7 @@
        "types": "./dist/experimental-runtime.d.ts",
        "default": "./dist/experimental-runtime.mjs"
      },
@@ -1004,7 +1012,7 @@ index a77be638..f85a6504 100644
      "./filter": {
        "dev": "./src/filter-index.ts",
        "default": "./dist/filter-index.mjs"
-@@ -89,6 +90,7 @@
+@@ -88,6 +89,7 @@
          "types": "./dist/experimental-runtime.d.ts",
          "default": "./dist/experimental-runtime.mjs"
        },
@@ -1013,7 +1021,7 @@ index a77be638..f85a6504 100644
        "./getLogFilter": "./dist/get-log-filter.mjs",
        "./parseAst": "./dist/parse-ast-index.mjs",
 diff --git a/packages/rolldown/src/api/dev/dev-engine.ts b/packages/rolldown/src/api/dev/dev-engine.ts
-index de7e1a0e..82fab54d 100644
+index de7e1a0e3..82fab54db 100644
 --- a/packages/rolldown/src/api/dev/dev-engine.ts
 +++ b/packages/rolldown/src/api/dev/dev-engine.ts
 @@ -4,6 +4,7 @@ import {
@@ -1049,10 +1057,10 @@ index de7e1a0e..82fab54d 100644
      // Claim the release before the first await so a second `close` cannot release twice.
      const shouldRelease = !this.#asyncRuntimeReleased;
 diff --git a/packages/rolldown/src/binding.d.cts b/packages/rolldown/src/binding.d.cts
-index 26411cad..c5842f7e 100644
+index 497cd1a89..7516e5519 100644
 --- a/packages/rolldown/src/binding.d.cts
 +++ b/packages/rolldown/src/binding.d.cts
-@@ -1829,6 +1829,14 @@ export declare class BindingDevEngine {
+@@ -1843,6 +1843,14 @@ export declare class BindingDevEngine {
     * such as a lazy route that does not compile, come back as `BindingErrors`.
     */
    renderPatch(query: string): Promise<BindingResult<BindingPatchResponse>>
@@ -1067,7 +1075,7 @@ index 26411cad..c5842f7e 100644
    close(): Promise<void>
    /**
     * Same data the plugin-context `getModuleInfo` returns, readable from the engine
-@@ -2644,6 +2652,7 @@ export interface BindingExperimentalDevModeOptions {
+@@ -2658,6 +2666,7 @@ export interface BindingExperimentalDevModeOptions {
    implement: string
    lazy?: boolean
    hotUpdate?: boolean
@@ -1075,7 +1083,7 @@ index 26411cad..c5842f7e 100644
  }
  
  export interface BindingExperimentalOptions {
-@@ -3040,6 +3049,11 @@ export interface BindingModuleMetaEntry {
+@@ -3056,6 +3065,11 @@ export interface BindingModuleMetaEntry {
    json?: string
  }
  
@@ -1088,7 +1096,7 @@ index 26411cad..c5842f7e 100644
    values: Array<BindingRenderedModule>
    keys: Array<string>
 diff --git a/packages/rolldown/src/experimental-index.ts b/packages/rolldown/src/experimental-index.ts
-index 56cbbe2b..c4bd7c39 100644
+index 56cbbe2bd..c4bd7c390 100644
 --- a/packages/rolldown/src/experimental-index.ts
 +++ b/packages/rolldown/src/experimental-index.ts
 @@ -4,6 +4,7 @@ export type { DevOptions, DevOutputInfo, DevWatchOptions } from './api/dev/dev-o
@@ -1100,7 +1108,7 @@ index 56cbbe2b..c4bd7c39 100644
    type BindingPatchResponse,
    BindingRebuildStrategy,
 diff --git a/packages/rolldown/src/options/input-options.ts b/packages/rolldown/src/options/input-options.ts
-index 64588de8..3a176435 100644
+index ec6364fff..913f069fa 100644
 --- a/packages/rolldown/src/options/input-options.ts
 +++ b/packages/rolldown/src/options/input-options.ts
 @@ -232,6 +232,14 @@ export type DevModeOptions =
@@ -1119,11 +1127,11 @@ index 64588de8..3a176435 100644
  
  export type OptimizationOptions = {
 diff --git a/packages/rolldown/src/utils/validator.ts b/packages/rolldown/src/utils/validator.ts
-index 150efc42..70a796d3 100644
+index 81b3e1d7f..fed084b35 100644
 --- a/packages/rolldown/src/utils/validator.ts
 +++ b/packages/rolldown/src/utils/validator.ts
-@@ -664,6 +664,7 @@ function createSchemas() {
-       skipCommonRuntimeInjection: v.optional(v.boolean()),
+@@ -662,6 +662,7 @@ function createSchemas() {
+       implement: v.optional(v.string()),
        lazy: v.optional(v.boolean()),
        hotUpdate: v.optional(v.boolean()),
 +      moduleRunner: v.optional(v.boolean()),
@@ -1132,7 +1140,7 @@ index 150efc42..70a796d3 100644
    isTypeTrue<IsSchemaSubType<typeof DevModeSchema, DevModeOptions>>();
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 new file mode 100644
-index 00000000..349a97fe
+index 000000000..349a97fec
 --- /dev/null
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 @@ -0,0 +1,242 @@

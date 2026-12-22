@@ -1,7 +1,7 @@
-From 4d376e79b417ed946f05d6e4e085b48782d67588 Mon Sep 17 00:00:00 2001
+From 25adf2f673a4b5be434525424d484def1b98b709 Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 15:56:48 +0000
-Subject: [PATCH 14/15] fix(dev): key module runner externals by the copy each
+Subject: [PATCH] fix(dev): key module runner externals by the copy each
  importer gets
 
 The module runner's registry held one module per external id, so the
@@ -18,17 +18,17 @@ Factories read externals through `externalKey(id, <module id>)`.
 test runner can match its mocks by resolved file; `reset()` keeps all
 copies loaded.
 ---
- crates/rolldown/src/hmr/hmr_ast_finalizer.rs  |  42 +++--
+ crates/rolldown/src/hmr/hmr_ast_finalizer.rs  |  52 +++---
  .../src/runtime/module-runner.js              | 171 ++++++++++++++----
  internal-docs/module-runner/design.md         |   4 +-
  .../tests/dev/dev-module-runner.test.ts       | 103 ++++++++++-
- 4 files changed, 267 insertions(+), 53 deletions(-)
+ 4 files changed, 267 insertions(+), 63 deletions(-)
 
 diff --git a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
-index 0d187d14..16fe9d49 100644
+index cfa8efc3c..f986b0a37 100644
 --- a/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
 +++ b/crates/rolldown/src/hmr/hmr_ast_finalizer.rs
-@@ -404,10 +404,10 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+@@ -398,10 +398,10 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
        return;
      }
      let id = importee.id.as_str();
@@ -41,7 +41,24 @@ index 0d187d14..16fe9d49 100644
        false,
        self,
      );
-@@ -607,14 +607,28 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+@@ -441,16 +441,6 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+     }
+   }
+ 
+-  /// `__rolldown_runtime__.<method>("<id>")`
+-  pub fn make_runtime_call_with_id(&self, method: &str, id: &str) -> ast::Expression<'ast> {
+-    Expression::new_call_with_arg(
+-      Expression::new_member_access_expr("__rolldown_runtime__", method, self),
+-      ast::Expression::new_string_literal(SPAN, Str::from_str_in(id, self), None, self),
+-      false,
+-      self,
+-    )
+-  }
+-
+   /// `__rolldown_runtime__.<method>("<id>", <arg>)`
+   pub fn make_runtime_call_with_id_and_arg(
+     &self,
+@@ -592,14 +582,28 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
    }
  
    /// The id the runtime registry knows a module by: the stable id of a bundled module, and in
@@ -74,7 +91,7 @@ index 0d187d14..16fe9d49 100644
    /// Module runner mode: `import.meta` of this module, created by the runtime from the
    /// module id. `import.meta.hot` keeps its own rewrite.
    pub fn rewrite_import_meta_for_module_runner(&self, expr: &mut ast::Expression<'ast>) {
-@@ -751,9 +765,12 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+@@ -711,9 +715,12 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
            self,
          )
        }
@@ -90,7 +107,7 @@ index 0d187d14..16fe9d49 100644
        Module::External(_) => Expression::new_id_ref_expr(
          SPAN,
          &self.generated_static_import_infos[&importee.idx()],
-@@ -1099,12 +1116,7 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
+@@ -1059,12 +1066,7 @@ impl<'ast> HmrAstFinalizer<'_, 'ast> {
    pub fn make_init_module_call(&self, module: &Module) -> ast::Expression<'ast> {
      Expression::new_call_with_arg(
        Expression::new_member_access_expr("__rolldown_runtime__", "initModule", self),
@@ -105,7 +122,7 @@ index 0d187d14..16fe9d49 100644
        self,
      )
 diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
-index a4b30b48..2c08013e 100644
+index d173b7360..587893892 100644
 --- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 +++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 @@ -75,18 +75,35 @@ export class ModuleRunner extends DevRuntime {
@@ -158,7 +175,7 @@ index a4b30b48..2c08013e 100644
     * factories are async. `initModule` itself is synchronous.
     * @param {string[]} _ids
     * @returns {void | Promise<void>}
-@@ -461,63 +478,153 @@ export class ModuleRunner extends DevRuntime {
+@@ -426,63 +443,153 @@ export class ModuleRunner extends DevRuntime {
    }
  
    /**
@@ -339,7 +356,7 @@ index a4b30b48..2c08013e 100644
  
    /**
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
-index 9218320c..ffce8ce2 100644
+index fc3459917..5527e4630 100644
 --- a/internal-docs/module-runner/design.md
 +++ b/internal-docs/module-runner/design.md
 @@ -20,7 +20,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
@@ -351,9 +368,9 @@ index 9218320c..ffce8ce2 100644
  3. **Stack traces map to the sources.** The engine prepares a payload's map for `__rolldown_hmr_patch.js` in the output directory, so the runner runs the payload as `<outDir>/__rolldown_hmr_patch.js?n=<nonce>` (the nonce tells payloads apart) and the `sources` of its map resolve. The runner keeps the map, and `getSourceMap(file)` hands it to a stack-trace mapper (for example Vite's `sourcemapInterceptor.retrieveSourceMap`). Node does not apply inline maps of `vm` scripts itself. The map is dropped when the runtime releases the payload (`onPayloadReleased`): then no factory or module from it is left, so no stack trace can point into it.
  4. **`import.meta` belongs to the module, not the payload.** `import.meta` becomes `__rolldown_runtime__.importMeta(__rolldown_module_id__)`. The runner builds `url`, `filename`, `dirname` and `resolve` from the module's stable id and its root (the bundler's `cwd`). `import.meta.hot` keeps its own rewrite.
  5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Reading an export before its declaration ran (an import cycle) throws as in Node, unless the host sets `uninitializedExportsAsUndefined`: then the getter gives `undefined`, as Vite's SSR transform does "for backward compat". Vitest turns it on for drop-in compatibility with its classic runner; it is a spec deviation, so it is not the default. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
-@@ -40,7 +40,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
- - **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
- - **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. An `import()` also waits for every module in the target's static closure whose top-level await an earlier import started, except the modules whose async body the importing code runs in (tracked with `AsyncLocalStorage` around async factories; a callback that a body leaves behind counts as the body while that run is pending, so its `import()` does not wait for the body either): a module whose top-level await does `import()` of a module that imports it would otherwise wait for itself. Vitest's classic runner tracks the same import chain. A factory that runs a TLA dependency for the first time still does not wait for it, since factories run synchronously (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)); waiting there would need async importer factories, whose verdict depends on the importee's closure like lazy evaluation's.
+@@ -38,7 +38,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ - **Lazy evaluation is not implemented.** Factories initialize every static dependency eagerly. Deferring side-effect-free dependencies until first use (what #12149 does) needs a codegen change in the finalizer.
+ - **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. An `import()` also waits for every module in the target's static closure whose top-level await an earlier import started, except the modules whose async body the importing code runs in (tracked with `AsyncLocalStorage` around async factories; a callback that a body leaves behind counts as the body while that run is pending, so its `import()` does not wait for the body either): a module whose top-level await does `import()` of a module that imports it would otherwise wait for itself. Vitest's classic runner tracks the same import chain. A factory that runs a TLA dependency for the first time still does not wait for it, since factories run synchronously (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)); waiting there would need async importer factories, whose verdict depends on the importee's closure.
  - **Function source text.** A payload prints each module body inside its factory, two levels deep, so the `toString()` of a multi-line function differs from the plain transform's in indentation (Vite's `import.spec` snapshots one). Printing each body at indent 0 and wrapping it as text would fix it, at the cost of shifting its source map by the wrapper's lines.
 -- **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). Two importers that resolve one bare id to different files share the first one's module.
 +- **Resolving externals.** `importNative(id, importer)` imports an external as an `import` in the importer's file would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js), with one small script per importing file (~10 µs each). A test runner can override it with its own rules (inlining, conditions). A load from a directory that already loaded the id costs a map lookup; a new directory costs one more native `import()`, which Node answers from its module cache when the copy is the same.
@@ -361,7 +378,7 @@ index 9218320c..ffce8ce2 100644
  - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
  - **A module id outside the root** has a stable id that `toStableId` does not produce.
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-index d4c8f4e4..719729b8 100644
+index 25df37bbc..0a49d26bd 100644
 --- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 @@ -299,10 +299,10 @@ test(

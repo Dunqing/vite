@@ -1,4 +1,4 @@
-From ea1598b80b514e7385a307f2867c8d0a46cbc1de Mon Sep 17 00:00:00 2001
+From 61f68d341d4adfc5da58abfb35d5b8c74bb07a50 Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 16:05:13 +0000
 Subject: [PATCH] perf(dev): read the options without the bundler lock in
@@ -19,10 +19,10 @@ without the lock. `bundler_options` is no longer async.
  2 files changed, 11 insertions(+), 6 deletions(-)
 
 diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
-index 79812053..e0522c34 100644
+index 948939b19..30399b1c5 100644
 --- a/crates/rolldown_dev/src/dev_engine.rs
 +++ b/crates/rolldown_dev/src/dev_engine.rs
-@@ -43,6 +43,9 @@ pub struct CoordinatorState {
+@@ -45,6 +45,9 @@ pub struct CoordinatorState {
  pub struct DevEngine {
    coordinator_sender: CoordinatorSender,
    bundler: Arc<Mutex<Bundler>>,
@@ -32,7 +32,7 @@ index 79812053..e0522c34 100644
    /// Shared dev context, kept so out-of-coordinator entry points (e.g.
    /// `render_patch`) can reach `options.on_additional_assets`.
    dev_context: Arc<DevContext>,
-@@ -75,6 +78,7 @@ impl DevEngine {
+@@ -77,6 +80,7 @@ impl DevEngine {
      let module_infos = bundler.module_infos();
      let module_side_effects_overrides = bundler.module_side_effects_overrides();
      let cwd = bundler.options().cwd.clone();
@@ -40,7 +40,7 @@ index 79812053..e0522c34 100644
      let bundler = Arc::new(Mutex::new(bundler));
  
      let normalized_options = normalize_dev_options(options);
-@@ -109,6 +113,7 @@ impl DevEngine {
+@@ -111,6 +115,7 @@ impl DevEngine {
      Ok(Self {
        coordinator_sender: coordinator_tx,
        bundler,
@@ -48,7 +48,7 @@ index 79812053..e0522c34 100644
        dev_context: Arc::clone(&ctx),
        coordinator_state: Mutex::new(CoordinatorState {
          coordinator: Some(coordinator),
-@@ -343,7 +348,7 @@ impl DevEngine {
+@@ -345,7 +350,7 @@ impl DevEngine {
      file: &str,
      query: &str,
    ) -> BuildResult<ModuleRunnerEntryResponse> {
@@ -57,7 +57,7 @@ index 79812053..e0522c34 100644
      let module_runner = options
        .experimental
        .dev_mode
-@@ -523,8 +528,8 @@ impl DevEngine {
+@@ -521,8 +526,8 @@ impl DevEngine {
    }
  
    /// Returns a clone of the shared normalized bundler options
@@ -69,7 +69,7 @@ index 79812053..e0522c34 100644
  
    #[cfg(feature = "testing")]
 diff --git a/crates/rolldown_testing/src/integration_test.rs b/crates/rolldown_testing/src/integration_test.rs
-index 1df415db..36f06c5a 100644
+index d836dd7b1..6b5fa9e1e 100644
 --- a/crates/rolldown_testing/src/integration_test.rs
 +++ b/crates/rolldown_testing/src/integration_test.rs
 @@ -226,7 +226,7 @@ impl IntegrationTest {
@@ -90,7 +90,7 @@ index 1df415db..36f06c5a 100644
            if let Some(client) = client.take() {
              client.finish().await;
            } else if !execute_output {
-@@ -917,7 +917,7 @@ impl IntegrationTest {
+@@ -914,7 +914,7 @@ impl IntegrationTest {
      config_name: Option<&str>,
      output_generation: u32,
    ) -> HmrTestClient {

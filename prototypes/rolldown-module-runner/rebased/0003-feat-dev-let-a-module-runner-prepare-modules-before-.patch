@@ -1,8 +1,8 @@
-From 4761782039b14d12b84e76f44567671d2a6cdc92 Mon Sep 17 00:00:00 2001
+From 90cbf004f2b50271b400dce9e923a11c9bb30d94 Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 3 Dec 2026 15:57:55 +0000
-Subject: [PATCH 03/11] feat(dev): let a module runner prepare modules before
- they run
+Subject: [PATCH] feat(dev): let a module runner prepare modules before they
+ run
 
 ModuleRunner#beforeRun(ids) is awaited after a graph's payload arrives and before its modules run, so a test runner can build mock exports from async factories; initModule itself is synchronous.
 ---
@@ -12,7 +12,7 @@ ModuleRunner#beforeRun(ids) is awaited after a graph's payload arrives and befor
  3 files changed, 82 insertions(+), 4 deletions(-)
 
 diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
-index df98b4a7..cf19f65a 100644
+index df98b4a79..cf19f65a3 100644
 --- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 +++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 @@ -111,6 +111,71 @@ export class ModuleRunner extends DevRuntime {
@@ -88,7 +88,7 @@ index df98b4a7..cf19f65a 100644
     * The first pull of a module that the runner has no number for: its payload numbers it.
     * @param {string} id
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
-index 54aff0e3..fdbe388e 100644
+index 54aff0e36..fdbe388ee 100644
 --- a/internal-docs/module-runner/design.md
 +++ b/internal-docs/module-runner/design.md
 @@ -23,7 +23,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
@@ -101,7 +101,7 @@ index 54aff0e3..fdbe388e 100644
  
  ## Unresolved Questions
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-index 07ba5e15..f8df1048 100644
+index 07ba5e155..f8df10482 100644
 --- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 @@ -150,7 +150,7 @@ test(

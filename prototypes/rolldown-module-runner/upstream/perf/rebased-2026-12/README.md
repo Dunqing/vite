@@ -86,6 +86,12 @@ in the one round where that side went first (C2 in r2, Nprev in r5). With the or
 (`svelte.dev-order/`, 8 pairs), N−Nprev is −0.08 s, standard error 0.11 s. Read wall here to about ±0.9 s; load is not
 affected.
 
+## After removing `lazyEvaluation`
+
+The branch is now `61f68d34`: `dbce81a2` without the `lazyEvaluation` option, which was off in every run here. On
+svelte.dev the two measure the same (`svelte-lazy/summary.md`: wall −0.01 s, standard error 0.07; load −3 ms/file,
+standard error 12), so the numbers above, measured on `dbce81a2`, stand for it.
+
 ## Files
 
 `<app>/results.jsonl` (wall, exit code, counts, peak RSS), `<label>-<side>*.phase.json` (phase times per file),

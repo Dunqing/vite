@@ -1,8 +1,8 @@
-From e5bb04d4c0c1b16d5a8a717158f8ab326e316ab4 Mon Sep 17 00:00:00 2001
+From f1ad0a8707ef26997c629b0435db0624e052ce1a Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 15:56:52 +0000
-Subject: [PATCH 15/15] feat(dev): let the module runner entry add a module the
- graph lacks
+Subject: [PATCH] feat(dev): let the module runner entry add a module the graph
+ lacks
 
 `DevEngine.renderModuleRunnerEntry(file, query)` only served modules
 the graph already held, so a host had to write an entry that imports
@@ -25,7 +25,7 @@ path that resolves to an external or to another module is refused.
  5 files changed, 111 insertions(+), 26 deletions(-)
 
 diff --git a/crates/rolldown/src/bundler/impl_bundler_hmr.rs b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
-index d7d00550..415eb5c8 100644
+index d7d00550a..415eb5c82 100644
 --- a/crates/rolldown/src/bundler/impl_bundler_hmr.rs
 +++ b/crates/rolldown/src/bundler/impl_bundler_hmr.rs
 @@ -284,6 +284,78 @@ impl Bundler {
@@ -108,10 +108,10 @@ index d7d00550..415eb5c8 100644
    /// holds its module or its lazy proxy, or `resolve_dynamic_import` handed out its proxy.
    pub fn is_module_runner_entry(&self, file: &str, stable_id: &str) -> bool {
 diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
-index e1f39a72..79812053 100644
+index f0abcae64..948939b19 100644
 --- a/crates/rolldown_dev/src/dev_engine.rs
 +++ b/crates/rolldown_dev/src/dev_engine.rs
-@@ -329,9 +329,10 @@ impl DevEngine {
+@@ -331,9 +331,10 @@ impl DevEngine {
    /// Answers the pull of a module runner (`experimental.devMode.moduleRunner`) that imports
    /// `file`, an absolute path, like `render_patch` with the module as a lazy root (`l`). Only the
    /// host calls this, in process: a client request never reaches it, so the security gate of
@@ -125,7 +125,7 @@ index e1f39a72..79812053 100644
    ///
    /// A runner that does not know the epoch yet leaves out `s`. It then holds no module numbers,
    /// and the query is read as of this engine's epoch. Returns the epoch with the answer, and the
-@@ -389,7 +390,7 @@ impl DevEngine {
+@@ -391,7 +392,7 @@ impl DevEngine {
        Err(reason) => return Ok((HmrPullResponse::Reload { reason }, epoch)),
      };
      if let Some(file) = entry {
@@ -134,7 +134,7 @@ index e1f39a72..79812053 100644
        have.lazy = rolldown_common::HmrNumSet::from_nums(have.lazy.iter().chain([num]));
      }
      // The graph holds an edit that no stamp records, so a payload could mix it with modules
-@@ -645,23 +646,15 @@ pub struct ModuleRunnerEntryResponse {
+@@ -643,23 +644,15 @@ pub struct ModuleRunnerEntryResponse {
    pub out_dir: String,
  }
  
@@ -165,7 +165,7 @@ index e1f39a72..79812053 100644
    Ok(bundler.hmr_session().lock().assign_num(&stable_id))
  }
 diff --git a/internal-docs/lazy-compilation/implementation.md b/internal-docs/lazy-compilation/implementation.md
-index e849170d..352bea84 100644
+index 0688dc5c8..a50fa5c7f 100644
 --- a/internal-docs/lazy-compilation/implementation.md
 +++ b/internal-docs/lazy-compilation/implementation.md
 @@ -149,7 +149,7 @@ Absolute paths survive in exactly one place: the fetched template's `import($MOD
@@ -178,7 +178,7 @@ index e849170d..352bea84 100644
  - `lazy_entries` - All proxy module IDs created during resolution
  - `fetched_entries` - Proxy module IDs whose route a lazy pull scanned
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
-index ffce8ce2..ba323c14 100644
+index 5527e4630..27faa5f18 100644
 --- a/internal-docs/module-runner/design.md
 +++ b/internal-docs/module-runner/design.md
 @@ -11,7 +11,7 @@ A module runner loads and runs modules on a server runtime (Node.js) from a Roll
@@ -196,10 +196,10 @@ index ffce8ce2..ba323c14 100644
  5. **Mocking is the runner's job, not Rolldown's.** Rolldown provides the hooks: registry overrides (`initModule`/`loadExports`), `beforeRun(ids)` (awaited after a graph's payload arrives and before its modules run, and before an external that `import()` loads runs, so a runner can build replacements asynchronously, for example from async mock factories), `reset()` (re-run every bundled module from the factories it holds, without the server; a module whose body threw rethrows that error on every import until it is evicted, as in Node), and the original factory for an "actual" import. Like Vite's SSR transform, every export of a bundled module is a configurable getter (the runner's `__exportAll` / `__reExport`, and the lazy namespace forwards `defineProperty`), so `vi.spyOn(namespace, name)` can redefine it; externals keep Node's namespaces, as in Vite. Reading an export before its declaration ran (an import cycle) throws as in Node, unless the host sets `uninitializedExportsAsUndefined`: then the getter gives `undefined`, as Vite's SSR transform does "for backward compat". Vitest turns it on for drop-in compatibility with its classic runner; it is a spec deviation, so it is not the default. Rolldown does not know `vi.mock`. Vitest's mock hoisting (imports turned into `await import()` after the mocks) works as is: each `import()` is a lazy boundary.
 -6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. It also accepts only a module that the graph holds, as the target of an `import()` (its lazy proxy), as a module, or as the target of a proxy that `resolveDynamicImport` handed out (a computed `import()` in a module of the graph). Only this pull scans such a handed-out proxy; a page's pull of the same number is still rejected. So the host cannot make the engine load a file that neither an entry nor a module's `import()` reaches. Both `renderModuleRunnerEntry` and `resolveDynamicImport` fail unless `experimental.devMode.moduleRunner` is set.
 +6. **The path entry is for the host only.** A page's request names modules only by the numbers the session gave out, and the engine never resolves a path a client sends (the security gate of [lazy-compilation/design.md](../lazy-compilation/design.md), #9969). `renderModuleRunnerEntry` takes a path, so it is a `DevEngine` method that only the host process calls, and it is not reachable through the pull route. A file the graph does not hold (as the target of an `import()`, as a module, or as the target of a proxy that `resolveDynamicImport` handed out for a computed `import()`) is added the way lazy compilation adds an `import()` target: the engine resolves the path as `import(file)` with no importer (`Bundler::add_module_runner_entry`, through the `resolveId` hooks, so an external or a path that resolves to another module is refused), records the proxy it gets like a handed-out one, and this pull scans it. Only this pull scans such a proxy; a page's pull of the same number is still rejected, and a page still cannot name a path. The host is trusted with paths as it is with its config's `input`: it is the process that runs the code. Both `renderModuleRunnerEntry` and `resolveDynamicImport` fail unless `experimental.devMode.moduleRunner` is set.
- 7. **Lazy evaluation is opt-in and conservative.** With `devMode.lazyEvaluation`, an import of a module binds to `__rolldown_runtime__.lazyExports(id)`, a namespace that runs the module on first read through `initModule` (so mocks and `reset()` apply), and the importer drops its `initModule` call. That is allowed only when no module in the importee's static closure has side effects, is CommonJS, has top-level await, or has synthesized exports (`HmrAstFinalizer::is_deferrable`). A module that only runs later, or never, then differs only in when it runs, in TDZ errors of a cycle, and in when the load error of an external it imports is thrown (on first read, like any other error of the deferred module). An `export *` source stays eager, because `__reExport` needs its exports. The verdict reads the importee's whole closure, which neither the importer's stamp nor its importee facts cover, so it is part of the importer's render cache key (`HmrStage::factory_inputs`).
  
- 8. **CommonJS globals belong to the module.** A read of `require`, `__filename` or `__dirname` that the module does not declare becomes `__rolldown_runtime__.commonJsGlobal(id, name, flags)`: the module's own `createRequire` and paths, as in Node, not the payload's (which has none). Each read site is rewritten, not declared once in the factory, because the runner decides per runner and the factory text is shared: a CommonJS module (or a script in a CommonJS package) always gets them; an ES module only with the runner's `commonJsGlobalsInEsm`, as in Vitest's classic runner, and otherwise reads the global, with Node's `ReferenceError` (`typeof` gives `'undefined'`). `require()` and `require?.()` of a bundled module are still rewritten to the registry; `require()` of an external calls the module's `require`, so Node loads it outside the registry (a mock does not replace it, as in Vitest's classic runner).
-@@ -33,7 +33,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ 7. **CommonJS globals belong to the module.** A read of `require`, `__filename` or `__dirname` that the module does not declare becomes `__rolldown_runtime__.commonJsGlobal(id, name, flags)`: the module's own `createRequire` and paths, as in Node, not the payload's (which has none). Each read site is rewritten, not declared once in the factory, because the runner decides per runner and the factory text is shared: a CommonJS module (or a script in a CommonJS package) always gets them; an ES module only with the runner's `commonJsGlobalsInEsm`, as in Vitest's classic runner, and otherwise reads the global, with Node's `ReferenceError` (`typeof` gives `'undefined'`). `require()` and `require?.()` of a bundled module are still rewritten to the registry; `require()` of an external calls the module's `require`, so Node loads it outside the registry (a mock does not replace it, as in Vitest's classic runner).
+ 
+@@ -32,7 +32,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
  
  ## Unresolved Questions
  
@@ -207,9 +207,9 @@ index ffce8ce2..ba323c14 100644
 +- **Entries added on demand are roots of their own.** A file added by `renderModuleRunnerEntry` stays reachable only through its recorded proxy, like a computed `import()` target, so it shares that target's open question: whether it keeps getting updates after a full rebuild is not pinned by a test.
  
  - **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
- - **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
+ - **Lazy evaluation is not implemented.** Factories initialize every static dependency eagerly. Deferring side-effect-free dependencies until first use (what #12149 does) needs a codegen change in the finalizer.
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-index 719729b8..992112a5 100644
+index 0a49d26bd..671855038 100644
 --- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 @@ -452,11 +452,31 @@ test(

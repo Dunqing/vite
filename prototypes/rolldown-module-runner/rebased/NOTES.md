@@ -1,5 +1,10 @@
 # Rebased series: notes
 
+**Current series (2026-12-22):** 15 commits on rolldown/rolldown main `7354b4bb`, Dunqing/rolldown
+`feat/dev-module-runner` = `61f68d34`. The patches keep their old numbers, so `0004` (lazy evaluation) is missing: it
+was removed. See "Rebase onto `7354b4bb` and removal of `0004`" at the end. The sections between describe the series as
+it was on `8f03933d`; SHAs there are the old ones.
+
 Series `0001`–`0015` on rolldown/rolldown `8f03933d` (v1.5.0, 2026-12-10), Dunqing/rolldown `feat/dev-module-runner` = `e5bb04d4` (`0001`–`0013` = `5c4ad564`) (`0001`–`0012` = `239acd86`) (`0001`–`0011` = `eec006d6`). The old series (on `cabdc773`, `5bf932d3`) is `../000*.patch`. The decision to port to the pull protocol (option A) is in `../DECISIONS.md`.
 
 ## What changed per commit
@@ -9,7 +14,7 @@ Main's pull-based HMR and lazy compilation (rolldown#11944) removed `compileEntr
 - `0001` runner: rebuilt on the pull protocol. The runner is a `DevRuntime` that pulls with its own have-set (`renderPatch`; `knownGen` -1, no query limit). A file it has no number for goes through the new host-only `DevEngine.renderModuleRunnerEntry(file, query)` (Rust `render_module_runner_entry`, NAPI, TS). That method fails without `moduleRunner`. It serves only a module the graph holds, gives the module a session number, adds it as a lazy root, and returns `epoch` and `outDir` with the answer. `renderPatch` is unchanged. The transport is `{ renderPatch, renderModuleRunnerEntry, resolveDynamicImport? }`, so a `DevEngine` is itself a transport. Edits reach the runner when the host forwards pushes (`markStale`). Payloads now run in strict mode. Also new: payload-use tracking in `initModule`, and the browser package export key.
 - `0002` source maps: a payload runs as `<outDir>/__rolldown_hmr_patch.js?n=<nonce>`, the name main prepares maps for. The map is dropped on main's `onPayloadReleased`. `outDir` comes from the entry answer unless the host passes one.
 - `0003` `beforeRun`: overrides main's `requestLazy(id, isNodeMode)`. Pulls are deduped per id.
-- `0004` lazy evaluation: the `lazyExports` verdict reads the importee's whole closure, so it is now part of the render cache key (`HmrStage::factory_inputs`). Without that, main's debug check "a cached HMR factory differs from a fresh render" fires (checked by reverting).
+- `0004` lazy evaluation (**removed 2026-12-22**): the `lazyExports` verdict reads the importee's whole closure, so it is now part of the render cache key (`HmrStage::factory_inputs`). Without that, main's debug check "a cached HMR factory differs from a fresh render" fires (checked by reverting).
 - `0005`: unchanged in intent; merged with the payload-use tracking.
 - `0006` computed `import()`: `resolveDynamicImport` stays host-only, needs `moduleRunner`, and returns the target `file`. The runner pulls that file through `renderModuleRunnerEntry`. A proxy that no module imports is scanned only if `resolveDynamicImport` handed it out (`LazyCompilationContext::runtime_entries`: target stable id → proxy). Only the host's entry pull can scan it; a page's `renderPatch` never does.
 - `0007`, `0008`: test updates only.
@@ -56,14 +61,13 @@ These were already in the old series unless marked new.
 - An external that failed to load stays failed for static imports (`externalErrors`); `import()` retries (`0012`).
 - `beforeRun` can run twice for overlapping imports of one module, so an async mock factory can run twice.
 - A target reached only through a computed `import()` may stop getting HMR after a rebuild drops its route.
-- Lazy evaluation: a runner that holds an importer's factory keeps the old `lazyExports` verdict after an importee gains side effects. Freezing a lazy namespace throws a proxy invariant error.
 - `root` defaults to `process.cwd()`; stable ids are relative to the engine's `cwd`.
 - No `types` entry for `rolldown/experimental/module-runner`.
 - The runner learns of edits only through forwarded pushes (`markStale`) or a catch-up in its next pull.
 - ~~The entry must be in the graph~~: `0015` adds a missing file on demand. Open: whether such a root keeps getting updates after a full rebuild (shared with computed `import()` targets).
 - The sweep's "Lazy entry module not found in cache" crash does not reproduce on the pull path: automocking.spec now gets the entry gate's `is not in the module graph` (a module reached only through `import type` + `vi.importActual`). The error still exists in `HmrStage::lazy_routes`.
 - Cycle-read option: done in `0012` (`uninitializedExportsAsUndefined`, `__exportAll` only; `__reExport` forwards to the source namespace).
-- (`0013`) A factory that runs a TLA dependency for the first time does not wait for it (factories run synchronously; needs async importer factories, a closure verdict like lazy evaluation's). A callback that a TLA body leaves behind does not wait for that body while it is pending. Payload function text is indented two levels deeper than the plain transform's (Vite import.spec).
+- (`0013`) A factory that runs a TLA dependency for the first time does not wait for it (factories run synchronously; needs async importer factories, whose verdict depends on the importee's closure). A callback that a TLA body leaves behind does not wait for that body while it is pending. Payload function text is indented two levels deeper than the plain transform's (Vite import.spec).
 
 ## `0016` (render-reuse worker, `ea1598b8` on `e5bb04d4`)
 
@@ -83,3 +87,25 @@ These were already in the old series unless marked new.
   applied (a test that may have relied on the old lock wait reads output of an already-awaited build; two style
   points).
 - (`0016`, update) Landed at the user's request as its own commit: Dunqing/rolldown `feat/dev-module-runner` fast-forwarded `e5bb04d4` → `ea1598b8`.
+
+## Rebase onto `7354b4bb` and removal of `0004` (2026-12-22)
+
+1. `ea1598b8` (16 commits on `8f03933d`) → `dbce81a2` (16 commits on `7354b4bb`). No textual conflict. One fix, in `0001`: `use arcstr::ArcStr;` in `crates/rolldown_dev/src/dev_engine.rs`, because rolldown#12260 dropped the import. The old tip is on `wip/dev-module-runner-pre-rebase-ea1598b8`.
+2. `dbce81a2` → `61f68d34` (15 commits): `0004` dropped at the user's request, with everything of the option: the option, its validator, schema and binding types, `lazyExports`, `is_deferrable`, `HmrStage::factory_inputs` (the render cache key is `render_inputs` again), `cache_hash`, its test and the loop over it in the export-spy test, and its parts of `design.md`. `dbce81a2` is kept on `wip/dev-module-runner-with-lazy-evaluation`.
+
+   What the later commits lost or changed because of it (range-diff shows nothing else):
+   - `0005`, `0007`: their edits to `is_deferrable`'s comment and to the lazy namespace; one sentence of `0007`'s message.
+   - `0012`, `0013`: `design.md` principles 8 and 9 are now 7 and 8, and so is the reference in `hmr_ast_finalizer.rs`; `0013`'s top-level await note no longer compares to lazy evaluation.
+   - `0014`: also deletes `make_runtime_call_with_id`, which has no caller left.
+   - `design.md` says again, as `0001` wrote it, that lazy evaluation is not implemented.
+
+Verification on `61f68d34`:
+
+- Every commit from `0005` on passes clippy (`--all-targets --deny warnings` on the four touched packages) and `cargo fmt --check` on its own.
+- Rust: fmt, typos, ls-lint, clippy and check over the workspace, `cargo test --workspace --exclude rolldown_binding` (3761 passed), `rolldown_dev` with all features (75), allocs and generator leave the tree clean.
+- Node (debug binding): test:main 2510 passed / 2 skipped (two fewer than on `dbce81a2`: the lazy evaluation test and one loop variant), watcher 101, types 8, stability, Rollup suite, knip, publint, published-package check, dev-server tests 113 + 3.
+- vite-tests: serve and build pass. serve-bundled failed one worker test once ("named", relative base) and then passed twice in full and 8 times alone. Unit: `http.spec.ts` "detects port conflict when server listens on :: (IPv6)" times out, as before the removal (no IPv6 in the container).
+- Not run: WASI jobs, the browser package, the esbuild snapshot diff, the mock fixture.
+- Compat with top-level `this` left `undefined`: the same 10 runner-only files (`bench-data/vitest-compat/pull-61f68d34/`).
+- `/code-review` medium on the removal: one finding, the dead helper above, fixed.
+- Timing: svelte.dev against `dbce81a2`, 10 pairs, no difference (`../upstream/perf/rebased-2026-12/svelte-lazy/`).

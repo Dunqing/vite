@@ -1,8 +1,8 @@
-From eec006d6f2651c5591cfdf2b2dc6cb262801f887 Mon Sep 17 00:00:00 2001
+From 511be59094d41bf2cdd138faab4027c2ed9da7eb Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 05:25:14 +0000
-Subject: [PATCH 11/11] perf(dev): clone module ASTs in parallel when rendering
- HMR patches
+Subject: [PATCH] perf(dev): clone module ASTs in parallel when rendering HMR
+ patches
 
 Like pulled payloads, the HMR update paths cloned each module's AST into
 a new arena serially before rendering the modules in parallel: the
@@ -17,10 +17,10 @@ Patch output is unchanged.
  1 file changed, 42 insertions(+), 37 deletions(-)
 
 diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
-index 4b46c797..4987feda 100644
+index 4d369886d..648c727a4 100644
 --- a/crates/rolldown/src/hmr/hmr_stage.rs
 +++ b/crates/rolldown/src/hmr/hmr_stage.rs
-@@ -468,20 +468,18 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+@@ -467,20 +467,18 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
      // in. Dep identity is part of the compared code (internal imports print as
      // `loadExports("<dep stable id>")`), so a resolution shift under an unchanged
      // source is still pushed.
@@ -50,7 +50,7 @@ index 4b46c797..4987feda 100644
          let (code, map) = self.render_module_code(render_input, cache_renders);
          if pre_rebuild.renders[&module_idx] == code {
            Either::Left(module_idx)
-@@ -1224,25 +1222,22 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+@@ -1185,25 +1183,22 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
      // removes it. The modules in `resend_modules` skip the render too: no update made the content
      // that the graph holds stale.
      if !last_build_errored {
@@ -88,7 +88,7 @@ index 4b46c797..4987feda 100644
            (module_idx, self.render_module_code(render_input, false).0)
          })
          .collect::<Vec<_>>();
-@@ -1268,23 +1263,33 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+@@ -1229,23 +1224,33 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
      before: &FxHashMap<ModuleIdx, String>,
    ) -> bool {
      let modules = &self.module_table().modules;

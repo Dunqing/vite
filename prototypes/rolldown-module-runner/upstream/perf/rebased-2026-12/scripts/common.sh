@@ -9,7 +9,10 @@ export PATH=/opt/devtools/node-24.22.3/bin:$PATH
 unset RMR_TOP_LEVEL_THIS ROLLDOWN_ENTRY_ALL_TESTS ROLLDOWN_LAZY_EVALUATION NAPI_RS_NATIVE_LIBRARY_PATH
 use() { # side app-dir: link the side's Rolldown into Vite and check every build the run resolves
   local repo=$NEW sha=$NEW_SHA; [ "$1" = Nprev ] && { repo=$OLD sha=$OLD_SHA; }
-  RD=$repo/packages/rolldown; export ROLLDOWN_MODULE_RUNNER_PATH=$RD/dist/experimental-module-runner.mjs
+  RD=$repo/packages/rolldown
+  # Nlazy: dbce81a2, before lazyEvaluation was removed; its package dir is a copy beside the current one
+  [ "$1" = Nlazy ] && RD=$repo/packages/rolldown-dbce
+  export ROLLDOWN_MODULE_RUNNER_PATH=$RD/dist/experimental-module-runner.mjs
   bash $S/link.sh $RD
   local vite=$W/vite-M/packages/vite v
   for v in $2/node_modules/vite $W/vitest/packages/vitest/node_modules/vite; do
@@ -17,6 +20,7 @@ use() { # side app-dir: link the side's Rolldown into Vite and check every build
   [ "$(readlink -f $2/node_modules/vitest)" = $W/vitest/packages/vitest ] || { echo VERIFY-FAIL vitest; exit 3; }
   [ "$(readlink -f $vite/node_modules/rolldown)" = $RD ] || { echo VERIFY-FAIL rolldown; exit 3; }
   [ "$(git -C $repo rev-parse --short=8 HEAD)" = $sha ] || { echo VERIFY-FAIL rolldown-sha; exit 3; }
+  [ "$1" = Nlazy ] && sha=dbce81a2
   cmp -s $W/bins/$sha.node $RD/dist/rolldown-binding.linux-x64-gnu.node || { echo VERIFY-FAIL binding; exit 3; }
   grep -q rolldownRunnerPatch $W/vitest/packages/vitest/dist/chunks/*.js || { echo VERIFY-FAIL vitest-patch; exit 3; }
   echo "$label $1 rolldown $sha binding $(md5sum < $W/bins/$sha.node | cut -c1-8)" >> $out/builds.txt

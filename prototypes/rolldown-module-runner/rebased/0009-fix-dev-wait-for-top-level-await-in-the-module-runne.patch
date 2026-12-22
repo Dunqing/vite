@@ -1,8 +1,8 @@
-From 2cca58c45e1ea3cabd78609577da1776aa5ec469 Mon Sep 17 00:00:00 2001
+From a7a22dff8298d278695060c542a9875299f834f7 Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Wed, 9 Dec 2026 09:42:09 +0000
-Subject: [PATCH 09/11] fix(dev): wait for top-level await in the module
- runner's computed `import()`
+Subject: [PATCH] fix(dev): wait for top-level await in the module runner's
+ computed `import()`
 
 `ModuleRunner#dynamicImport` returned as soon as the module's factory
 started, so an `import()` with a computed specifier of a module with
@@ -23,7 +23,7 @@ longer clears or sets the state of the module's next run.
  3 files changed, 62 insertions(+), 6 deletions(-)
 
 diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
-index 235b5191..f27080e0 100644
+index 0ff71ebb8..f05260392 100644
 --- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 +++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 @@ -116,11 +116,22 @@ export class ModuleRunner extends DevRuntime {
@@ -51,7 +51,7 @@ index 235b5191..f27080e0 100644
    /**
     * The pulls of `requestLazy` that are on the way, by the id they pull.
     * @type {Map<string, Promise<void>>}
-@@ -431,7 +442,9 @@ export class ModuleRunner extends DevRuntime {
+@@ -396,7 +407,9 @@ export class ModuleRunner extends DevRuntime {
      if (!this.moduleCache.has(resolved.id) && this.needsRequest(resolved.id)) {
        await this.#pullEntry(resolved.id, resolved.file);
      }
@@ -62,7 +62,7 @@ index 235b5191..f27080e0 100644
    }
  
    /** @type {Map<string, (id: string) => Promise<any>>} */
-@@ -508,6 +521,7 @@ export class ModuleRunner extends DevRuntime {
+@@ -473,6 +486,7 @@ export class ModuleRunner extends DevRuntime {
     */
    removeModuleCache(id) {
      this.moduleErrors.delete(id);
@@ -70,7 +70,7 @@ index 235b5191..f27080e0 100644
      return super.removeModuleCache(id);
    }
  
-@@ -545,12 +559,17 @@ export class ModuleRunner extends DevRuntime {
+@@ -510,12 +524,17 @@ export class ModuleRunner extends DevRuntime {
        throw error;
      }
      if (result instanceof Promise) {
@@ -91,23 +91,23 @@ index 235b5191..f27080e0 100644
      }
      return this.loadExports(id);
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
-index 5ef9d173..ac4a4fc3 100644
+index aec531851..2faf076a7 100644
 --- a/internal-docs/module-runner/design.md
 +++ b/internal-docs/module-runner/design.md
-@@ -34,7 +34,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+@@ -32,7 +32,7 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
+ 
  - **Mock hoisting costs a round trip per import of a mocking file.** Factories initialize all static dependencies before the module body (ESM order). So a `vi.mock` must turn imports into `import()`, and each one is a lazy boundary. A way to run marked statements before a factory's `initModule` calls would avoid that.
- - **Lazy evaluation finds little to defer when most modules have side effects.** On the svelte.dev Vitest suite, 40 of 262 modules qualified and load time did not change measurably. Rolldown's analysis is conservative (an unknown global read is a side effect), and one module with side effects anywhere in a closure keeps the whole closure eager. Tree-shaking is off in dev mode, so the verdict comes from the statement flags (`stmt_infos`), not from `package.json#sideEffects`.
- - **Lazy evaluation and held factories.** An importer's factory changes when an importee's closure gains or loses side effects, but the HMR update stamps only the changed module, so a runner that holds the importer's factory keeps the old verdict until it pulls the importer again. A new runner gets a fresh render (the verdict is in the render cache key).
+ - **Lazy evaluation is not implemented.** Factories initialize every static dependency eagerly. Deferring side-effect-free dependencies until first use (what #12149 does) needs a codegen change in the finalizer.
 -- **Top-level await.** `ModuleRunner.import()` waits for the imported module's async factory. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
 +- **Top-level await.** `ModuleRunner.import()` and a computed `import()` (`dynamicImport`) wait for the imported module's async factory. If its top-level await rejects, that import and every later one of the module reject with the error, as in Node. Importers of a TLA module inside the graph still do not wait (the lazy-chunk limitation in [lazy-compilation](../lazy-compilation/implementation.md)).
  - **CommonJS globals.** `require` of an external, and `__dirname`/`__filename` in a bundled CommonJS module, are not rewritten.
  - **Resolving externals.** `importNative` imports an external as an `import` in a file at the root would (ESM conditions, through `vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER`, still experimental in Node.js). A test runner can override it with its own rules (inlining, conditions).
  - **A computed `import()` costs a round trip per call.** The runner does not cache resolutions (a later file could change the result), so each call asks the server once, plus a payload the first time a bundled module is loaded.
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-index 6a79fc64..ea562e41 100644
+index 04ea9d383..8757ba273 100644
 --- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-@@ -406,6 +406,8 @@ test(
+@@ -351,6 +351,8 @@ test(
          // Each specifier resolves only from `nested/`, not from the payload's directory.
          'nested/loader.js': `export const load = (specifier) => import(specifier);`,
          'nested/target.js': `export const value = 'target';`,
@@ -116,7 +116,7 @@ index 6a79fc64..ea562e41 100644
          'nested/package.json': `{ "imports": { "#inner": "./inner.js" } }`,
          'nested/inner.js': `export const value = 'inner';`,
          'nested/legacy.cjs': `module.exports = { value: 'cjs' };`,
-@@ -450,6 +452,11 @@ test(
+@@ -395,6 +397,11 @@ test(
      // A module of the static graph: the instance a test spies on, not a second, native one.
      expect(await load(pathToFileURL(path.join(dir, 'nested/shared.js')).href)).toBe(shared);
      expect(payloads).toHaveLength(2);
@@ -128,10 +128,10 @@ index 6a79fc64..ea562e41 100644
      // A package import of the importer's package.
      expect((await load('#inner')).value).toBe('inner');
      // CommonJS interop as for a static `import()` in the importer.
-@@ -499,3 +506,33 @@ for (const lazyEvaluation of [false, true]) {
-     },
-   );
- }
+@@ -441,3 +448,33 @@ test(
+     expect(add).toHaveBeenCalledWith(2, 2);
+   },
+ );
 +
 +test(
 +  'a run that reset() evicted during its top-level await leaves the next run alone',

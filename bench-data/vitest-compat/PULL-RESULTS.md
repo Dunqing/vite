@@ -60,6 +60,11 @@ Rebased onto rolldown main `7354b4bb` (2026-12-22, Rolldown `dbce81a2` release b
 `4e8041b`, scripts-pull and `RMR_TOP_LEVEL_THIS=0` as above, on a freshly set up `/home/user/w`): every test has the same
 result as in `pull-tlt-off/` on both sides, so the same 10 N-only files fail. Data: `pull-rebased/`.
 
+`lazyEvaluation` removed (2026-12-22, Rolldown `61f68d34`, the rest as above): the same 10 N-only files and, test by
+test, the same result on both sides, except one Vue test with a time limit on N: `computed.spec.ts` "should not lead to
+exponential perf cost with deeply chained computed" took 40 ms against a limit of 30. It passed in 3 more full vue-core
+runs per side and 5 runs of the file alone per side. Data: `pull-61f68d34/` (`vue-rerun1/` is the first repeat).
+
 C: Vitest 224/1, Vite 84/2 (`http.spec.ts` IPv6 and create-vite's CLI, both also fail on N), vue 185/0. No file passes
 under N and fails under C. Data: `pull-baseline/` (C and N on `eec006d6`), `pull-fix3/` (N on `239acd86`; C.json is
 the baseline's). `pull-fix1/` is an intermediate build (before review fixes); its numbers match `pull-fix3/` except

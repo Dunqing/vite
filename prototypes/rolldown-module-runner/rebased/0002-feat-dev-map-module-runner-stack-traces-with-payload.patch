@@ -1,8 +1,8 @@
-From 5b9cd4eda8941f2c3623766621e2a2794a60f9fb Mon Sep 17 00:00:00 2001
+From 4a61a2803285d0a9b5fdda28160ce83b192c82e2 Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 3 Dec 2026 15:52:08 +0000
-Subject: [PATCH 02/11] feat(dev): map module runner stack traces with payload
- source maps
+Subject: [PATCH] feat(dev): map module runner stack traces with payload source
+ maps
 
 ---
  .../src/binding_dev_engine.rs                 | 28 +++++---
@@ -15,7 +15,7 @@ Subject: [PATCH 02/11] feat(dev): map module runner stack traces with payload
  7 files changed, 126 insertions(+), 36 deletions(-)
 
 diff --git a/crates/rolldown_binding/src/binding_dev_engine.rs b/crates/rolldown_binding/src/binding_dev_engine.rs
-index e50c52bd..24a5632b 100644
+index e50c52bdf..24a5632b5 100644
 --- a/crates/rolldown_binding/src/binding_dev_engine.rs
 +++ b/crates/rolldown_binding/src/binding_dev_engine.rs
 @@ -250,7 +250,7 @@ impl BindingDevEngine {
@@ -68,10 +68,10 @@ index e50c52bd..24a5632b 100644
    Reload {
      reason: String,
 diff --git a/crates/rolldown_dev/src/dev_engine.rs b/crates/rolldown_dev/src/dev_engine.rs
-index 33523642..cc996010 100644
+index 9cf69d6ac..61a55245d 100644
 --- a/crates/rolldown_dev/src/dev_engine.rs
 +++ b/crates/rolldown_dev/src/dev_engine.rs
-@@ -333,18 +333,16 @@ impl DevEngine {
+@@ -335,18 +335,16 @@ impl DevEngine {
    /// module must be in the graph, as a lazy route (an `import()` of it) or as a module.
    ///
    /// A runner that does not know the epoch yet leaves out `s`. It then holds no module numbers,
@@ -95,7 +95,7 @@ index 33523642..cc996010 100644
        .experimental
        .dev_mode
        .as_ref()
-@@ -360,7 +358,9 @@ impl DevEngine {
+@@ -362,7 +360,9 @@ impl DevEngine {
          .into(),
        );
      }
@@ -106,7 +106,7 @@ index 33523642..cc996010 100644
    }
  
    /// `render_patch`, and with `entry` the pull of a module runner (`render_module_runner_entry`).
-@@ -621,6 +621,16 @@ fn random_epoch() -> u32 {
+@@ -619,6 +619,16 @@ fn random_epoch() -> u32 {
    u32::try_from(hash >> 32).expect("the high half of a u64 fits in a u32").max(1)
  }
  
@@ -124,7 +124,7 @@ index 33523642..cc996010 100644
  /// the graph, as a lazy route (its proxy) or as a module, so the host cannot make the engine load
  /// a file that the build never reached. See internal-docs/module-runner/design.md.
 diff --git a/crates/rolldown_dev/src/lib.rs b/crates/rolldown_dev/src/lib.rs
-index f36cc9b8..7d0ed9b6 100644
+index f36cc9b8e..7d0ed9b61 100644
 --- a/crates/rolldown_dev/src/lib.rs
 +++ b/crates/rolldown_dev/src/lib.rs
 @@ -9,7 +9,7 @@ mod watcher_event_handler;
@@ -137,7 +137,7 @@ index f36cc9b8..7d0ed9b6 100644
    },
    rolldown::BundlerConfig,
 diff --git a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
-index 6a641085..df98b4a7 100644
+index 6a641085f..df98b4a79 100644
 --- a/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 +++ b/crates/rolldown_plugin_hmr/src/runtime/module-runner.js
 @@ -20,11 +20,12 @@ import { DevRuntime } from './runtime-extra-dev-common.js';
@@ -272,7 +272,7 @@ index 6a641085..df98b4a7 100644
     * Load an external before the factories that read it run, and register it under its id.
     * @param {string} id
 diff --git a/internal-docs/module-runner/design.md b/internal-docs/module-runner/design.md
-index 380c93cc..54aff0e3 100644
+index 380c93cc0..54aff0e36 100644
 --- a/internal-docs/module-runner/design.md
 +++ b/internal-docs/module-runner/design.md
 @@ -21,10 +21,10 @@ The host forwards the engine's pushes to the runner like to any client (`markSta
@@ -299,10 +299,10 @@ index 380c93cc..54aff0e3 100644
  ## Related
  
 diff --git a/packages/rolldown/src/binding.d.cts b/packages/rolldown/src/binding.d.cts
-index c5842f7e..d4a9d6fb 100644
+index 7516e5519..2e6dc02a7 100644
 --- a/packages/rolldown/src/binding.d.cts
 +++ b/packages/rolldown/src/binding.d.cts
-@@ -1834,7 +1834,7 @@ export declare class BindingDevEngine {
+@@ -1848,7 +1848,7 @@ export declare class BindingDevEngine {
     * `file`, an absolute path: `renderPatch` with the file's module as a lazy root. For the host
     * only, never for a client request: the file must be in the module graph, but the engine reads
     * the path the caller passes. `query` is the runner's have-set; a runner that does not know the
@@ -311,7 +311,7 @@ index c5842f7e..d4a9d6fb 100644
     */
    renderModuleRunnerEntry(file: string, query: string): Promise<BindingResult<BindingModuleRunnerEntryResponse>>
    close(): Promise<void>
-@@ -3051,7 +3051,8 @@ export interface BindingModuleMetaEntry {
+@@ -3067,7 +3067,8 @@ export interface BindingModuleMetaEntry {
  
  /** `BindingPatchResponse` with the engine's epoch, for `renderModuleRunnerEntry`. */
  export type BindingModuleRunnerEntryResponse =
@@ -322,7 +322,7 @@ index c5842f7e..d4a9d6fb 100644
  
  export interface BindingModules {
 diff --git a/packages/rolldown/tests/dev/dev-module-runner.test.ts b/packages/rolldown/tests/dev/dev-module-runner.test.ts
-index 349a97fe..07ba5e15 100644
+index 349a97fec..07ba5e155 100644
 --- a/packages/rolldown/tests/dev/dev-module-runner.test.ts
 +++ b/packages/rolldown/tests/dev/dev-module-runner.test.ts
 @@ -43,7 +43,7 @@ async function setup(

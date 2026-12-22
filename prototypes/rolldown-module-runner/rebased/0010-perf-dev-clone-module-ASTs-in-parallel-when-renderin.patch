@@ -1,8 +1,8 @@
-From c15e9d1a579c702674cb6aa711c84f45e6cf8766 Mon Sep 17 00:00:00 2001
+From d88c869c39d9800fc1281232d2a42699649a331b Mon Sep 17 00:00:00 2001
 From: Dunqing <dengqing0821@gmail.com>
 Date: Thu, 10 Dec 2026 03:43:57 +0000
-Subject: [PATCH 10/11] perf(dev): clone module ASTs in parallel when rendering
- a pulled payload
+Subject: [PATCH] perf(dev): clone module ASTs in parallel when rendering a
+ pulled payload
 
 A pull (an HMR update or a lazy `import()`) cloned the AST of every
 carried module that the render cache missed into a new arena serially,
@@ -18,10 +18,10 @@ payloads are byte-identical.
  1 file changed, 4 insertions(+), 3 deletions(-)
 
 diff --git a/crates/rolldown/src/hmr/hmr_stage.rs b/crates/rolldown/src/hmr/hmr_stage.rs
-index 54962f97..4b46c797 100644
+index 8f58787ab..4d369886d 100644
 --- a/crates/rolldown/src/hmr/hmr_stage.rs
 +++ b/crates/rolldown/src/hmr/hmr_stage.rs
-@@ -1010,11 +1010,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
+@@ -979,11 +979,12 @@ impl<'a, Fs: FileSystem + Clone + 'static> HmrStage<'a, Fs> {
        .iter()
        .zip(&cached)
        .filter(|(_, cached)| cached.is_none())
