@@ -6,6 +6,19 @@ From session `👑 vite runner prefetch` (session_018ogydcJSiUjWvXWeU6YvEr). Tha
 
 Rolldown exports a module runner that does what vitest-dev/vitest#12149 does (one fetch per graph, Rolldown doing the linking and analysis, lazy evaluation), so Vitest can use it instead of a JS re-implementation.
 
+## Update 2026-12-22 (coordinator session_018ogydZPhPqkUByTpghXbRu)
+
+This section supersedes the older ones where they disagree.
+
+- Dunqing/rolldown `feat/dev-module-runner` = 61f68d34: 15 commits on rolldown main 7354b4bb. Rebased from ea1598b8; `lazyEvaluation` removed.
+- Harness: payload files (20d1f54b, `RMR_PAYLOAD_FILES=0` turns them off) and line maps (694bdb9a, `RMR_LINE_MAPS=0`).
+- Results: upstream/perf/rebased-2026-12/ (benchmark, nuxt-test-time, nuxt-vs-lazyimports, payload-files). svelte.dev: about 2x faster load than `lazyImports`. nuxt: load still about 10 ms/file behind it, no end-to-end gain over classic.
+- Compatibility: the same 10 runner-only files. Top-level await of a static dependency is a known limit (upstream/TLA-OPTIONS.md).
+- Upstream drafts are current and ready to share with the team. Nothing is posted.
+- Open: public venue (Rolldown issue first, then Vitest); payload files in or out of a first Vitest PR (recommendation: out); before a Vitest PR, the top-level await fix and the harness's live `process.env` read in getImporter.
+- No live workers. No scheduled check-in.
+- Branches for the user to delete later on Dunqing/rolldown, in addition to those listed below: `wip/dev-module-runner-pre-rebase-ea1598b8`, `wip/dev-module-runner-with-lazy-evaluation`.
+
 ## Update 2026-12-11 (coordinator session_018ogydZPhPqkUByTpghXbRu)
 
 This section supersedes the older ones where they disagree.
