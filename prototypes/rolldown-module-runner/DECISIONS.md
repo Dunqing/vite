@@ -34,3 +34,8 @@
 
 - Engine lock redesign (upstream/perf/render-reuse/LOCK-DESIGN.md: 600-1,200 lines for at most 3-7 ms/file on nuxt; most lock hold is first-visit Vite plugin transforms it would not remove). User's choice: "yes" to skipping it: not built.
 - Where the runner lives (upstream/DEVRUNTIME-OPTION.md, upstream/VITE-RUNNER-COMPARISON.md). User's choice: "sounds good to me": propose (a), the standalone `ModuleRunner extends DevRuntime` in Rolldown, as experimental; raise (b), runtime-neutral hooks in `DevRuntime` with Vite's `ModuleRunner` as the Node layer, as an open question for Vite maintainers in the Rolldown issue. Vite's bundled SSR is framed as the natural next adopter. The engine API is the same in both.
+
+## 2026-12-22
+
+- "rebase and rebenchmark": Dunqing/rolldown `feat/dev-module-runner` ea1598b8 is rebased onto rolldown main 7354b4bb as dbce81a2; the old tip is on `wip/dev-module-runner-pre-rebase-ea1598b8`.
+- `lazyEvaluation` (c71d017 on dbce81a2). User's choice: "Remove lazyEvaluation", once the timings finish. It had no measured gain (40 of 262 svelte.dev modules qualified), is not in the proposal, and is unsound: a side-effect-free module can still read state that changes before it runs (a module saving `globalThis.setTimeout` can get a fake timer). The code stays reachable on `wip/dev-module-runner-with-lazy-evaluation`.
