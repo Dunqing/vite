@@ -10,6 +10,7 @@
 // 7. Vitest's resolve RPC (the mocker's resolver) applies resolve.alias in a bundled environment
 // 6. vi.mock / vi.doMock / vi.importActual / vi.importMock through the runner (VitestRolldownRunner)
 // 8. vi.mock's importer: a stack frame in a payload is mapped to the module's file (the runner's source maps)
+// 9. payload files (vitest-rolldown-payload-server.js, -worker.js): large payloads go to the worker in a file
 //   node patch-vitest5-rolldown-module-runner-pull.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,23 +30,48 @@ const vi = find('function getImporter(name) {')
 const reporter = find(
   '// we are checking that this module was processed by us at one point',
 )
-const rolldownImportFileSource = fs
-  .readFileSync(
-    new URL('./vitest-rolldown-runner5-pull.js', import.meta.url),
-    'utf8',
-  )
-  .trim()
+const source = (name) =>
+  fs.readFileSync(new URL(name, import.meta.url), 'utf8').trim()
 const edits = [
+  [
+    cli,
+    'function createMethodsRPC(project, methodsOptions = {}) {',
+    `${source('./vitest-rolldown-payload-server.js')}
+function createMethodsRPC(project, methodsOptions = {}) {
+\tconst rolldownPayloads = new RolldownPayloadFiles(); /*rmr4*/`,
+  ],
+  // the worker of these methods is gone: it crashed or was killed (`stop` does nothing after that), or it stopped
+  [
+    cli,
+    '\t\tthis._state = RunnerState.STOPPED;\n\t\tthis._eventEmitter.emit("error", error);',
+    '\t\tthis._state = RunnerState.STOPPED;\n\t\tthis._rolldownMethods.rolldownRunnerDispose(); /*rmr4*/\n\t\tthis._eventEmitter.emit("error", error);',
+  ],
+  [
+    cli,
+    '\t\tthis._rpc = createBirpc(createMethodsRPC(this.project, {\n\t\t\tcollect: options.method === "collect",\n\t\t\tcacheFs: worker.cacheFs\n\t\t}), {',
+    '\t\tthis._rpc = createBirpc(this._rolldownMethods = createMethodsRPC(this.project, { /*rmr4*/\n\t\t\tcollect: options.method === "collect",\n\t\t\tcacheFs: worker.cacheFs\n\t\t}), {',
+  ],
+  [
+    cli,
+    '\t\t\tthis._lastTestFiles = [];\n\t\t\tthis._operationLock.resolve();',
+    '\t\t\tthis._rolldownMethods.rolldownRunnerDispose(); /*rmr4*/\n\t\t\tthis._lastTestFiles = [];\n\t\t\tthis._operationLock.resolve();',
+  ],
   [
     cli,
     '\treturn {\n\t\tasync fetch(url, importer, environmentName, options, otelCarrier) {',
     `\tconst rolldownEngine = async (environmentName) => { const bd = project.vite.environments[environmentName].bundledDev; await bd._waitForInitialBuildSuccess(); return bd.devEngine; }; /*rmr4*/
 \treturn {
 \t\tasync rolldownRunnerPatch(environmentName, query) { /*rmr4*/
-\t\t\treturn (await rolldownEngine(environmentName)).renderPatch(query);
+\t\t\treturn rolldownPayloads.send(await (await rolldownEngine(environmentName)).renderPatch(query));
 \t\t},
 \t\tasync rolldownRunnerEntry(environmentName, file, query) { /*rmr4*/
-\t\t\treturn (await rolldownEngine(environmentName)).renderModuleRunnerEntry(file, query);
+\t\t\treturn rolldownPayloads.send(await (await rolldownEngine(environmentName)).renderModuleRunnerEntry(file, query));
+\t\t},
+\t\tasync rolldownRunnerReadPayload(payload) { /*rmr4*/
+\t\t\treturn rolldownPayloads.read(payload);
+\t\t},
+\t\trolldownRunnerDispose() { /*rmr4*/
+\t\t\trolldownPayloads.dispose();
 \t\t},
 \t\tasync rolldownRunnerOutDir(environmentName) { /*rmr4*/
 \t\t\tconst config = project.vite.environments[environmentName].config;
@@ -64,7 +90,8 @@ const edits = [
   [
     test,
     'class TestRunner {',
-    `${rolldownImportFileSource}
+    `${source('./vitest-rolldown-payload-worker.js')}
+${source('./vitest-rolldown-runner5-pull.js')}
 class TestRunner {`,
   ],
   [

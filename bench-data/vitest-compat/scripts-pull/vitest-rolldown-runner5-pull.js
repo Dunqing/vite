@@ -381,7 +381,7 @@ async function rolldownImportFile(testRunner, filepath, source) {
     // The file of the module a stack frame in a payload points into, through the payload's source
     // map: Vitest takes the importer of `vi.mock` from an unmapped frame (`getImporter`).
     originalFile(frame) {
-      const map = frame && this.sourceMaps.get(frame.file)
+      const map = frame && this.sourceMaps.get(frame.file)?.text
       if (!map) return undefined
       let cached = this.payloadMaps.get(frame.file)
       if (cached?.map !== map) {
@@ -412,6 +412,12 @@ async function rolldownImportFile(testRunner, filepath, source) {
       )
     }
     payloadMaps = new Map()
+    // the source maps of large payloads stay in their files until they are read
+    sourceMaps = new RolldownPayloadMaps()
+    getSourceMap(file) {
+      const map = this.sourceMaps.get(file)?.text
+      return map ? { url: file, map } : null
+    }
     // From bench-data/vitest-rolldown-module-runner/scripts/vitest-rolldown-runner.js (bce55a19):
     // externals load through Vitest's evaluator, as with the classic runner: its CommonJS interop
     // (`deps.interopDefault`) unwraps `exports.__esModule` + `exports.default`. Vite's own runner
@@ -471,14 +477,25 @@ async function rolldownImportFile(testRunner, filepath, source) {
     transport: {
       // counted in Vitest's fetch duration like the classic runner's fetches (vitest-12149 harness)
       renderPatch: (query) =>
-        timed(() => state.rpc.rolldownRunnerPatch(environment, query)),
+        timed(async () =>
+          openRolldownPayload(
+            await state.rpc.rolldownRunnerPatch(environment, query),
+            state.rpc.rolldownRunnerReadPayload,
+          ),
+        ),
       renderModuleRunnerEntry: (file, query) =>
-        timed(() => state.rpc.rolldownRunnerEntry(environment, file, query)),
+        timed(async () =>
+          openRolldownPayload(
+            await state.rpc.rolldownRunnerEntry(environment, file, query),
+            state.rpc.rolldownRunnerReadPayload,
+          ),
+        ),
       // `import(x)` with a specifier computed at runtime, resolved from its importer
       resolveDynamicImport: (specifier, importer) =>
         state.rpc.rolldownRunnerResolve(environment, specifier, importer),
     },
   })
+  current?.sourceMaps.clear() // the files of the last test file of this worker
   globalThis.__vitestRolldownRunner = runner
   // Fallback for an importer that is still a payload file (a frame `originalFile` could not map, or a
   // payload without a source map):
