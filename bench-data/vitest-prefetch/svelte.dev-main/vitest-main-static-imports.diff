@@ -1,0 +1,106 @@
+diff --git a/packages/vitest/src/node/cache/fsModuleCache.ts b/packages/vitest/src/node/cache/fsModuleCache.ts
+index 61220884e..d867bf287 100644
+--- a/packages/vitest/src/node/cache/fsModuleCache.ts
++++ b/packages/vitest/src/node/cache/fsModuleCache.ts
+@@ -189,6 +189,7 @@ export class FileSystemModuleCache {
+       imports: meta.imports,
+       mappings: meta.mappings,
+       moduleType: meta.moduleType,
++      staticImports: meta.staticImports,
+       deps: meta.deps,
+       dynamicDeps: meta.dynamicDeps,
+       staticMocks: meta.staticMocks,
+@@ -212,6 +213,7 @@ export class FileSystemModuleCache {
+         imports,
+         mappings,
+         moduleType: fetchResult.moduleType,
++        staticImports: fetchResult.staticImports,
+         deps: transformResult?.deps,
+         dynamicDeps: transformResult?.dynamicDeps,
+         staticMocks: transformResult?.__vitestStaticMocks,
+@@ -694,6 +696,7 @@ export interface CachedInlineModuleMeta {
+   mappings: boolean
+   imports: CachedModuleImports
+   moduleType?: ModuleType
++  staticImports?: string[]
+   deps?: string[]
+   dynamicDeps?: string[]
+   staticMocks?: StaticMockCall[] | null
+diff --git a/packages/vitest/src/node/environments/transformService.ts b/packages/vitest/src/node/environments/transformService.ts
+index d7025ed2c..200d137f9 100644
+--- a/packages/vitest/src/node/environments/transformService.ts
++++ b/packages/vitest/src/node/environments/transformService.ts
+@@ -358,6 +358,7 @@ export class ModuleTransformService {
+         id: moduleGraphModule.id!,
+         tmp: moduleGraphModule.transformResult.__vitestTmp,
+         url: moduleGraphModule.url,
++        staticImports: moduleGraphModule.transformResult.__vitestStaticImports,
+         invalidate: false,
+         moduleType: await this.cachedModuleType(
+           moduleGraphModule.file,
+@@ -406,6 +407,7 @@ export class ModuleTransformService {
+       deps: cachedModule.deps,
+       dynamicDeps: cachedModule.dynamicDeps,
+       __vitestTmp: cachePath,
++      __vitestStaticImports: cachedModule.staticImports,
+       __vitestModuleType: moduleType,
+       __vitestStaticMocks: cachedModule.staticMocks,
+       __vitestSourceMap: cachedModule.sourceMap ?? null,
+@@ -434,6 +436,7 @@ export class ModuleTransformService {
+       url: moduleGraphModule.url,
+       invalidate: false,
+       moduleType,
++      staticImports: cachedModule.staticImports,
+     }
+   }
+ 
+@@ -499,6 +502,9 @@ export class ModuleTransformService {
+       )
+     }
+     const transformResult = moduleGraphModule.transformResult
++    if (transformResult && 'code' in result) {
++      transformResult.__vitestStaticImports = result.staticImports
++    }
+     if (transformResult && moduleGraphModule.id) {
+       transformResult.__vitestStaticMocks ??=
+         getStaticMocks(environment, moduleGraphModule.id) ?? null
+@@ -674,6 +680,7 @@ function getCachedResult(
+     url: result.url,
+     invalidate: result.invalidate,
+     moduleType: result.moduleType,
++    staticImports: result.staticImports,
+   }
+ }
+ 
+@@ -714,6 +721,7 @@ declare module 'vite' {
+     // on-disk location of the transformed code, written by either the
+     // `experimental.fsModuleCache` store or the forks pool's tmp copies
+     __vitestTmp?: string
++    __vitestStaticImports?: string[]
+     __vitestModuleType?: ModuleType
+     // set by the hoistMocks plugin; null when the file was not hoisted
+     __vitestStaticMocks?: StaticMockCall[] | null
+diff --git a/packages/vitest/src/node/pools/rpc.ts b/packages/vitest/src/node/pools/rpc.ts
+index 1a20afbf6..209837a22 100644
+--- a/packages/vitest/src/node/pools/rpc.ts
++++ b/packages/vitest/src/node/pools/rpc.ts
+@@ -162,6 +162,7 @@ export function createMethodsRPC(
+           url: node.url,
+           invalidate: false,
+           moduleType: transformResult.__vitestModuleType,
++          staticImports: transformResult.__vitestStaticImports,
+         }
+         warm[node.url] = entry
+         if (node.id !== node.url) {
+diff --git a/packages/vitest/src/types/general.ts b/packages/vitest/src/types/general.ts
+index 24f97d871..38f4784da 100644
+--- a/packages/vitest/src/types/general.ts
++++ b/packages/vitest/src/types/general.ts
+@@ -87,6 +87,7 @@ export interface FetchCachedFileSystemResult {
+   url: string
+   invalidate: boolean
+   moduleType?: ModuleType
++  staticImports?: string[]
+ }
+ 
+ // These need to be compatible with Tinyrainbow's bg-colors, and CSS's background-color
