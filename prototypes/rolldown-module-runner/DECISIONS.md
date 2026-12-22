@@ -39,3 +39,5 @@
 
 - "rebase and rebenchmark": Dunqing/rolldown `feat/dev-module-runner` ea1598b8 is rebased onto rolldown main 7354b4bb as dbce81a2; the old tip is on `wip/dev-module-runner-pre-rebase-ea1598b8`.
 - `lazyEvaluation` (c71d017 on dbce81a2). User's choice: "Remove lazyEvaluation", once the timings finish. It had no measured gain (40 of 262 svelte.dev modules qualified), is not in the proposal, and is unsound: a side-effect-free module can still read state that changes before it runs (a module saving `globalThis.setTimeout` can get a fake timer). The code stays reachable on `wip/dev-module-runner-with-lazy-evaluation`.
+- `lazyEvaluation` is removed: `feat/dev-module-runner` = 61f68d34, 15 commits on rolldown main 7354b4bb.
+- nuxt gap to `lazyImports` (upstream/perf/rebased-2026-12/nuxt-vs-lazyimports/): +20 ms/file, mostly payload delivery and modules `lazyImports` doesn't run; not the engine lock. User's choice: "Build both fixes": payloads handed over as temp files with the map read only when needed, and decoding only the needed module's map, both in the Vitest-side harness. Not building: running modules only when used (1-2 weeks in Rolldown, up to 9 ms/file).
