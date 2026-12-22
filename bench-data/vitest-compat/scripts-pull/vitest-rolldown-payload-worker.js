@@ -43,6 +43,21 @@ class RolldownPayloadMap {
     }
     return this.#text
   }
+  // the map with its mappings decoded by line, see vitest-rolldown-payload-lines.js
+  #lines
+  lines(file, resolve) {
+    if (this.#lines === undefined) {
+      const { text } = this
+      try {
+        this.#lines = text ? createRolldownLineMap(text, file, resolve) : null
+      } catch {
+        this.#lines = null
+      }
+      // the rest of the map (the sources' content) is not needed any more
+      if (this.#lines) this.#text = null
+    }
+    return this.#lines
+  }
   release() {
     if (!this.#file) return
     const { fd } = this.#file

@@ -11,6 +11,8 @@
 // 6. vi.mock / vi.doMock / vi.importActual / vi.importMock through the runner (VitestRolldownRunner)
 // 8. vi.mock's importer: a stack frame in a payload is mapped to the module's file (the runner's source maps)
 // 9. payload files (vitest-rolldown-payload-server.js, -worker.js): large payloads go to the worker in a file
+// 10. stack traces decode single lines of a payload's map (vitest-rolldown-payload-lines.js), which Vitest's
+//    `EvaluatedModules` gives to Vite's interceptor
 //   node patch-vitest5-rolldown-module-runner-pull.mjs <vitest package dir> [--revert]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,6 +29,7 @@ const cli = find('function createMethodsRPC(project, methodsOptions = {})')
 const test = find('class TestRunner {')
 const runnerChunk = find('class VitestModuleRunner extends')
 const vi = find('function getImporter(name) {')
+const evaluatedModules = find('class VitestEvaluatedModules extends')
 const reporter = find(
   '// we are checking that this module was processed by us at one point',
 )
@@ -91,6 +94,7 @@ function createMethodsRPC(project, methodsOptions = {}) {
     test,
     'class TestRunner {',
     `${source('./vitest-rolldown-payload-worker.js')}
+${source('./vitest-rolldown-payload-lines.js')}
 ${source('./vitest-rolldown-runner5-pull.js')}
 class TestRunner {`,
   ],
@@ -98,6 +102,11 @@ class TestRunner {`,
     runnerChunk,
     '\t\t\tsourcemapInterceptor: "prepareStackTrace",',
     '\t\t\tsourcemapInterceptor: process.env.VITEST_ROLLDOWN_MODULE_RUNNER === "1" ? { retrieveSourceMap: (file) => globalThis.__vitestRolldownRunner?.getSourceMap(file) ?? null } : "prepareStackTrace", /*rmr4*/',
+  ],
+  [
+    evaluatedModules,
+    '\tgetModuleSourceMapById(id) {',
+    '\tgetModuleSourceMapById(id) {\n\t\tconst payload = globalThis.__vitestRolldownRunner?.lineMap(id); /*rmr4*/\n\t\tif (payload) return payload;',
   ],
   [
     vi,

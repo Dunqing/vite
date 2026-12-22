@@ -381,7 +381,19 @@ async function rolldownImportFile(testRunner, filepath, source) {
     // The file of the module a stack frame in a payload points into, through the payload's source
     // map: Vitest takes the importer of `vi.mock` from an unmapped frame (`getImporter`).
     originalFile(frame) {
-      const map = frame && this.sourceMaps.get(frame.file)?.text
+      if (!frame) return undefined
+      const lineMap = this.lineMap(frame.file)
+      if (lineMap) {
+        // the last mapping of the frame's line at or before its column
+        const segment = lineMap._decoded[frame.line - 1]?.findLast(
+          (segment) => segment[0] <= frame.column - 1,
+        )
+        return this.sourceFile(
+          lineMap.sources[segment?.[1]],
+          lineMap.sourceRoot,
+        )
+      }
+      const map = this.sourceMaps.get(frame.file)?.text
       if (!map) return undefined
       let cached = this.payloadMaps.get(frame.file)
       if (cached?.map !== map) {
@@ -400,6 +412,10 @@ async function rolldownImportFile(testRunner, filepath, source) {
       const entry = cached.consumer.findEntry(frame.line - 1, frame.column - 1)
       const source =
         entry?.generatedLine === frame.line - 1 && entry.originalSource
+      return this.sourceFile(source, cached.root)
+    }
+    // the file of a source of a payload's map
+    sourceFile(source, sourceRoot) {
       // a virtual module has no file to resolve a relative path from (Rolldown writes `\0` ids
       // relative to the output directory, `../../\0virtual:x`)
       if (!source || source.includes('\0')) return undefined
@@ -407,11 +423,23 @@ async function rolldownImportFile(testRunner, filepath, source) {
       const query = source.indexOf('?')
       return nodePath.resolve(
         this.outDir ?? root,
-        cached.root,
+        sourceRoot ?? '',
         query === -1 ? source : source.slice(0, query),
       )
     }
     payloadMaps = new Map()
+    // The map of a payload for Vite's stack trace interceptor (`VitestEvaluatedModules`), which looks up
+    // `file` with percent-encoded white space decoded.
+    lineMap(file) {
+      if (!ROLLDOWN_LINE_MAPS) return undefined
+      const map = this.sourceMaps.get(file)
+      if (!map && file?.includes('/__rolldown_hmr_patch.js?')) {
+        for (const [name, candidate] of this.sourceMaps)
+          if (name.replace(/%(?:20|09|0[ad])/gi, decodeURIComponent) === file)
+            return candidate.lines(name, nodePath.resolve)
+      }
+      return map?.lines(file, nodePath.resolve)
+    }
     // the source maps of large payloads stay in their files until they are read
     sourceMaps = new RolldownPayloadMaps()
     getSourceMap(file) {
