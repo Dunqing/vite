@@ -1,0 +1,1379 @@
+
+ RUN  v5.2.0-beta.3 /home/user/w/saas
+
+[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+······-·····················stdout | tests/integration/user-ban.test.ts > banning an account that owns teams > resets the staff limit overrides of the owned team, except a restriction below Free
+{"event":"team_limit_overrides_reset","teamId":"team_mxydvksz_23","subscriptionId":"sub_owned_deal","reason":"subscription_canceled","previousOverrides":{"projects":0,"seats":50},"previousHideFromCustomer":false,"limitOverrides":"{\"limits\":{\"projects\":0}}"}
+
+··········stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > a Stripe failure still bans the user and enqueues the retry
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.cancel","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > a Stripe failure still bans the user and enqueues the retry
+Ban cleanup failed: Stripe cancellation for team team_mxydvkwb_36 Error: Stripe is unreachable for sub_flaky
+    at Object.cancel (/home/user/w/saas/tests/integration/user-ban.test.ts:30:11)
+    at run (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:113:35)
+    at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+    at /home/user/w/saas/src/utils/trace.ts:14:17
+    at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+    at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+    at cancelTeamSubscriptionAsAdmin (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:111:73)
+    at async Promise.all (index 0)
+    at async mapInBatches (/home/user/w/saas/src/utils/map-in-batches.ts:15:19)
+    at async cancelOwnedTeamSubscriptions (/home/user/w/saas/src/lib/admin/user-ban.ts:224:19)
+
+stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > a subscription neither Stripe nor the queue took is not counted as cancelled
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.cancel","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > a subscription neither Stripe nor the queue took is not counted as cancelled
+Ban cleanup failed: Stripe cancellation for team team_mxydvkx8_39 Error: Stripe is unreachable for sub_lost
+    at Object.cancel (/home/user/w/saas/tests/integration/user-ban.test.ts:30:11)
+    at run (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:113:35)
+    at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+    at /home/user/w/saas/src/utils/trace.ts:14:17
+    at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+    at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+    at cancelTeamSubscriptionAsAdmin (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:111:73)
+    at async Promise.all (index 0)
+    at async mapInBatches (/home/user/w/saas/src/utils/map-in-batches.ts:15:19)
+    at async cancelOwnedTeamSubscriptions (/home/user/w/saas/src/lib/admin/user-ban.ts:224:19)
+
+stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > a subscription neither Stripe nor the queue took is not counted as cancelled
+Ban cleanup failed: cancellation retry enqueue for team team_mxydvkx8_39; subscription sub_lost is still live: no scheduled_job row was saved, so it needs a manual cancellation Error: Queue is unavailable
+    at /home/user/w/saas/tests/integration/user-ban.test.ts:494:42
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+·····stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > one team's Stripe failure does not stop the other team or the rest of the ban
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.cancel","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/user-ban.test.ts > banning an account that owns teams > one team's Stripe failure does not stop the other team or the rest of the ban
+Ban cleanup failed: Stripe cancellation for team team_mxydvkyt_45 Error: Stripe is unreachable for sub_bad
+    at Object.cancel (/home/user/w/saas/tests/integration/user-ban.test.ts:30:11)
+    at run (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:113:35)
+    at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+    at /home/user/w/saas/src/utils/trace.ts:14:17
+    at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+    at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+    at cancelTeamSubscriptionAsAdmin (/home/user/w/saas/src/lib/admin/team-billing-admin.ts:111:73)
+    at async Promise.all (index 0)
+    at async mapInBatches (/home/user/w/saas/src/utils/map-in-batches.ts:15:19)
+    at async cancelOwnedTeamSubscriptions (/home/user/w/saas/src/lib/admin/user-ban.ts:224:19)
+
+··········stderr | tests/integration/user-ban.test.ts > the ban notice > a rejected queue write reports queue-failed and stamps no notice on the event
+Ban cleanup failed: ban notice email Error: Queue is unavailable
+    at Object.<anonymous> (/home/user/w/saas/tests/integration/user-ban.test.ts:644:10)
+    at Object.Mock [as send] (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/spy.BeRyu2Ol.js:395:25)
+    at enqueueTransactionalEmail (/home/user/w/saas/src/utils/email.tsx:206:28)
+    at async sendBanNoticeEmail (/home/user/w/saas/src/utils/email.tsx:621:2)
+    at async Module.banUser (/home/user/w/saas/src/lib/admin/user-ban.ts:400:44)
+    at async /home/user/w/saas/tests/integration/user-ban.test.ts:646:18
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+·················································[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+······stderr | tests/integration/user-ban.test.ts > re-banning, and two bans at once > a second ban repairs the session delete the first one failed
+Ban cleanup failed: KV sessions Error: KV is unreachable
+    at deleteAllSessionsOfUser (/home/user/w/saas/tests/integration/user-ban.test.ts:65:11)
+    at enforceBanCleanup (/home/user/w/saas/src/lib/admin/user-ban.ts:329:58)
+    at async Module.banUser (/home/user/w/saas/src/lib/admin/user-ban.ts:395:17)
+    at async /home/user/w/saas/tests/integration/user-ban.test.ts:826:17
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+···········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/api-routes.test.ts > an invitation is created without naming a role
+
+
+=== team-invitation email - logged, not sent (local mode) ===
+To: invitee-x_mxydvla9_93@example.com
+Subject: Api Caller invited you to join "Api Team" on localhost
+
+You've been invited to join a team on localhost
+
+Hello,
+
+Api Caller has invited you to join the "Api Team" team on localhost.
+
+Accept Invitation: http://localhost:3000/team-invite?token=nPbQ4jQ6cuQQ6lyYltp8wVf4DiMno_IwzI8kF0j4o5U
+
+This invitation was sent to invitee-x_mxydvla9_93@example.com and expires in 7 days. If you do not have an account yet, you can create one when you accept the invitation. If you did not expect this invitation, you can safely ignore this email.
+
+If you're having trouble with the button above, copy and paste this URL into your browser:
+http://localhost:3000/team-invite?token=nPbQ4jQ6cuQQ6lyYltp8wVf4DiMno_IwzI8kF0j4o5U
+
+This is an automated message from localhost. If you have questions, reply to this email.
+=== end of email ===
+
+
+························[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···-stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the trial stamp survives later lifecycle events and replays
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+······stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > customer.subscription.deleted reverts the team to free
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > customer.subscription.deleted drops every raise, and keeps a restriction below Free with its flag
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+·····stdout | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a team with only raises ends with no stored value
+{"event":"team_limit_overrides_reset","teamId":"team_a","subscriptionId":"sub_test","reason":"subscription_canceled","previousOverrides":{"seats":50},"previousHideFromCustomer":false,"limitOverrides":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a team with only raises ends with no stored value
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RETAINS the reservation on an ambiguous Stripe failure
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.create","outcome":"network_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a failed payment (past_due) does not change the stored value, and recovery gives the limits back
+{"event":"admin_alert","kind":"payment_failed","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+·-··stdout | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > unpaid moves the team to Free, so it resets too
+{"event":"team_limit_overrides_reset","teamId":"team_a","subscriptionId":"sub_test","reason":"subscription_unpaid","previousOverrides":{"projects":0,"seats":50},"previousHideFromCustomer":true,"limitOverrides":"{\"hideFromCustomer\":true,\"limits\":{\"projects\":0}}"}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RELEASES the reservation and refuses a declined card as final
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.create","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RELEASES the reservation and refuses a declined card as final
+completeTrialSubscription: Stripe rejected the payment method StripeCardError: card declined
+    at __vite_ssr_import_0__.test.skipIf.each.__vi_import_1__.default.errors.StripeInvalidRequestError.message (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:323:84)
+    at Object.create (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:337:10)
+    at Object.create (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:122:21)
+    at run (/home/user/w/saas/src/lib/teams/trial-subscription.ts:52:35)
+    at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+    at /home/user/w/saas/src/utils/trace.ts:14:17
+    at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+    at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+    at createTrialSubscription (/home/user/w/saas/src/lib/teams/trial-subscription.ts:50:45)
+    at Module.completeTrialSubscription (/home/user/w/saas/src/lib/teams/trial-subscription.ts:136:24) {
+  type: 'StripeCardError',
+  raw: { message: 'card declined' },
+  rawType: undefined,
+  detail: undefined,
+  headers: undefined,
+  requestId: undefined,
+  statusCode: undefined,
+  userMessage: undefined,
+  advice_code: undefined,
+  charge: undefined,
+  code: undefined,
+  decline_code: '',
+  doc_url: undefined,
+  network_advice_code: undefined,
+  network_decline_code: undefined,
+  param: undefined,
+  payment_intent: undefined,
+  payment_method: undefined,
+  payment_method_type: undefined,
+  request_log_url: undefined,
+  setup_intent: undefined,
+  source: undefined,
+  user_message: undefined
+}
+
+·stdout | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a staff save during the reset write > a raise saved after a read of no overrides does not survive on the Free row
+{"event":"team_limit_overrides_reset","teamId":"team_a","subscriptionId":"sub_test","reason":"subscription_canceled","previousOverrides":{"projects":0,"seats":50},"previousHideFromCustomer":true,"limitOverrides":"{\"hideFromCustomer\":true,\"limits\":{\"projects\":0}}"}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RELEASES the reservation and refuses an unsupported payment method type as final
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.create","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+·····stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RELEASES the reservation and refuses an unsupported payment method type as final
+completeTrialSubscription: Stripe rejected the payment method StripeInvalidRequestError: unsupported
+    at /home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:323:212
+    at Object.create (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:337:10)
+    at Object.create (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:122:21)
+    at run (/home/user/w/saas/src/lib/teams/trial-subscription.ts:52:35)
+    at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+    at /home/user/w/saas/src/utils/trace.ts:14:17
+    at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+    at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+    at createTrialSubscription (/home/user/w/saas/src/lib/teams/trial-subscription.ts:50:45)
+    at Module.completeTrialSubscription (/home/user/w/saas/src/lib/teams/trial-subscription.ts:136:24) {
+  type: 'StripeInvalidRequestError',
+  raw: { message: 'unsupported', param: 'default_payment_method' },
+  rawType: undefined,
+  detail: undefined,
+  headers: undefined,
+  requestId: undefined,
+  statusCode: undefined,
+  userMessage: undefined,
+  advice_code: undefined,
+  charge: undefined,
+  code: undefined,
+  decline_code: undefined,
+  doc_url: undefined,
+  network_advice_code: undefined,
+  network_decline_code: undefined,
+  param: 'default_payment_method',
+  payment_intent: undefined,
+  payment_method: undefined,
+  payment_method_type: undefined,
+  request_log_url: undefined,
+  setup_intent: undefined,
+  source: undefined,
+  user_message: undefined
+}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > completeTrialSubscription RELEASES the reservation and rethrows a credential failure
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.create","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+···stdout | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a staff save during the reset write > the slot release uses the same guard
+{"event":"team_limit_overrides_reset","teamId":"team_a","subscriptionId":"sub_test","reason":"subscription_missing","previousOverrides":{"projects":0,"seats":50},"previousHideFromCustomer":true,"limitOverrides":"{\"hideFromCustomer\":true,\"limits\":{\"projects\":0}}"}
+
+stdout | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a replayed webhook changes nothing, and does not remove a later staff grant
+{"event":"team_limit_overrides_reset","teamId":"team_a","subscriptionId":"sub_test","reason":"subscription_canceled","previousOverrides":{"projects":0,"seats":50},"previousHideFromCustomer":true,"limitOverrides":"{\"hideFromCustomer\":true,\"limits\":{\"projects\":0}}"}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a replayed webhook changes nothing, and does not remove a later staff grant
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a replayed webhook changes nothing, and does not remove a later staff grant
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > the staff limit overrides of the team > a replayed webhook changes nothing, and does not remove a later staff grant
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/oauth-provider.test.ts > revoking a grant kills its access token
+OAuth error response: 401 invalid_token - Invalid access token
+
+·········stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > a terminal webhook for a previous subscription cannot detach its replacement
+{"event":"admin_alert","kind":"paid_subscription_canceled","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > invoice.paid recovers a past_due team to active
+{"event":"admin_alert","kind":"payment_failed","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+·······stderr | tests/integration/trial-reservation-lifecycle.test.ts > recovery releases a stale reservation whose recorded subscription no longer exists
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.retrieve","outcome":"upstream_error","statusCode":null,"providerCode":"resource_missing"}
+
+stderr | tests/integration/subscription-billing.test.ts > Stripe subscription webhook handling > invoice.payment_failed marks the team past_due
+{"event":"admin_alert","kind":"payment_failed","severity":"warning","subjectType":"team","subjectId":"team_a","teamId":"team_a","details":null}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > recovery releases when a re-driven creation is definitely rejected
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.create","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+·········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··-······stderr | tests/integration/trial-reservation-lifecycle.test.ts > recovery keeps the reservation when the cancel of a lost trial fails
+{"event":"stripe_call_failed","provider":"stripe","operation":"subscriptions.cancel","outcome":"network_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/trial-reservation-lifecycle.test.ts > recovery keeps the reservation when the cancel of a lost trial fails
+settleStaleTrialReservations: reservation settle failed {
+  reservationId: 'ttrl_LWSpYCKBPNtfjqQEvTAPmcBR',
+  error: StripeConnectionError: network blip
+      at Object.cancel (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:773:10)
+      at Object.cancel (/home/user/w/saas/tests/integration/trial-reservation-lifecycle.test.ts:136:21)
+      at run (/home/user/w/saas/src/lib/teams/trial-subscription.ts:198:35)
+      at run (/home/user/w/saas/src/lib/billing/stripe-call.ts:78:26)
+      at /home/user/w/saas/src/utils/trace.ts:14:17
+      at withSpan (/home/user/w/saas/src/utils/trace.ts:12:39)
+      at callStripe (/home/user/w/saas/src/lib/billing/stripe-call.ts:71:43)
+      at discardLosingTrial (/home/user/w/saas/src/lib/teams/trial-subscription.ts:196:105)
+      at finalizeOrRelease (/home/user/w/saas/src/lib/teams/trial-subscription.ts:357:9)
+      at async settleReservation (/home/user/w/saas/src/lib/teams/trial-subscription.ts:303:3) {
+    type: 'StripeConnectionError',
+    raw: { message: 'network blip' },
+    rawType: undefined,
+    detail: undefined,
+    headers: undefined,
+    requestId: undefined,
+    statusCode: undefined,
+    userMessage: undefined,
+    advice_code: undefined,
+    charge: undefined,
+    code: undefined,
+    decline_code: undefined,
+    doc_url: undefined,
+    network_advice_code: undefined,
+    network_decline_code: undefined,
+    param: undefined,
+    payment_intent: undefined,
+    payment_method: undefined,
+    payment_method_type: undefined,
+    request_log_url: undefined,
+    setup_intent: undefined,
+    source: undefined,
+    user_message: undefined
+  }
+}
+
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···stderr | tests/integration/oauth-provider.test.ts > a full page of unrenewable clients cannot starve a healthy one out of the sweep
+OAuth clients could not be renewed { missing: 100, failed: 0 }
+
+··stderr | tests/integration/oauth-provider.test.ts > a garbage bearer token is rejected with the discovery pointer
+OAuth error response: 401 invalid_token - Invalid access token
+
+······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+······stdout | tests/integration/retention-sweep.test.ts > an unreferenced R2 object is deleted once it is old enough
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/orphan-1797924594251.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > an unreferenced R2 object is deleted once it is old enough
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 1, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > an orphan delete purges the edge copy of each deleted key, and only those
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/purged-orphan-1797924594264.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > an orphan delete purges the edge copy of each deleted key, and only those
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 1, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > a recently uploaded object is left alone even with no row pointing at it
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 0, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > objects outside the CMS image prefix are never listed, so never deleted
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 0, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > referenced keys spread across lookup chunk boundaries all survive one page
+purgeOrphanedR2Objects: deleted 98 orphaned object(s) [
+  'cms-images/blog/chunked_mxydvrl3_55-00001.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00002.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00003.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00004.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00005.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00006.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00007.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00008.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00009.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00010.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00011.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00012.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00013.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00014.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00015.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00016.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00017.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00018.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00019.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00020.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00021.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00022.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00023.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00024.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00025.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00026.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00027.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00028.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00029.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00030.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00031.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00032.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00033.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00034.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00035.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00036.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00037.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00038.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00039.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00040.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00041.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00042.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00043.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00044.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00045.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00046.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00047.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00048.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00051.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00052.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00053.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00054.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00055.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00056.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00057.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00058.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00059.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00060.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00061.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00062.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00063.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00064.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00065.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00066.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00067.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00068.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00069.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00070.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00071.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00072.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00073.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00074.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00075.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00076.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00077.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00078.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00079.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00080.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00081.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00082.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00083.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00084.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00085.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00086.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00087.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00088.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00089.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00090.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00091.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00092.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00093.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00094.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00095.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00096.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00097.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00098.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00100.png',
+  'cms-images/blog/chunked_mxydvrl3_55-00101.png'
+]
+
+stdout | tests/integration/retention-sweep.test.ts > referenced keys spread across lookup chunk boundaries all survive one page
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 98, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > the sweep follows the list cursor and deletes an orphan on the second page
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/paged_mxydvrli_57-a.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > the sweep follows the list cursor and deletes an orphan on the second page
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/paged_mxydvrli_57-c.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > the sweep follows the list cursor and deletes an orphan on the second page
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 2, pagesWalked: 2 }
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the delete cap parks its cursor and the next run finishes the walk
+purgeOrphanedR2Objects: deleted 499 orphaned object(s) [
+  'cms-images/blog/delete-cap_mxydvrm0_59-00000.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00001.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00002.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00003.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00004.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00005.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00006.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00007.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00008.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00009.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00010.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00011.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00012.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00013.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00014.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00015.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00016.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00017.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00018.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00019.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00020.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00021.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00022.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00023.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00024.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00025.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00026.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00027.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00028.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00029.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00030.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00031.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00032.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00033.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00034.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00035.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00036.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00037.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00038.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00039.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00040.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00041.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00042.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00043.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00044.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00045.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00046.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00047.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00048.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00049.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00050.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00051.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00052.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00053.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00054.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00055.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00056.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00057.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00058.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00059.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00060.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00061.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00062.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00063.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00064.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00065.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00066.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00067.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00068.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00069.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00070.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00071.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00072.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00073.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00074.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00075.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00076.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00077.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00078.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00079.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00080.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00081.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00082.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00083.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00084.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00085.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00086.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00087.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00088.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00089.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00090.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00091.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00092.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00093.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00094.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00095.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00096.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00097.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00098.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00099.png',
+  ... 399 more items
+]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the delete cap parks its cursor and the next run finishes the walk
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/delete-cap_mxydvrm0_59-00499.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the delete cap parks its cursor and the next run finishes the walk
+purgeOrphanedR2Objects: run finished at delete cap { deletedCount: 500, pagesWalked: 2 }
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the delete cap parks its cursor and the next run finishes the walk
+purgeOrphanedR2Objects: deleted 2 orphaned object(s) [
+  'cms-images/blog/delete-cap_mxydvrm0_59-00500.png',
+  'cms-images/blog/delete-cap_mxydvrm0_59-00501.png'
+]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the delete cap parks its cursor and the next run finishes the walk
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 2, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00000.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00001.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00002.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00003.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00004.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: run finished at page cap { deletedCount: 5, pagesWalked: 5 }
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/page-cap_mxydvrmv_60-00005.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a run that reaches the page cap parks its cursor, and a completed walk clears it
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 1, pagesWalked: 1 }
+
+········stderr | tests/integration/retention-sweep.test.ts > a stale stored cursor is cleared and the same run restarts from the top
+purgeOrphanedR2Objects: stored cursor rejected, restarting the walk Error: list: The cursor is invalid. (10006)
+    at Object.list (/home/user/w/saas/tests/integration/retention-sweep.test.ts:258:11)
+    at listOrphanPage (/home/user/w/saas/src/lib/maintenance/retention.ts:128:25)
+    at Module.purgeOrphanedR2Objects (/home/user/w/saas/src/lib/maintenance/retention.ts:201:39)
+    at async /home/user/w/saas/tests/integration/retention-sweep.test.ts:474:23
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+stdout | tests/integration/retention-sweep.test.ts > a stale stored cursor is cleared and the same run restarts from the top
+purgeOrphanedR2Objects: deleted 1 orphaned object(s) [ 'cms-images/blog/stale-cursor_mxydvrnk_61-00000.png' ]
+
+stdout | tests/integration/retention-sweep.test.ts > a stale stored cursor is cleared and the same run restarts from the top
+purgeOrphanedR2Objects: run finished at completed walk { deletedCount: 1, pagesWalked: 1 }
+
+stdout | tests/integration/retention-sweep.test.ts > history over the cap is cut back to it, and an entry under the cap is untouched
+purgeExcessCmsEntryVersions: pruned the history of 1 entries
+
+stdout | tests/integration/retention-sweep.test.ts > the version-history sweep is idempotent: a second run prunes nothing
+purgeExcessCmsEntryVersions: pruned the history of 1 entries
+
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··························[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·········stderr | tests/integration/mcp-server.test.ts > an agent creates a team, discovers its roles, and invites a member
+
+
+=== team-invitation email - logged, not sent (local mode) ===
+To: invitee_mxydvve8_24@example.com
+Subject: Mcp Agent invited you to join "Agent Team_mxydvvbi_22" on localhost
+
+You've been invited to join a team on localhost
+
+Hello,
+
+Mcp Agent has invited you to join the "Agent Team_mxydvvbi_22" team on localhost.
+
+Accept Invitation: http://localhost:3000/team-invite?token=82CD-vzfg8TNfqzCQ_Yl23RFP0-n0wGc7xfXG_Nm_QE
+
+This invitation was sent to invitee_mxydvve8_24@example.com and expires in 7 days. If you do not have an account yet, you can create one when you accept the invitation. If you did not expect this invitation, you can safely ignore this email.
+
+If you're having trouble with the button above, copy and paste this URL into your browser:
+http://localhost:3000/team-invite?token=82CD-vzfg8TNfqzCQ_Yl23RFP0-n0wGc7xfXG_Nm_QE
+
+This is an automated message from localhost. If you have questions, reply to this email.
+=== end of email ===
+
+
+······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····················[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·--------···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/credential-revocation-races.test.ts > passkey sign-up after a Google reclaim > refuses a sign-up that completes after the reclaim
+Failed to register passkey: Error: Passkey sign-up refused: the account was claimed
+    at verifyPasskeyRegistration (/home/user/w/saas/src/utils/webauthn.ts:73:9)
+    at async /home/user/w/saas/src/app/[locale]/(auth)/sign-up/passkey-sign-up.actions.ts:119:3
+    at async runServerCode (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:393:14)
+    at async executeValidatedMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:544:14)
+    at async executeMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:580:8)
+    at async next (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:566:10)
+    at async run (/home/user/w/saas/src/lib/safe-action.ts:89:13)
+    at async /home/user/w/saas/src/utils/trace.ts:14:11
+    at async executeMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:556:8)
+    at async next (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:566:10)
+
+stderr | tests/integration/credential-revocation-races.test.ts > passkey sign-up after a Google reclaim > refuses a sign-up that completes after the reclaim
+Action refused {
+  action: 'completePasskeyRegistrationAction',
+  code: 'PRECONDITION_FAILED',
+  reason: 'Client.Auth.SignUp.errorRegisterFailed'
+}
+
+stderr | tests/integration/credential-revocation-races.test.ts > passkey sign-up after a Google reclaim > rolls back the session of a sign-up whose insert landed before the reclaim
+Failed to register passkey: Error: Session refused: the passkey was removed
+    at createSessionUnlessBanned (/home/user/w/saas/src/utils/auth.ts:139:10)
+    at async /home/user/w/saas/src/app/[locale]/(auth)/sign-up/passkey-sign-up.actions.ts:138:31
+    at async runServerCode (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:393:14)
+    at async executeValidatedMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:544:14)
+    at async executeMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:580:8)
+    at async next (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:566:10)
+    at async run (/home/user/w/saas/src/lib/safe-action.ts:89:13)
+    at async /home/user/w/saas/src/utils/trace.ts:14:11
+    at async executeMiddlewareStack (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:556:8)
+    at async next (/home/user/w/saas/node_modules/.pnpm/next-safe-action@8.7.3_next@16.4.5_@babel+core@8.0.6_@types+node@25.9.9_react-dom@19.3._493be513a1a36e22409f9591e3546ad8/node_modules/next-safe-action/dist/index.mjs?v=6bef0f71:566:10)
+
+stderr | tests/integration/credential-revocation-races.test.ts > passkey sign-up after a Google reclaim > rolls back the session of a sign-up whose insert landed before the reclaim
+Action refused {
+  action: 'completePasskeyRegistrationAction',
+  code: 'PRECONDITION_FAILED',
+  reason: 'Client.Auth.SignUp.errorRegisterFailed'
+}
+
+·····stderr | tests/integration/credential-revocation-races.test.ts > passkey sign-in that overlaps a Google reclaim > rolls back the session when the reclaim removes the passkey after it verified
+Action refused {
+  action: 'verifyAuthenticationAction',
+  code: 'FORBIDDEN',
+  reason: 'Client.Settings.Security.errorAuthFailed'
+}
+
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··············[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stdout | tests/integration/team-limit-overrides.test.ts > the seat limit > refuses at the plan value, and passes after a higher override
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwasv_1","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":2},"hideFromCustomer":false,"reason":"Integration test"}
+
+·stdout | tests/integration/team-limit-overrides.test.ts > the seat limit > a lower override refuses earlier and removes no member
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwavp_8","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":1},"hideFromCustomer":false,"reason":"Integration test"}
+
+stdout | tests/integration/team-limit-overrides.test.ts > the seat limit > a lower override refuses earlier and removes no member
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwavp_8","staffUserId":"usr_staff_limit_overrides","previousOverrides":{"seats":1},"previousHideFromCustomer":false,"overrides":{},"hideFromCustomer":false,"reason":"Integration test"}
+
+stdout | tests/integration/team-limit-overrides.test.ts > the seat limit copy > the plan refusal and notice use the plan copy
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwaxu_17","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{},"hideFromCustomer":false,"reason":"Integration test"}
+
+··stdout | tests/integration/team-limit-overrides.test.ts > the seat limit copy > the visible override refusal and notice use the custom copy
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwayn_22","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":1},"hideFromCustomer":false,"reason":"Integration test"}
+
+stdout | tests/integration/team-limit-overrides.test.ts > the seat limit copy > the hidden override refusal and notice use the hidden_custom copy
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwazf_27","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":1},"hideFromCustomer":true,"reason":"Integration test"}
+
+stdout | tests/integration/team-limit-overrides.test.ts > the stored value > the hide flag is stored with the limits, changes no limit, and goes with the last limit
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwb0u_37","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":2},"hideFromCustomer":true,"reason":"Integration test"}
+
+stdout | tests/integration/team-limit-overrides.test.ts > the stored value > the hide flag is stored with the limits, changes no limit, and goes with the last limit
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwb0u_37","staffUserId":"usr_staff_limit_overrides","previousOverrides":{"seats":2},"previousHideFromCustomer":true,"overrides":{},"hideFromCustomer":false,"reason":"Integration test"}
+
+·····stdout | tests/integration/team-limit-overrides.test.ts > the stored value > a paid plan with no paid access suspends a raise, and the view says which keys apply
+{"event":"team_limit_overrides_set","teamId":"team_limit_overrides_mxydwb1r_41","staffUserId":"usr_staff_limit_overrides","previousOverrides":{},"previousHideFromCustomer":false,"overrides":{"seats":50,"projects":0},"hideFromCustomer":false,"reason":"Integration test"}
+
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+····stderr | tests/integration/team-rename.test.ts > a Stripe failure does not fail or roll back the rename
+{"event":"stripe_call_failed","provider":"stripe","operation":"customers.update","outcome":"upstream_error","statusCode":null,"providerCode":null}
+
+stderr | tests/integration/team-rename.test.ts > a Stripe failure does not fail or roll back the rename
+Team rename follow-up failed: Stripe customer sync Error: stripe is down
+    at /home/user/w/saas/tests/integration/team-rename.test.ts:188:49
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+stderr | tests/integration/team-rename.test.ts > a synchronous Stripe client failure does not fail the committed rename
+Team rename follow-up failed: Stripe customer sync Error: stripe is not configured
+    at /home/user/w/saas/tests/integration/team-rename.test.ts:202:9
+    at Mock (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/spy.BeRyu2Ol.js:395:25)
+    at syncStripeCustomerTeamName (/home/user/w/saas/src/utils/team-subscription.ts:288:58)
+    at applyTeamRename (/home/user/w/saas/src/lib/teams/teams.ts:195:73)
+    at async Module.renameTeam (/home/user/w/saas/src/lib/teams/teams.ts:211:22)
+    at async /home/user/w/saas/tests/integration/team-rename.test.ts:204:2
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+stderr | tests/integration/team-rename.test.ts > a queue enqueue failure does not fail the committed rename
+Team rename follow-up failed: team sessions refresh enqueue Error: queue is down
+    at /home/user/w/saas/tests/integration/team-rename.test.ts:214:55
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+stderr | tests/integration/team-rename.test.ts > a session-refresh failure does not fail the committed rename
+Team rename follow-up failed: acting user sessions Error: kv is down
+    at /home/user/w/saas/tests/integration/team-rename.test.ts:227:52
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20
+
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··stderr | tests/integration/admin-openapi-endpoint.test.ts > an unsafe method with an invalid bearer token is refused without a challenge
+OAuth error response: 401 invalid_token - Invalid access token
+
+········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/oauth-token-throttling.test.ts > charges separate trusted-IP and hashed grant-identity buckets
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > charges RFC 7009 revocation requests to the revoke bucket, not the issuance buckets
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > rejects the revocation after the IP budget and leaves the issuance budget intact
+OAuth error response: 401 invalid_client - Client not found
+
+···stderr | tests/integration/oauth-token-throttling.test.ts > does not mistake a token parameter alongside grant_type for revocation
+OAuth error response: 401 invalid_client - Client not found
+
+stderr | tests/integration/oauth-token-throttling.test.ts > fails open when the token limiter infrastructure is unavailable
+OAuth error response: 401 invalid_client - Client not found
+
+····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > repeated invalid bearer tokens through the worker exhaust the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+·stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > the MCP endpoint is charged on the same bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+··stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+stderr | tests/integration/api-auth-throttling.test.ts > a valid credential is not charged against the anonymous bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+·stderr | tests/integration/api-auth-throttling.test.ts > a 401 outside the API and MCP paths does not consume the bucket
+OAuth error response: 401 invalid_token - Invalid access token
+
+·[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+····stderr | tests/integration/cms-icons.test.ts > an unreachable icon service fails the lookup instead of returning nothing
+Iconify request failed Error: network down
+    at /home/user/w/saas/tests/integration/cms-icons.test.ts:135:34
+    at home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:3696:39
+    at home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:26
+    at home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:5447:20
+    at new Promise (<anonymous>)
+    at runWithCancel (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:5442:10)
+    at home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:5426:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:5384:10)
+    at home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:7722:63
+
+···········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+······[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+············[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·············[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+··[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/stripe-webhook-route.test.ts > Stripe webhook route > rejects a request with an invalid signature
+Stripe webhook signature verification failed StripeSignatureVerificationError: No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe? 
+ If a webhook request is being forwarded by a third-party tool, ensure that the exact request body, including JSON formatting and new line style, is preserved.
+
+Learn more about webhook signing and explore webhook integration examples for various frameworks at https://docs.stripe.com/webhooks/signature
+
+    at validateComputedSignature (/home/user/w/saas/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps_ssr/stripe.js?v=6bef0f71:2595:10)
+    at Object.verifyHeaderAsync (/home/user/w/saas/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps_ssr/stripe.js?v=6bef0f71:2540:11)
+    at async Object.constructEventAsync (/home/user/w/saas/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps_ssr/stripe.js?v=6bef0f71:2493:4)
+    at async handleWebhook (/home/user/w/saas/src/app/api/stripe/webhook/route.ts:61:11)
+    at async /home/user/w/saas/src/utils/trace.ts:14:11
+    at async /home/user/w/saas/tests/integration/stripe-webhook-route.test.ts:90:20
+    at async home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/run.AYdWBTrz.js:4907:20 {
+  type: 'StripeSignatureVerificationError',
+  raw: {
+    message: 'No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe? \n' +
+      ' If a webhook request is being forwarded by a third-party tool, ensure that the exact request body, including JSON formatting and new line style, is preserved.\n' +
+      '\n' +
+      'Learn more about webhook signing and explore webhook integration examples for various frameworks at https://docs.stripe.com/webhooks/signature\n'
+  },
+  rawType: undefined,
+  detail: undefined,
+  headers: undefined,
+  requestId: undefined,
+  statusCode: undefined,
+  userMessage: undefined,
+  advice_code: undefined,
+  charge: undefined,
+  code: undefined,
+  decline_code: undefined,
+  doc_url: undefined,
+  network_advice_code: undefined,
+  network_decline_code: undefined,
+  param: undefined,
+  payment_intent: undefined,
+  payment_method: undefined,
+  payment_method_type: undefined,
+  request_log_url: undefined,
+  setup_intent: undefined,
+  source: undefined,
+  user_message: undefined,
+  header: 't=1,v1=invalid',
+  payload: '{"id":"evt_test","object":"event","type":"customer.subscription.updated","data":{"object":{"object":"subscription","id":"sub_x"}}}'
+}
+
+····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+········[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+stderr | tests/integration/oauth-registration-policy.test.ts > rejects unsafe redirect schemes with the RFC 7591 redirect error
+OAuth error response: 400 invalid_redirect_uri - redirect_uris must use https, or http on a loopback host
+
+stderr | tests/integration/oauth-registration-policy.test.ts > rejects oversized metadata with RFC-compatible errors
+OAuth error response: 400 invalid_client_metadata - client_name must be at most 200 characters
+
+stderr | tests/integration/oauth-registration-policy.test.ts > rejects oversized metadata with RFC-compatible errors
+OAuth error response: 400 invalid_redirect_uri - redirect_uris must contain at most 10 values
+
+stderr | tests/integration/oauth-registration-policy.test.ts > rejects oversized metadata with RFC-compatible errors
+OAuth error response: 400 invalid_client_metadata - client_uri must be at most 2048 characters
+
+stderr | tests/integration/oauth-registration-policy.test.ts > rejects oversized metadata with RFC-compatible errors
+OAuth error response: 413 invalid_client_metadata - Registration payload must be at most 16384 bytes
+
+···[vpw:warn] You're running `vitest@5.2.0-beta.3`, but this version of `@cloudflare/vitest-plugin` only officially supports `vitest ^4.1.0 || ^5.0.0`.
+`@cloudflare/vitest-plugin` currently depends on internal Vitest APIs that are not protected by semantic-versioning guarantees.
+Your tests may work without issue, but we can not guarantee compatibility outside of the above version range.
+·····stderr | tests/integration/admin-role-ban-invariant.test.ts > a banned account can still be demoted
+Role demotion cleanup failed: internal OAuth grants Error: [vitest] No "GRANT_REVOKE_BATCH_SIZE" export is defined on the "@/lib/oauth/connected-apps" mock. Did you forget to return it from "vi.mock"?
+If you need to partially mock a module, you can use "importOriginal" helper inside:
+
+    at VitestMocker.createError (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/index.D47ksi91.js:67:17)
+    at Object.get (home/user/w/saas/node_modules/.pnpm/vitest@file+..+tgz+vitest-5.2.0-beta.3.tgz_@types+node@25.9.9_vite@8.3.8_@types+node@25_3065b4712ad1141e37b107ad8ca23b35/node_modules/vitest/dist/chunks/index.D47ksi91.js:466:16)
+    at revokeInternalOAuthGrantsForUser (/home/user/w/saas/src/lib/admin/admin-oauth-grants.ts:48:36) {
+  codeFrame: 'vi.mock(import("@/lib/oauth/connected-apps"), async (importOriginal) => {\n' +
+    '  const actual = await importOriginal()\n' +
+    '  return {\n' +
+    '    ...actual,\n' +
+    '    // your mocked methods\n' +
+    '  }\n' +
+    '})'
+}
+
+··
+
+ Test Files  57 passed (57)
+      Tests  577 passed | 12 skipped (589)
+       Seed  220807067379777
+      Cache  1789 transformed
+   Start at  07:29:35
+   Duration  78.30s (transform 66%, tests 23%, import 7%, setup 3%, worker 1%)
+
+    Isolate  57 workers spawned · ~718ms startup each (spawn + environment, per file)
+             at least ~12.93s faster with isolate: false — reuses workers across files instead of one per file
+
+
+[phases] {"transform":125620,"setup":5439,"import":13658,"tests":43065,"env":9,"load":144717,"fetches":0,"prefetchIssued":0,"prefetchUsed":0,"withFetchWait":57}

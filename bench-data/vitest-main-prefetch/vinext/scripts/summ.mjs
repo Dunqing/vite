@@ -1,0 +1,75 @@
+// summ.mjs <out/<suite>-<state> dir>: per side over measured rounds (r*), paired per-round differences vs A
+import fs from 'node:fs'
+const out = process.argv[2]
+const rows = fs
+  .readFileSync(`${out}/results.jsonl`, 'utf8')
+  .trim()
+  .split('\n')
+  .map(JSON.parse)
+  .filter((r) => /^r\d+$/.test(r.label))
+const by = {}
+for (const r of rows) {
+  const ph = JSON.parse(
+      fs.readFileSync(`${out}/${r.label}-${r.side}.phase.json`, 'utf8'),
+    ),
+    n = ph.files.length
+  ;(by[r.side] ??= {})[r.label] = {
+    wall: r.wallMs / 1000,
+    load: ph.total.load / n,
+    imp: ph.total.import / n,
+    fetch: ph.total.transform / n,
+    setup: ph.total.setup / n,
+    env: ph.total.env / n,
+    tests: ph.total.tests / n,
+    fetches: ph.total.fetches,
+    result: `${r.files} / ${r.tests}`,
+    exit: r.exit,
+    sha: r.viteSha,
+    si: r.staticImportsPatchLines,
+    n,
+  }
+}
+const sides = ['A', 'A2', 'B'].filter((s) => by[s])
+const rounds = [...new Set(rows.map((r) => r.label))].sort(
+  (a, b) => a.slice(1) - b.slice(1),
+)
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
+const f = (x, d = 1) => (Number.isNaN(x) ? '?' : x.toFixed(d))
+const sg = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d)
+console.log(`rounds: ${rounds.join(' ')}\n`)
+console.log(
+  '| side | vite | Vitest staticImports patch lines | runs | exit | wall s mean (min-max) | load ms/file | import ms/file | fetch wait ms/file | setup files ms/file | env ms/file | tests ms/file | rpc fetches | results |',
+)
+console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
+for (const s of sides) {
+  const rs = rounds.map((l) => by[s][l]).filter(Boolean),
+    w = rs.map((r) => r.wall),
+    m = (k, d) => f(mean(rs.map((r) => r[k])), d)
+  const u = (k) => [...new Set(rs.map((r) => r[k]))].join(', ')
+  console.log(
+    `| ${s} | ${u('sha')} | ${u('si')} | ${rs.length} | ${u('exit')} | ${f(mean(w), 2)} (${f(Math.min(...w), 2)}-${f(Math.max(...w), 2)}) | ${m('load')} | ${m('imp')} | ${m('fetch')} | ${m('setup')} | ${m('env')} | ${m('tests', 0)} | ${u('fetches')} | ${[...new Set(rs.map((r) => r.result))].join('; ')} |`,
+  )
+}
+console.log(`\nPaired per-round differences vs A (${rounds.join(', ')}):\n`)
+const metrics = [
+  ['wall', 'wall s', 2],
+  ['load', 'load ms/file', 1],
+  ['imp', 'import ms/file', 1],
+  ['fetch', 'fetch wait ms/file', 1],
+  ['tests', 'tests ms/file', 1],
+]
+console.log(
+  '| pair | ' +
+    metrics.map(([, l]) => `${l} per round | mean`).join(' | ') +
+    ' |',
+)
+console.log('|---|' + metrics.map(() => '---|---').join('|') + '|')
+for (const s of ['A2', 'B'].filter((s) => by[s])) {
+  const cells = metrics.map(([k, , d]) => {
+    const ds = rounds
+      .filter((l) => by[s][l] && by.A[l])
+      .map((l) => by[s][l][k] - by.A[l][k])
+    return `${ds.map((x) => sg(x, d)).join(', ')} | ${sg(mean(ds), d)}`
+  })
+  console.log(`| ${s}-A | ${cells.join(' | ')} |`)
+}
