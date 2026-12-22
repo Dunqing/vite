@@ -1,0 +1,724 @@
+From baf3f3dadc25a8e53f6c247b7f31c2cd2733ac1e Mon Sep 17 00:00:00 2001
+From: Shkumbin Hasani <34962865+shkumbinhasani@users.noreply.github.com>
+Date: Sun, 18 Oct 2026 14:50:26 +0200
+Subject: [PATCH] wip: port vite#23822 to main for comparison
+
+---
+ packages/vite/rolldown.config.ts              |   2 +-
+ packages/vite/src/module-runner/hmrHandler.ts |  13 +-
+ packages/vite/src/module-runner/runner.ts     | 141 +++++-
+ .../runtime/__tests__/runner-fetch.spec.ts    | 426 ++++++++++++++++++
+ 4 files changed, 573 insertions(+), 9 deletions(-)
+ create mode 100644 packages/vite/src/node/ssr/runtime/__tests__/runner-fetch.spec.ts
+
+diff --git a/packages/vite/rolldown.config.ts b/packages/vite/rolldown.config.ts
+index bc6a55050..84c238ccb 100644
+--- a/packages/vite/rolldown.config.ts
++++ b/packages/vite/rolldown.config.ts
+@@ -151,7 +151,7 @@ const moduleRunnerConfig = defineConfig({
+     'module-runner': path.resolve(dirname, 'src/module-runner/index.ts'),
+   },
+   external: [/^rolldown\//, ...Object.keys(pkg.dependencies)],
+-  plugins: [bundleSizeLimit(79), enableSourceMapsInWatchModePlugin()],
++  plugins: [bundleSizeLimit(83), enableSourceMapsInWatchModePlugin()],
+   output: {
+     ...(sharedNodeOptions.output as OutputOptions),
+     minify: {
+diff --git a/packages/vite/src/module-runner/hmrHandler.ts b/packages/vite/src/module-runner/hmrHandler.ts
+index 3e29ec23a..f74e2ba3b 100644
+--- a/packages/vite/src/module-runner/hmrHandler.ts
++++ b/packages/vite/src/module-runner/hmrHandler.ts
+@@ -7,7 +7,7 @@ import type { ModuleRunner } from './runner'
+ export function createHMRHandlerForRunner(
+   runner: ModuleRunner,
+ ): (payload: HotPayload) => Promise<void> {
+-  return createHMRHandler(async (payload) => {
++  const handle = createHMRHandler(async (payload) => {
+     const hmrClient = runner.hmrClient
+     if (!hmrClient || runner.isClosed()) return
+     switch (payload.type) {
+@@ -74,6 +74,17 @@ export function createHMRHandlerForRunner(
+       }
+     }
+   })
++  return (payload) => {
++    // Every message but a ping or a custom event can mean the server's
++    // modules changed: an update, a reload, a prune, an error from a failed
++    // update, or a reconnection that may have missed one. Count it on
++    // arrival rather than when the queue reaches it, so that imports made in
++    // the meantime ask the server again.
++    if (payload.type !== 'ping' && payload.type !== 'custom') {
++      runner.hmrGeneration++
++    }
++    return handle(payload)
++  }
+ }
+ 
+ /**
+diff --git a/packages/vite/src/module-runner/runner.ts b/packages/vite/src/module-runner/runner.ts
+index f0c83f478..fb0539c47 100644
+--- a/packages/vite/src/module-runner/runner.ts
++++ b/packages/vite/src/module-runner/runner.ts
+@@ -44,6 +44,12 @@ interface ModuleRunnerDebugger {
+   (formatter: unknown, ...args: unknown[]): void
+ }
+ 
++const prefetchLimit = 16
++
++// matches the calls `ssrTransform` writes for static imports:
++// `await __vite_ssr_import__("/src/foo.ts", ...)`
++const ssrImportRE = new RegExp(`${ssrImportKey}\\(("(?:[^"\\\\]|\\\\.)*")`, 'g')
++
+ export class ModuleRunner {
+   public evaluatedModules: EvaluatedModules
+   public hmrClient?: HMRClient
+@@ -53,6 +59,12 @@ export class ModuleRunner {
+    */
+   public _bundledDevHmrClient?: BundledDevHMRClient
+ 
++  // Counts the events after which a module the runner holds may be out of
++  // date: HMR messages, `clearCache()`, and the server sending new code for
++  // a module the runner held.
++  /** @internal */
++  public hmrGeneration = 0
++
+   private readonly transport: NormalizedModuleRunnerTransport
+   private readonly resetSourceMapSupport?: () => void
+   private readonly concurrentModuleNodePromises = new Map<
+@@ -85,6 +97,19 @@ export class ModuleRunner {
+    * until the runtime releases the payload (`onPayloadReleased`)
+    */
+   private payloadModuleIds = new Map<string, string>()
++  // the generation in which each request was sent
++  private readonly requestGeneration = new WeakMap<
++    Promise<EvaluatedModuleNode>,
++    number
++  >()
++  // the generation in which the server last sent or confirmed each module
++  private readonly checkedIn = new WeakMap<EvaluatedModuleNode, number>()
++  private readonly prefetchQueue: [
++    url: string,
++    importerFile: string,
++    importerId: string,
++  ][] = []
++  private activePrefetches = 0
+ 
+   private closed = false
+ 
+@@ -196,6 +221,8 @@ export class ModuleRunner {
+     this.evaluatedModules.clear()
+     this.payloadModuleIds.clear()
+     this.hmrClient?.clear()
++    this.prefetchQueue.length = 0
++    this.hmrGeneration++
+   }
+ 
+   /** @internal */
+@@ -207,7 +234,12 @@ export class ModuleRunner {
+       // Not through `import()`: it can reset the runtime or wait for a
+       // catch-up, and a catch-up can wait for this very pull. Not through
+       // `cachedModule` either, so two runtimes never share one node.
+-      const mod = await this.getModuleInformation(url, undefined, undefined)
++      const mod = await this.getModuleInformation(
++        url,
++        undefined,
++        undefined,
++        this.hmrGeneration,
++      )
+       this.payloadRuntimes.set(mod, runtime)
+       return await this.cachedRequest(url, mod)
+     } finally {
+@@ -368,14 +400,30 @@ export class ModuleRunner {
+     url: string,
+     importer?: string,
+   ): Promise<EvaluatedModuleNode> {
++    const pending = this.concurrentModuleNodePromises.get(url)
++    if (
++      pending &&
++      this.hmrClient &&
++      this.requestGeneration.get(pending) !== this.hmrGeneration
++    ) {
++      // sent before a newer message from the server, so its answer may be
++      // out of date: let it settle, keeping one request per URL, then ask
++      // again
++      await pending.catch(() => {})
++    }
+     let cached = this.concurrentModuleNodePromises.get(url)
+     if (!cached) {
+       const cachedModule = this.evaluatedModules.getModuleByUrl(url)
+-      cached = this.getModuleInformation(url, importer, cachedModule).finally(
+-        () => {
+-          this.concurrentModuleNodePromises.delete(url)
+-        },
+-      )
++      const generation = this.hmrGeneration
++      cached = this.getModuleInformation(
++        url,
++        importer,
++        cachedModule,
++        generation,
++      ).finally(() => {
++        this.concurrentModuleNodePromises.delete(url)
++      })
++      this.requestGeneration.set(cached, generation)
+       this.concurrentModuleNodePromises.set(url, cached)
+     } else {
+       this.debug?.('[module runner] using cached module info for', url)
+@@ -416,6 +464,9 @@ export class ModuleRunner {
+     url: string,
+     importer: string | undefined,
+     cachedModule: EvaluatedModuleNode | undefined,
++    // taken before the request is sent: an answer that arrives after a
++    // newer message from the server may predate it
++    generation: number,
+   ): Promise<EvaluatedModuleNode> {
+     if (this.closed) {
+       throw new Error(`Vite module runner has been closed.`)
+@@ -452,6 +503,7 @@ export class ModuleRunner {
+           `Module "${url}" was mistakenly invalidated during fetch phase.`,
+         )
+       }
++      this.checkedIn.set(cachedModule, generation)
+       return cachedModule
+     }
+ 
+@@ -463,6 +515,10 @@ export class ModuleRunner {
+     const module = this.evaluatedModules.ensureModule(moduleId, moduleUrl)
+ 
+     if ('invalidate' in fetchedModule && fetchedModule.invalidate) {
++      // The server changed a module the runner holds without an HMR
++      // message, as when a plugin invalidates it. Others may have changed
++      // with it, so stop trusting what was checked before.
++      if (module.meta) this.hmrGeneration++
+       this.evaluatedModules.invalidateModule(module)
+       this.moduleHotContexts.delete(module.url)
+     }
+@@ -470,6 +526,9 @@ export class ModuleRunner {
+     fetchedModule.url = moduleUrl
+     fetchedModule.id = moduleId
+     module.meta = fetchedModule
++    this.checkedIn.set(module, generation)
++
++    if ('code' in fetchedModule) this.prefetchImports(fetchedModule)
+ 
+     // The first chunk of the output is the entry. A later chunk can be from a
+     // newer output, but the runner heard of every update since the entry.
+@@ -494,6 +553,73 @@ export class ModuleRunner {
+     return module
+   }
+ 
++  // The module for `url` if the server sent or confirmed it in the current
++  // generation, so it can be used without asking again. Only with HMR on:
++  // without it, nothing would tell the runner that a module changed. Only
++  // URLs that start with `/`: the server resolves a bare specifier against
++  // its importer, so the same URL can name different modules.
++  private currentModule(url: string): EvaluatedModuleNode | undefined {
++    if (!this.hmrClient || url[0] !== '/') return
++    const mod = this.evaluatedModules.getModuleByUrl(url)
++    if (mod?.meta && this.checkedIn.get(mod) === this.hmrGeneration) {
++      return mod
++    }
++  }
++
++  // Fetches the static imports of a module the server just sent, at most
++  // `prefetchLimit` at a time. Evaluation reaches each import in turn, so
++  // without this every module costs a full round trip, one after another.
++  // The import that needs a module joins its prefetch through
++  // `concurrentModuleNodePromises`, as it would join any other request.
++  private prefetchImports(result: ResolvedResult): void {
++    if (!this.hmrClient || !('code' in result)) return
++    if (typeof result.code !== 'string') return
++    const importerFile = result.file || result.id
++    for (const match of result.code.matchAll(ssrImportRE)) {
++      let url: string
++      try {
++        url = JSON.parse(match[1]!)
++      } catch {
++        continue
++      }
++      // the same rule as `currentModule`
++      if (url[0] === '/')
++        this.prefetchQueue.push([url, importerFile, result.id])
++    }
++    this.pumpPrefetches()
++  }
++
++  private pumpPrefetches(): void {
++    if (this.closed) {
++      this.prefetchQueue.length = 0
++      return
++    }
++    while (this.activePrefetches < prefetchLimit && this.prefetchQueue.length) {
++      const [url, importerFile, importerId] = this.prefetchQueue.shift()!
++      if (
++        this.concurrentModuleNodePromises.has(url) ||
++        this.currentModule(url)
++      ) {
++        continue
++      }
++      this.debug?.('[module runner] prefetching', url)
++      this.activePrefetches++
++      this.cachedModule(url, importerFile)
++        .then(
++          // so that a full reload walks up to the real entrypoint even if
++          // the importer never reaches this import
++          (mod) => mod.importers.add(importerId),
++          // the import that needs this module fetches it again and reports
++          // the error
++          () => {},
++        )
++        .finally(() => {
++          this.activePrefetches--
++          this.pumpPrefetches()
++        })
++    }
++  }
++
+   // override is allowed, consider this a public API
+   protected async directRequest(
+     url: string,
+@@ -506,7 +632,8 @@ export class ModuleRunner {
+ 
+     const request = async (dep: string, metadata?: SSRImportMetadata) => {
+       const importer = ('file' in fetchResult && fetchResult.file) || moduleId
+-      const depMod = await this.cachedModule(dep, importer)
++      const depMod =
++        this.currentModule(dep) ?? (await this.cachedModule(dep, importer))
+       depMod.importers.add(moduleId)
+       mod.imports.add(depMod.id)
+ 
+diff --git a/packages/vite/src/node/ssr/runtime/__tests__/runner-fetch.spec.ts b/packages/vite/src/node/ssr/runtime/__tests__/runner-fetch.spec.ts
+new file mode 100644
+index 000000000..87e5adf1c
+--- /dev/null
++++ b/packages/vite/src/node/ssr/runtime/__tests__/runner-fetch.spec.ts
+@@ -0,0 +1,426 @@
++import { setTimeout } from 'node:timers/promises'
++import type { HotPayload } from 'vite'
++import type { FetchResult, ModuleRunnerTransport } from 'vite/module-runner'
++import { ModuleRunner } from 'vite/module-runner'
++import { describe, expect, onTestFinished, test, vi } from 'vitest'
++import { promiseWithResolvers } from '../../../../shared/utils'
++import { ssrTransform } from '../../ssrTransform'
++
++interface FetchRequest {
++  url: string
++  cached: boolean
++}
++
++/**
++ * A runner whose transport answers `fetchModule` the way the server does:
++ * `{ cache: true }` while a module is unchanged, its code otherwise. URLs
++ * that don't start with `/` are externalized. Every request is recorded.
++ */
++function createTestRunner(options: {
++  files: Record<string, string>
++  hmr?: boolean
++  /**
++   * Runs after the answer is worked out and before it is sent: await to
++   * hold it back, throw to fail the request.
++   */
++  onFetch?: (url: string) => void | Promise<void>
++}) {
++  const files = { ...options.files }
++  const transformed = new Set<string>()
++  const requests: FetchRequest[] = []
++  let onMessage: (payload: HotPayload) => void | Promise<void> = () => {}
++
++  async function answer(url: string, cached: boolean): Promise<FetchResult> {
++    if (url[0] !== '/') {
++      return {
++        externalize: `data:text/javascript,export default ${JSON.stringify(url)}`,
++        type: 'module',
++      }
++    }
++    const source = files[url]
++    if (source === undefined) throw new Error(`Cannot find module '${url}'`)
++    if (cached && transformed.has(url)) return { cache: true }
++    const invalidate = !transformed.has(url)
++    transformed.add(url)
++    const { code } = (await ssrTransform(source, null, url, source))!
++    return { code, file: null, id: url, url, invalidate }
++  }
++
++  const transport: ModuleRunnerTransport = {
++    async invoke(payload: any) {
++      const { name, data } = payload.data
++      if (name === 'getBuiltins') return { result: [] }
++      const [url, , fetchOptions] = data
++      requests.push({ url, cached: !!fetchOptions?.cached })
++      try {
++        const result = await answer(url, !!fetchOptions?.cached)
++        await options.onFetch?.(url)
++        return { result }
++      } catch (e) {
++        return { error: { message: e.message } }
++      }
++    },
++    connect(handlers) {
++      onMessage = handlers.onMessage
++    },
++  }
++
++  const runner = new ModuleRunner({
++    transport,
++    hmr: options.hmr === false ? false : { logger: false },
++    sourcemapInterceptor: false,
++  })
++  onTestFinished(() => runner.close())
++
++  return {
++    runner,
++    requests,
++    urls: () => requests.map((request) => request.url),
++    send: async (payload: HotPayload) => onMessage(payload),
++    /** changes or drops a module on the server without telling the runner */
++    invalidate(url: string, source = files[url]) {
++      files[url] = source!
++      transformed.delete(url)
++    },
++  }
++}
++
++/** lets a fixture pause at `await globalThis.__runnerFetchTest.wait()` */
++function pauseFixture() {
++  const started = promiseWithResolvers<void>()
++  const released = promiseWithResolvers<void>()
++  const testGlobal = globalThis as any
++  testGlobal.__runnerFetchTest = {
++    wait() {
++      started.resolve()
++      return released.promise
++    },
++  }
++  onTestFinished(() => {
++    delete testGlobal.__runnerFetchTest
++  })
++  return { started: started.promise, release: () => released.resolve() }
++}
++
++const pausing = `await globalThis.__runnerFetchTest.wait()`
++
++function catchUnhandledRejections() {
++  const onUnhandledRejection = vi.fn()
++  process.on('unhandledRejection', onUnhandledRejection)
++  onTestFinished(() => {
++    process.off('unhandledRejection', onUnhandledRejection)
++  })
++  return onUnhandledRejection
++}
++
++describe('module runner fetching', () => {
++  test('uses a module checked in the current generation without asking again', async () => {
++    const { runner, requests } = createTestRunner({
++      files: {
++        '/entry.js': [
++          `import '/a.js'`,
++          `import '/b.js'`,
++          `export { default as data } from 'data:text/javascript,export default "data"'`,
++          `export const load = () => import('/shared.js')`,
++          `export const loadBare = () => import('bare')`,
++        ].join('\n'),
++        '/a.js': `export { value } from '/shared.js'`,
++        '/b.js': `export { value } from '/shared.js'`,
++        '/shared.js': `export const value = 'shared'`,
++      },
++    })
++
++    const mod = await runner.import('/entry.js')
++    expect(mod.data).toBe('data')
++    // `/b.js` imports `/shared.js` after `/a.js` evaluated it, and the
++    // `data:` import never reaches the server
++    expect(requests).toEqual([
++      { url: '/entry.js', cached: false },
++      { url: '/a.js', cached: false },
++      { url: '/b.js', cached: false },
++      { url: '/shared.js', cached: false },
++    ])
++
++    requests.length = 0
++    expect((await mod.load()).value).toBe('shared')
++    expect(requests).toEqual([])
++
++    // the server resolves a bare specifier against its importer, so the
++    // runner always asks
++    await mod.loadBare()
++    await mod.loadBare()
++    expect(requests).toEqual([
++      { url: 'bare', cached: false },
++      { url: 'bare', cached: true },
++    ])
++
++    // `runner.import` always asks, so the server can report a change to
++    // the entry or to anything that it imports
++    requests.length = 0
++    await runner.import('/entry.js')
++    expect(requests).toEqual([{ url: '/entry.js', cached: true }])
++  })
++
++  test('asks again after an HMR message', async () => {
++    const { runner, requests, send } = createTestRunner({
++      files: {
++        '/entry.js': `import '/shared.js'; export const load = () => import('/shared.js')`,
++        '/shared.js': `export const value = 'shared'`,
++      },
++    })
++    const mod = await runner.import('/entry.js')
++    requests.length = 0
++
++    await send({ type: 'ping' })
++    await send({ type: 'custom', event: 'test', data: {} })
++    await mod.load()
++    expect(requests).toEqual([])
++
++    await send({ type: 'update', updates: [] })
++    await mod.load()
++    expect(requests).toEqual([{ url: '/shared.js', cached: true }])
++
++    // confirmed again in the new generation
++    await mod.load()
++    expect(requests).toHaveLength(1)
++  })
++
++  test('notices a change the server made without an HMR message', async () => {
++    const { runner, invalidate } = createTestRunner({
++      files: {
++        '/entry.js': `export { value } from '/middle.js'`,
++        '/middle.js': `export { value } from '/dep.js'`,
++        '/dep.js': `export const value = 1`,
++      },
++    })
++    expect((await runner.import('/entry.js')).value).toBe(1)
++
++    // as when a plugin invalidates a module: the server drops it and its
++    // importers, and sends nothing
++    invalidate('/dep.js', `export const value = 2`)
++    invalidate('/middle.js')
++    invalidate('/entry.js')
++
++    expect((await runner.import('/entry.js')).value).toBe(2)
++  })
++
++  test.for([
++    'while the import waits for it',
++    'before evaluation reaches the import',
++  ])(
++    'does not use an answer requested before a newer HMR message and delivered %s',
++    async (when) => {
++      const { started, release } = pauseFixture()
++      const held = promiseWithResolvers<void>()
++      const { runner, requests, send, invalidate } = createTestRunner({
++        files: {
++          '/entry.js': `import '/a.js'; export { value } from '/b.js'`,
++          '/a.js': pausing,
++          '/b.js': `export const value = 1`,
++        },
++        onFetch: (url) => (url === '/b.js' ? held.promise : undefined),
++      })
++
++      const result = runner.import('/entry.js')
++      await started
++      // the prefetch of `/b.js` has its answer but has not delivered it
++      await vi.waitUntil(() => requests.some((r) => r.url === '/b.js'))
++      invalidate('/b.js', `export const value = 2`)
++      await send({ type: 'update', updates: [] })
++
++      if (when === 'while the import waits for it') {
++        release()
++        await setTimeout() // the entry is now waiting on `/b.js`
++        held.resolve()
++      } else {
++        held.resolve()
++        await setTimeout() // the old answer is now in the module graph
++        release()
++      }
++
++      expect((await result).value).toBe(2)
++      expect(requests.filter((r) => r.url === '/b.js')).toEqual([
++        { url: '/b.js', cached: false },
++        { url: '/b.js', cached: true },
++      ])
++    },
++  )
++
++  test('requests static imports before the importer finishes evaluating', async () => {
++    const { started, release } = pauseFixture()
++    const { runner, requests, urls } = createTestRunner({
++      files: {
++        '/entry.js': `import '/a.js'; import { b } from '/b.js'; import { c } from '/c.js'; export const value = b + c`,
++        '/a.js': pausing,
++        '/b.js': `export const b = 'b'`,
++        '/c.js': `export { c } from '/d.js'`,
++        '/d.js': `export const c = 'c'`,
++      },
++    })
++
++    const result = runner.import('/entry.js')
++    await started
++    // `/a.js` is still evaluating; `/d.js` is an import of a prefetched module
++    await vi.waitUntil(() =>
++      ['/b.js', '/c.js', '/d.js'].every((url) => urls().includes(url)),
++    )
++    release()
++
++    expect((await result).value).toBe('bc')
++    expect(urls().sort()).toEqual([
++      '/a.js',
++      '/b.js',
++      '/c.js',
++      '/d.js',
++      '/entry.js',
++    ])
++    expect(requests.every((request) => !request.cached)).toBe(true)
++  })
++
++  test('sends at most 16 prefetches at a time', async () => {
++    const gate = promiseWithResolvers<void>()
++    const names = Array.from({ length: 40 }, (_, i) => `/m${i}.js`)
++    const { runner, urls } = createTestRunner({
++      files: {
++        '/entry.js': names.map((url) => `import '${url}'`).join('\n'),
++        ...Object.fromEntries(names.map((url) => [url, ''])),
++      },
++      onFetch: (url) => (url === '/entry.js' ? undefined : gate.promise),
++    })
++
++    const result = runner.import('/entry.js')
++    await vi.waitUntil(() => urls().length > 1)
++    await setTimeout()
++    // the entry waits on the prefetch of `/m0.js` rather than sending its own
++    expect(urls()).toEqual(['/entry.js', ...names.slice(0, 16)])
++
++    gate.resolve()
++    await result
++    expect(urls().sort()).toEqual(['/entry.js', ...names].sort())
++  })
++
++  test('records the importer of a prefetched module that was never imported', async () => {
++    const { runner, urls, send } = createTestRunner({
++      files: {
++        '/entry.js': `import '/throws.js'; import '/c.js'`,
++        '/throws.js': `throw new Error('fails')`,
++        '/c.js': `export const c = 'c'`,
++      },
++    })
++    await expect(runner.import('/entry.js')).rejects.toThrow('fails')
++    const c = await vi.waitUntil(() =>
++      runner.evaluatedModules.getModuleByUrl('/c.js'),
++    )
++    expect(c.evaluated).toBe(false)
++    expect([...c.importers]).toEqual(['/entry.js'])
++
++    // a full reload starts again from the entry, not from `/c.js`
++    const before = urls().length
++    await send({ type: 'full-reload', path: '*', triggeredBy: '/c.js' })
++    expect(urls()[before]).toBe('/entry.js')
++  })
++
++  test('does not ask again or prefetch without HMR', async () => {
++    const { started, release } = pauseFixture()
++    const { runner, requests, urls } = createTestRunner({
++      hmr: false,
++      files: {
++        '/entry.js': `import '/a.js'; import '/b.js'; export const load = () => import('/b.js')`,
++        '/a.js': pausing,
++        '/b.js': `export const value = 'b'`,
++      },
++    })
++
++    const result = runner.import('/entry.js')
++    await started
++    await setTimeout()
++    expect(urls()).toEqual(['/entry.js', '/a.js'])
++    release()
++    const mod = await result
++
++    requests.length = 0
++    await mod.load()
++    expect(requests).toEqual([{ url: '/b.js', cached: true }])
++  })
++
++  test('fetches again when a prefetch fails, without unhandled rejections', async () => {
++    const onUnhandledRejection = catchUnhandledRejections()
++    const { started, release } = pauseFixture()
++    let failures = 1
++    const { runner, urls } = createTestRunner({
++      files: {
++        '/entry.js': `import '/a.js'; export { value } from '/flaky.js'`,
++        '/a.js': pausing,
++        '/flaky.js': `export const value = 'ok'`,
++      },
++      onFetch(url) {
++        if (url === '/flaky.js' && failures-- > 0) {
++          throw new Error('flaky failure')
++        }
++      },
++    })
++
++    const result = runner.import('/entry.js')
++    await started
++    await vi.waitUntil(() => urls().includes('/flaky.js'))
++    await setTimeout() // the prefetch has failed
++    release()
++
++    expect((await result).value).toBe('ok')
++    expect(urls().filter((url) => url === '/flaky.js')).toHaveLength(2)
++    expect(onUnhandledRejection).not.toHaveBeenCalled()
++  })
++
++  test('reports the error of a module whose prefetch failed', async () => {
++    const onUnhandledRejection = catchUnhandledRejections()
++    const { started, release } = pauseFixture()
++    const { runner, urls } = createTestRunner({
++      files: {
++        '/entry.js': `import '/a.js'; import '/missing.js'`,
++        '/a.js': pausing,
++      },
++    })
++
++    const result = runner.import('/entry.js')
++    await started
++    await vi.waitUntil(() => urls().includes('/missing.js'))
++    await setTimeout() // the prefetch has failed
++    release()
++
++    await expect(result).rejects.toThrow(`Cannot find module '/missing.js'`)
++    expect(urls().filter((url) => url === '/missing.js')).toHaveLength(2)
++    expect(onUnhandledRejection).not.toHaveBeenCalled()
++  })
++
++  test('closes while prefetches are in flight', async () => {
++    const onUnhandledRejection = catchUnhandledRejections()
++    const { started, release } = pauseFixture()
++    const held = promiseWithResolvers<void>()
++    const pending = promiseWithResolvers<void>()
++    const { runner } = createTestRunner({
++      files: {
++        '/entry.js': `import '/a.js'; import '/b.js'`,
++        '/a.js': pausing,
++        '/b.js': `export const value = 'b'`,
++      },
++      onFetch(url) {
++        if (url === '/b.js') {
++          held.resolve()
++          return pending.promise
++        }
++      },
++    })
++
++    const result = runner.import('/entry.js')
++    await started
++    await held.promise // the prefetch of `/b.js` is in flight
++
++    await runner.close()
++    pending.reject(new Error('transport closed'))
++    await setTimeout() // the prefetch has failed
++    release()
++
++    await expect(result).rejects.toThrow('Vite module runner has been closed.')
++    expect(onUnhandledRejection).not.toHaveBeenCalled()
++  })
++})
+-- 
+2.43.0
+

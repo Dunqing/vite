@@ -1,0 +1,25 @@
+From cc55d50e5bcee57c88f3a41e95e5e46b29715c3d Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Tue, 22 Dec 2026 06:56:38 +0000
+Subject: [PATCH] wip: vite#23822 port, prefetch without HMR too
+
+---
+ packages/vite/src/module-runner/runner.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/vite/src/module-runner/runner.ts b/packages/vite/src/module-runner/runner.ts
+index fb0539c47..86c02283c 100644
+--- a/packages/vite/src/module-runner/runner.ts
++++ b/packages/vite/src/module-runner/runner.ts
+@@ -572,7 +572,7 @@ export class ModuleRunner {
+   // The import that needs a module joins its prefetch through
+   // `concurrentModuleNodePromises`, as it would join any other request.
+   private prefetchImports(result: ResolvedResult): void {
+-    if (!this.hmrClient || !('code' in result)) return
++    if (!('code' in result)) return
+     if (typeof result.code !== 'string') return
+     const importerFile = result.file || result.id
+     for (const match of result.code.matchAll(ssrImportRE)) {
+-- 
+2.43.0
+
