@@ -245,7 +245,6 @@ export function runner(base, root, include, setupFiles = []) {
         devMode: {
           lazy: true,
           moduleRunner: true,
-          lazyEvaluation: process.env.ROLLDOWN_LAZY_EVALUATION === '1',
         },
       },
     },
