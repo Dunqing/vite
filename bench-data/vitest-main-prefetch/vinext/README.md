@@ -44,8 +44,18 @@ From `wip/vitest-prefetch-final-vinext` (same project commit and B commit, a dif
 | warm  | 78.29 / 66.50, −11.79 s (−15.1%) | 83.11 / 71.06, −12.05 s (−14.5%) |
 
 The states are not the same: in 4.1 "cold" meant no fs module cache and "warm" turned it on. Here it is on in both,
-cold starts from empty caches and warm is the run right after. In 4.1, main was bimodal in both states; here the A and A2
-warm runs were all slow (81–87 s).
+cold starts from empty caches and warm is the run right after. In that 4.1 rerun main's fast mode showed up only in warm
+runs (4 of 12 below 76 s, 0 of 12 cold) and B stayed out of main's slow range. Here it shows up only in cold runs.
+
+Runs per wall-time mode (split at 77 s, measured rounds):
+
+| side | cold r1–r10, fast / slow | warm r1–r5, fast / slow |
+| ---- | ------------------------ | ----------------------- |
+| A    | 4 / 6                    | 0 / 5                   |
+| A2   | 3 / 7                    | 0 / 5                   |
+| B    | 7 / 3                    | 4 / 1                   |
+
+In warm, B's four "fast" runs are 55.0 and 72.1–76.2 s; this split describes main's two modes better than B's.
 
 ## Setup
 
