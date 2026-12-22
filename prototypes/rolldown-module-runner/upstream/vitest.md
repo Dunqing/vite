@@ -57,39 +57,50 @@ depends on runtime internals (`moduleCache`, `lazyRequests`, `factories`). See "
 
 ## Results
 
-Measured on Rolldown `e5bb04d4` (release binding), Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b` + the
-scripts-pull patch with an empty runner entry; warm-up + 5 rotated rounds. The current Rolldown commit, `ea1598b8`,
-adds only a lock-free read of the bundler options and measured within noise of `e5bb04d4` in the same rounds. Load =
-setup + collect per test file. Details: `perf/render-reuse/README.md`.
+Measured on Rolldown `dbce81a2` (release binding), Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b` + the
+scripts-pull patch with an empty runner entry; warm-up + 5 rotated rounds. The current Rolldown commit, `61f68d34`,
+only removes an option that was off in these runs. Load = setup + collect per test file. Details:
+`perf/rebased-2026-12/README.md`.
 
 | Suite                 | Classic Vitest | Classic Vitest, repeat run (noise check) | Vitest #12149 lazyImports | Rolldown module runner |
 | --------------------- | -------------- | ---------------------------------------- | ------------------------- | ---------------------- |
-| svelte.dev (8 files)  | 1114 ms        | 1116 ms                                  | 846 ms                    | **481 ms**             |
-| nuxt unit (306 files) | 215 ms         | 212 ms                                   | **167 ms**                | 178 ms                 |
+| svelte.dev (8 files)  | 1167 ms        | 1170 ms                                  | 839 ms                    | **429 ms**             |
+| nuxt unit (306 files) | 239 ms         | 241 ms                                   | **183 ms**                | 208 ms                 |
 
-Per round, runner minus classic: svelte.dev −559 to −715 ms/file, nuxt −24 to −61 ms/file. Repeat run minus classic
-(noise): svelte.dev −73 to +56, nuxt −7 to +2.
+Per round, runner minus classic: svelte.dev −617 to −810 ms/file, nuxt −16 to −47 ms/file. Repeat run minus classic
+(noise): svelte.dev −33 to +26, nuxt −5 to +11.
 
-- svelte.dev: the runner beats `lazyImports` in every round (−306 to −427 ms/file). Wall: classic 10.48 s,
-  `lazyImports` 9.03 s, runner 7.54 s.
-- nuxt: the runner is 36 ms/file faster than classic and 12 ms/file slower than `lazyImports` (+6 to +17 every round,
-  beyond the noise). Wall time is level on all sides. The main process (Vite server plus Rolldown's dev engine) peaks
-  ~70 MB higher under the runner (857 MB vs 780 classic, 788 `lazyImports`); the render cache accounts for ~38.5 MB by
-  its own estimate.
-- Why nuxt trails `lazyImports`: the remaining server cost per file is first-visit scans (~22 ms, mostly Vite plugin
-  transforms) run under Rolldown's engine-wide lock (held ~29 ms, waited on 5–9 ms per file). Rendering is ~5 ms;
-  the render cache already serves 93.6% of factories. Letting pulls skip waiting on a scan is a Rolldown lock redesign,
-  sized at 3–7 ms per file and not built (`perf/render-reuse/LOCK-DESIGN.md`).
+- svelte.dev: the runner beats `lazyImports` in every round (−312 to −463 ms/file). Wall: classic 9.96 s,
+  `lazyImports` 8.63 s, runner 7.14 s.
+- nuxt: the runner is 31 ms/file faster than classic and 25 ms/file slower than `lazyImports` (+14 to +46 every round,
+  beyond the noise). There is no measured end-to-end gain: over 12 more pairs wall time was 112.3 s against
+  classic's 115.4 s, within the noise (95% interval −7.3 to +0.9 s), and in the rounds above it was longer than
+  `lazyImports`' every time (129.6 s against 120.0 s).
+- nuxt, inside the tests: no difference in total over the 12 pairs (−13 ms/file, 95% interval −56 to +30), but 73 of 306
+  files are slower beyond the noise and 11 faster; the 73 add up to 19 ms/file. The main cause found is the first
+  stack trace in a file, which decodes the whole payload's source map (about 10 ms/file; `perf/rebased-2026-12/nuxt-test-time/`).
+- nuxt, memory: the main process (Vite server plus Rolldown's dev engine) peaks ~60 MB higher
+  under the runner (848 MB vs 784 classic, 791 `lazyImports`); the render cache accounts for ~38.5 MB by its own
+  estimate (traced on an earlier build).
+- Why nuxt trails `lazyImports`, measured on `61f68d34` in separate rounds, where the gap was +20 ms/file (standard error
+  3.5; `perf/rebased-2026-12/nuxt-vs-lazyimports/`):
+  - Delivery, about +14 ms: a file's payloads total 1156 KB, over half of it source maps, against 74 KB. `lazyImports`
+    sends mostly file names and the worker reads the code from disk.
+  - Skipped work, about +11 ms of import time: both get the same 47 modules per file, but `lazyImports` runs 30 of them
+    and loads 61 native files; the runner runs 47 and loads 78.
+  - The runner gets back about 8 ms, with less server time (−3.6 ms) and cheaper loading otherwise.
+  - Not built: handing payloads over as files and reading the map only for a stack trace, on the Vitest side. A local try
+    cut 6 ms/file of fetch wait; the load gain (11 ms) was within its noise.
 - Point to make in your own words: the gain scales with graph size per test file; nuxt's files are small.
 
-An earlier run on Rolldown `5c4ad564` with the all-test-files entry (`perf/svelte.dev/`, `perf/nuxt/`) ranked the
-sides the same; machine speed differed, so its numbers don't mix with these.
+Earlier runs before the rebase (`perf/render-reuse/`, `perf/svelte.dev/`, `perf/nuxt/`) ranked load the same; machine
+speed differed, so their numbers don't mix with these.
 
-Compatibility (Rolldown `e5bb04d4`, empty entry, release binding; Vitest `test/unit`, Vite unit, vuejs/core; files
-failing under the runner that pass on classic): 97 at the first sweep → 9 now, none of them mocks
-(`bench-data/vitest-compat/pull-entry/`). Those 9 were measured with the harness turning on top-level
-`this` = `globalThis`; without it, Vitest's `test/unit/test/top-level-this.test.ts` fails too (10). Mock fixture:
-10 files / 15 tests pass under the runner and classic.
+Compatibility (Rolldown `61f68d34`, empty entry, release binding, top-level `this` left `undefined`; Vitest `test/unit`,
+Vite unit, vuejs/core; files failing under the runner that pass on classic): 97 at the first sweep → 10 now, none of
+them mocks (`bench-data/vitest-compat/pull-61f68d34/`). One of the 10, Vitest's `test/unit/test/top-level-this.test.ts`,
+passes when the harness turns on top-level `this` = `globalThis`. Mock fixture (last run on `e5bb04d4`): 10 files / 15
+tests pass under the runner and classic.
 
 ## Alternative
 

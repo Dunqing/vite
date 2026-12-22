@@ -9,17 +9,20 @@ Drafts for review. Nothing here is posted.
 | [vite-tdz.md](vite-tdz.md) | vitejs/vite       | Later, the user's proposal: remove the SSR transform's `undefined` fallback for uninitialized exports, then the runner's `uninitializedExportsAsUndefined`. Outline (Vite's AI policy also asks for the author's own words).        |
 | [perf/](perf/)             | both              | Timing data behind every number in the drafts.                                                                                                                                                                                      |
 
-Code: Dunqing/rolldown `feat/dev-module-runner` = `ea1598b8`, 16 commits on rolldown/rolldown main `8f03933d` (v1.5.0).
+Code: Dunqing/rolldown `feat/dev-module-runner` = `61f68d34`, 15 commits on rolldown/rolldown main `7354b4bb` (after v1.5.1).
 Vitest side: `bench-data/vitest-compat/scripts-pull/` on this branch (runner config `1489dca78`: empty entry).
 
-Numbers in the drafts: Rolldown `e5bb04d4` release binding, Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b`
-plus the scripts-pull patch with an empty runner entry, measured 2026-12-10
-([perf/render-reuse](perf/render-reuse/README.md)). `ea1598b8` is `e5bb04d4` plus `0016`, which was timed in the same
-rounds and is within run-to-run noise of `e5bb04d4` on both suites, so these numbers stand for the current code.
-[perf/svelte.dev](perf/svelte.dev/README.md) and [perf/nuxt](perf/nuxt/README.md) are an earlier run on `5c4ad564`
-with the all-test-files entry; machine speed differed (classic nuxt 194 vs 215 ms/file), so don't mix the two.
-Compatibility on `e5bb04d4` with the empty entry: the same 9 runner-only files as before
-(`bench-data/vitest-compat/pull-entry/`).
+Numbers in the drafts: Rolldown `dbce81a2` release binding, Vite `rolldown-canary` `833c1f0`, Vitest #12149 `4e8041b`
+plus the scripts-pull patch with an empty runner entry, measured 2026-12-22
+([perf/rebased-2026-12](perf/rebased-2026-12/README.md)). `dbce81a2` is the current branch before the unused
+`lazyEvaluation` option was removed; the option was off in every run. On svelte.dev the
+two builds measure the same (wall −0.01 s, standard error 0.07). nuxt was measured further on `61f68d34`: 12 pairs against
+classic (`perf/rebased-2026-12/nuxt-test-time/`) and 10 rounds against `lazyImports` (`perf/rebased-2026-12/nuxt-vs-lazyimports/`).
+Runs before the rebase: [perf/render-reuse](perf/render-reuse/README.md) on `e5bb04d4` and `ea1598b8`, and
+[perf/svelte.dev](perf/svelte.dev/README.md) and [perf/nuxt](perf/nuxt/README.md) on `5c4ad564` with the
+all-test-files entry. Machine speed differed (classic nuxt 239, 215 and 194 ms/file), so don't mix them.
+Compatibility was measured again on `61f68d34` with the empty entry and top-level `this` left `undefined`: the same
+10 runner-only files as before the rebase (`bench-data/vitest-compat/pull-61f68d34/`).
 
 Related: vitejs/vite#24373 (Vite module runner prefetch, the user's other line of work) is an open issue with no
 comments yet. It speeds up Vite's classic runner without bundled dev, so the drafts present it as complementary.
@@ -44,14 +47,15 @@ round trips per test file, what's unverified, and the convergence steps:
 `module-runner.js` (`ea1598b8`): 280 lines neutral, 165 neutral but only for a server host, 415 Node-only, 43 not
 proposed. (b) costs pages +0.9 KB gzip (+1.5 KB with the host routing) on a 3.8 KB runtime unless the neutral part
 ships in a server-only entry, and roughly 3–6 days in Vite plus a Vite API decision; (a) costs a second runner class
-beside Vite's. The engine side of the perf numbers and the compatibility results carry over; module load per file and
+beside Vite's. The line counts include `lazyExports`, since removed (35 lines). The engine side of the perf numbers and the compatibility results carry over; module load per file and
 the mock results would need re-measuring. Details, the recommendation (propose (a), raise (b) as a question) and what
 each project would decide: [DEVRUNTIME-OPTION.md](DEVRUNTIME-OPTION.md).
 
 ## Proposed stack layers (if the Rolldown PR follows the issue)
 
-Left out of the proposal, still on the branch (the user's decisions, 2026-12-10/11): lazy evaluation (0004) and
-0013's `globalThisAsTopLevelThis` runner option. Top-level `this` is `undefined`, as in native ESM.
+Left out of the proposal, still on the branch (the user's decision, 2026-12-11): 0013's `globalThisAsTopLevelThis`
+runner option. Top-level `this` is `undefined`, as in native ESM. Lazy evaluation (0004) was removed from the branch on
+2026-12-22, so the numbering skips 0004.
 
 1. Runner core on the pull protocol + payload source maps (0001, 0002).
 2. Hooks for test runners: `beforeRun`, replacing failed externals, computed `import()` (0003, 0005, 0006, 0008).
@@ -83,8 +87,8 @@ All three would make the Vitest side depend less on runtime internals; none is n
 
 ## Known gaps carried into the drafts
 
-- 10 files that fail under the runner only, measured on `ea1598b8` (release binding) with `globalThisAsTopLevelThis`
-  off (bench-data/vitest-compat/PULL-RESULTS.md, `pull-tlt-off/`): the 9 measured earlier with the option on, plus
+- 10 files that fail under the runner only, measured on `61f68d34` (release binding) with `globalThisAsTopLevelThis`
+  off (bench-data/vitest-compat/PULL-RESULTS.md, `pull-61f68d34/`): the 9 measured earlier with the option on, plus
   Vitest's `test/unit/test/top-level-this.test.ts` (1 test, asserts that a module's top-level `this` is `globalThis`).
   No other file changes; no file fails only on classic.
 - MOCK-PLAN.md's known limitations of A and E+F.
@@ -94,7 +98,8 @@ All three would make the Vitest side depend less on runtime internals; none is n
   computed `import()` after a full rebuild, TLA in a first-run factory, function text indentation, no `types` entry.
 - Behavior change from 0014: runner subclasses see registry keys (`<id>\0<dir>` for a second copy of a package) in
   their hooks, not specifiers.
-- nuxt: the runner is 12 ms/file slower than `lazyImports` and its main process peaks ~70 MB higher. The cost left is
-  first-visit scans (mostly Vite plugin transforms) under the engine lock; the render cache already serves 93.6% of
-  factories. The lock redesign that would let pulls skip waiting on a scan is sized, not built
-  (perf/render-reuse/LOCK-DESIGN.md).
+- nuxt: the runner loads 20–25 ms/file slower than `lazyImports`, shows no end-to-end gain over classic, and its main
+  process peaks 60–80 MB higher. The load gap is mostly
+  the delivery of large payloads (1156 KB per file, over half of it source maps, against 74 KB) and modules and native
+  packages that `lazyImports` never runs; server time is slightly lower than its. Handing payloads over as files is
+  sized, not built (perf/rebased-2026-12/nuxt-vs-lazyimports/).

@@ -87,19 +87,24 @@ Module load per test file, Vitest #12149 with test files imported through the ru
 
 | Suite                   | Classic Vitest | Vitest #12149 `lazyImports` | Rolldown module runner | Runner − classic, per round | Noise check, per round |
 | ----------------------- | -------------- | --------------------------- | ---------------------- | --------------------------- | ---------------------- |
-| svelte.dev (8 files)    | 1114 ms        | 846 ms                      | **481 ms**             | −559 to −715 ms             | −73 to +56 ms          |
-| nuxt `unit` (306 files) | 215 ms         | **167 ms**                  | 178 ms                 | −24 to −61 ms               | −7 to +2 ms            |
+| svelte.dev (8 files)    | 1167 ms        | 839 ms                      | **429 ms**             | −617 to −810 ms             | −33 to +26 ms          |
+| nuxt `unit` (306 files) | 239 ms         | **183 ms**                  | 208 ms                 | −16 to −47 ms               | −5 to +11 ms           |
 
-On svelte.dev the runner also beats `lazyImports` in every round (−306 to −427 ms/file), and wall time falls from
-10.5 s (classic) to 7.5 s. On nuxt the runner is 36 ms/file faster than classic and 12 ms/file slower than
-`lazyImports` (+6 to +17 per round); wall time is level on all sides, and the main process (Vite server plus the dev
-engine) peaks ~70 MB higher. The cost left on nuxt is first-visit scans, mostly Vite plugin transforms, which run under
-the engine-wide lock; rendering is already cheap, since the render cache (#11953) serves 93.6% of factories. Data:
-[perf/render-reuse](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf/render-reuse),
-measured on `e5bb04d4`; the last commit (options read without the lock) measured within noise of it.
+On svelte.dev the runner also beats `lazyImports` in every round (−312 to −463 ms/file), and wall time falls from
+10.0 s (classic) to 7.1 s. On nuxt the runner is 31 ms/file faster than classic and 25 ms/file slower than
+`lazyImports` (+14 to +46 per round). There is no
+measured end-to-end gain there: over 12 pairs wall time was 112.3 s against classic's 115.4 s, within the noise (95%
+interval −7.3 to +0.9 s), and in the table's rounds it was longer than `lazyImports`' every time (129.6 s against 120.0 s).
+About a quarter of the test files run slightly slower, adding up to 19 ms per file over the suite; the main cause found is
+that the first stack trace decodes the whole payload's source map (about 10 ms). The main process (Vite server plus the dev engine) peaks 60–80 MB higher.
+`lazyImports` is ahead in load on nuxt because the payloads are large to deliver (1156 KB per file, over half of it
+source maps, against 74 KB) and because it skips modules and native packages that nothing reads. The engine itself is not
+the reason: its time per file is slightly lower than the server time of `lazyImports`. Data:
+[perf/rebased-2026-12](https://github.com/Dunqing/vite/tree/wip/module-runner-reuse-prototype-data/prototypes/rolldown-module-runner/upstream/perf/rebased-2026-12),
+measured on `dbce81a2`, the branch before an unused option (off in these runs) was removed.
 
 On Vitest's, Vite's and vuejs/core's unit tests, 10 files fail through the runner but pass on classic (measured on
-`ea1598b8` with top-level `this` left `undefined`). None are mocks; most need Vite's plugin pipeline in bundled dev. One,
+`61f68d34` with top-level `this` left `undefined`). None are mocks; most need Vite's plugin pipeline in bundled dev. One,
 Vitest's own `top-level-this.test.ts`, expects classic's `globalThis` as top-level `this`.
 
 ## Limitations and review focus
@@ -111,8 +116,7 @@ Known limits:
 - a root added on demand, like a computed `import()` target, may stop getting updates after a full rebuild;
 - runner subclasses see registry keys, not specifiers, for a second copy of an external.
 
-Not proposed (both stay on the branch): lazy evaluation, which helped nothing on svelte.dev, where 40 of 262 modules
-qualified; and a `globalThisAsTopLevelThis` option, which only one test file needed.
+Not proposed: a `globalThisAsTopLevelThis` option, which stays on the branch and which only one test file needed.
 
 Please look hardest at the host-only path entry (it can now add a file to the graph) and its gate in the lazy
 compilation plugin. Design notes: `internal-docs/module-runner/design.md`. Tests: `packages/rolldown/tests/dev/dev-module-runner.test.ts`. Rust HMR,

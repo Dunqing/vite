@@ -1,0 +1,63 @@
+--- a/run.8JD9wafT.js
++++ b/run.8JD9wafT.js
+@@ -4149,3 +4149,3 @@
+ 				const setupFiles = toArray(config.setupFiles);
+-				const fetchBeforeSetup = runner.getModuleFetchDuration?.();
++				const fetchBeforeSetup = runner.getModuleFetchDuration?.(); globalThis.__MARK?.('start');
+ 				if (setupFiles.length) {
+@@ -4157,4 +4157,4 @@
+ 				if (fetchBeforeSetup != null && fetchBeforeCollect != null) file.setupFetchDuration = fetchBeforeCollect - fetchBeforeSetup;
+-				const collectStart = now$1();
+-				await runner.importFile(filepath, "collect");
++				globalThis.__MARK?.('collect'); const collectStart = now$1();
++				await runner.importFile(filepath, "collect"); globalThis.__MARK?.('imported');
+ 				const durations = runner.getImportDurations?.();
+@@ -4177,3 +4177,3 @@
+ 				setHooks(file, fileHooks);
+-				file.collectDuration = now$1() - collectStart;
++				file.collectDuration = now$1() - collectStart; globalThis.__MARK?.('end');
+ 				const fetchAfterCollect = runner.getModuleFetchDuration?.();
+--- a/index.DXAY3nsj.js
++++ b/index.DXAY3nsj.js
+@@ -4872,2 +4872,3 @@
+ 		resolver = (environment, id, file, analyzed) => {
++			if (process.env.V_EAGER) return true;
+ 			const value = resolvedSideEffects.get(environment)?.get(id) ?? (file ? getPackageSideEffects(file) : void 0) ?? fromConfig(id);
+@@ -6466,3 +6467,3 @@
+ 				};
+-				const providers = names?.length && type === "module" ? await findExternalProviders(environment, result.externalize, names) : void 0;
++				const providers = !process.env.V_NOPROV && names?.length && type === "module" ? await findExternalProviders(environment, result.externalize, names) : void 0;
+ 				if (providers) {
+@@ -8038,6 +8039,6 @@
+ 		async rolldownRunnerPatch(environmentName, query) { /*rmr4*/
+-			return (await rolldownEngine(environmentName)).renderPatch(query);
++			const e = await rolldownEngine(environmentName); return globalThis.__SRV ? globalThis.__SRV('patch', '', () => e.renderPatch(query)) : e.renderPatch(query);
+ 		},
+ 		async rolldownRunnerEntry(environmentName, file, query) { /*rmr4*/
+-			return (await rolldownEngine(environmentName)).renderModuleRunnerEntry(file, query);
++			const e = await rolldownEngine(environmentName); return globalThis.__SRV ? globalThis.__SRV('entry', file, () => e.renderModuleRunnerEntry(file, query)) : process.env.N_FILE ? e.renderModuleRunnerEntry(file, query).then((r) => { if (!r?.code) return r; const n = `/dev/shm/rmr/${globalThis.__pn = (globalThis.__pn ?? 0) + 1}`; readFileSync.__w ??= process.getBuiltinModule("node:fs"); readFileSync.__w.writeFileSync(n, r.code); if (r.sourcemap) readFileSync.__w.writeFileSync("/dev/shm/rmr/map", r.sourcemap); return { ...r, code: undefined, sourcemap: undefined, __f: n }; }) : process.env.N_NOMAP ? e.renderModuleRunnerEntry(file, query).then((r) => ({ ...r, sourcemap: undefined })) : e.renderModuleRunnerEntry(file, query);
+ 		},
+@@ -8107,3 +8108,3 @@
+ 			}
+-			return session.fetch(url, importer, options);
++			return globalThis.__SRV ? globalThis.__SRV('graph', url, () => session.fetch(url, importer, options)) : session.fetch(url, importer, options);
+ 		},
+--- a/runner.BN1rfydV.js
++++ b/runner.BN1rfydV.js
+@@ -286,3 +286,3 @@
+ 			return {
+-				run: this.vmOptions ? this.getVmScript(`${module.id}\0${codeDefinition}`, wrappedCode, options).runInContext(this.vmOptions.context) : vm.runInThisContext(wrappedCode, options),
++				run: (globalThis.__MARK && (globalThis.__V_RUN ??= { run: 0, compiled: 0, codeBytes: 0 }, globalThis.__V_RUN.compiled++, globalThis.__V_RUN.codeBytes += wrappedCode.length), false) || this.vmOptions ? this.getVmScript(`${module.id}\0${codeDefinition}`, wrappedCode, options).runInContext(this.vmOptions.context) : vm.runInThisContext(wrappedCode, options),
+ 				finish,
+@@ -1311,3 +1311,3 @@
+ 	finish() {
+-		this.status = "evaluated";
++		this.status = "evaluated"; if (globalThis.__MARK) { const V = globalThis.__V_RUN ??= { run: 0, compiled: 0, codeBytes: 0 }; V.run++; }
+ 		this.parent = void 0;
+--- a/index.-Gwnab2T.js
++++ b/index.-Gwnab2T.js
+@@ -9111,3 +9111,3 @@
+       renderModuleRunnerEntry: (file, query) =>
+-        timed(() => state.rpc.rolldownRunnerEntry(environment, file, query)),
++        timed(async () => { const r = await state.rpc.rolldownRunnerEntry(environment, file, query); if (r?.__f) { const fs = process.getBuiltinModule("node:fs"); r.code = fs.readFileSync(r.__f, "utf8"); fs.unlinkSync(r.__f) } return r }),
+       // `import(x)` with a specifier computed at runtime, resolved from its importer

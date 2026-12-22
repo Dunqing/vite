@@ -11,8 +11,11 @@ Node v24.22.3, otherwise idle. Compare numbers only within this run: classic its
   848 against 849 MB.
 - **nuxt: module runner loads 31 ms per file faster than classic, 25 ms slower than `lazyImports`**, beyond the
   A/A spread in every round. Total wall time is not better: the mean is 4.8 s above classic (three rounds slower, two
-  faster; A/A −7.6 to +5.4 s) and 9.7 s above `lazyImports`, slower in all five rounds. The load gain is offset by
-  time inside the tests (1193 against 1134 ms per file).
+  faster; A/A −7.6 to +5.4 s) and 9.7 s above `lazyImports`, slower in all five rounds. Test time was higher too
+  (1193 against 1134 ms per file).
+- **Follow-ups on nuxt.** Over 12 pairs on `61f68d34` neither difference repeated: wall −3.2 s and tests −13 ms per file
+  against classic, both within the noise (`nuxt-test-time/`). The load gap to `lazyImports` did, at +20 ms per file, and
+  comes from payload delivery and from work `lazyImports` skips (`nuxt-vs-lazyimports/`).
 - **svelte.dev: module runner loads 737 ms per file faster than classic and 410 ms faster than `lazyImports`.** Wall
   is 7.1 s against 10.0 s and 8.6 s.
 - **Memory on nuxt: about 64 MB more** in the main process than classic (848 against 784 MB), 57 MB more than
