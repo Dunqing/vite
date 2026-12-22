@@ -18,6 +18,7 @@ plus the scripts-pull patch with an empty runner entry, measured 2026-12-22
 `lazyEvaluation` option was removed; the option was off in every run. On svelte.dev the
 two builds measure the same (wall −0.01 s, standard error 0.07). nuxt was measured further on `61f68d34`: 12 pairs against
 classic (`perf/rebased-2026-12/nuxt-test-time/`) and 10 rounds against `lazyImports` (`perf/rebased-2026-12/nuxt-vs-lazyimports/`).
+The Vitest-side payload files and line maps came after those runs and have their own 12 rounds (`perf/rebased-2026-12/payload-files/`).
 Runs before the rebase: [perf/render-reuse](perf/render-reuse/README.md) on `e5bb04d4` and `ea1598b8`, and
 [perf/svelte.dev](perf/svelte.dev/README.md) and [perf/nuxt](perf/nuxt/README.md) on `5c4ad564` with the
 all-test-files entry. Machine speed differed (classic nuxt 239, 215 and 194 ms/file), so don't mix them.
@@ -101,5 +102,6 @@ All three would make the Vitest side depend less on runtime internals; none is n
 - nuxt: the runner loads 20–25 ms/file slower than `lazyImports`, shows no end-to-end gain over classic, and its main
   process peaks 60–80 MB higher. The load gap is mostly
   the delivery of large payloads (1156 KB per file, over half of it source maps, against 74 KB) and modules and native
-  packages that `lazyImports` never runs; server time is slightly lower than its. Handing payloads over as files is
-  sized, not built (perf/rebased-2026-12/nuxt-vs-lazyimports/).
+  packages that `lazyImports` never runs; server time is slightly lower than its. Two Vitest-side changes,
+  payloads as files and decoding one line of the map per stack frame, narrow the gap to 10 ms/file and make the largest worker
+  peak 123 MB lower, with no wall-time gain beyond the noise (perf/rebased-2026-12/payload-files/).

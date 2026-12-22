@@ -96,7 +96,7 @@ On svelte.dev the runner also beats `lazyImports` in every round (−312 to −4
 measured end-to-end gain there: over 12 pairs wall time was 112.3 s against classic's 115.4 s, within the noise (95%
 interval −7.3 to +0.9 s), and in the table's rounds it was longer than `lazyImports`' every time (129.6 s against 120.0 s).
 About a quarter of the test files run slightly slower, adding up to 19 ms per file over the suite; the main cause found is
-that the first stack trace decodes the whole payload's source map (about 10 ms). The main process (Vite server plus the dev engine) peaks 60–80 MB higher.
+that the first stack trace decoded the whole payload's source map (about 10 ms), since mostly fixed on the Vitest side. The main process (Vite server plus the dev engine) peaks 60–80 MB higher.
 `lazyImports` is ahead in load on nuxt because the payloads are large to deliver (1156 KB per file, over half of it
 source maps, against 74 KB) and because it skips modules and native packages that nothing reads. The engine itself is not
 the reason: its time per file is slightly lower than the server time of `lazyImports`. Data:

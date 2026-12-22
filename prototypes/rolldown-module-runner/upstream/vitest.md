@@ -31,7 +31,9 @@ prototyped in `bench-data/vitest-compat/scripts-pull/` (a patch on Vitest's buil
    files run in their test file's runner, so they share module instances. Other environments stay classic.
 3. `vi.resetModules()` also calls the runner's `reset()`.
 4. Stack traces: Vite's interceptor maps payload positions with the runner's source maps (`getSourceMap`); the
-   reporter's code frame accepts files Rolldown transformed (they are not in Vite's module graph).
+   reporter's code frame accepts files Rolldown transformed (they are not in Vite's module graph). A stack frame decodes
+   only its own line of the payload's map.
+   Payloads of 64 KB and more go to the worker as temporary files, and it reads the map only for a stack trace.
 5. Mocks through Vitest's own mocker (`VitestRolldownRunner`, a `ModuleRunner` subclass): `beforeRun` resolves
    queued mocks and builds mocked exports before a graph runs, `initModule`/`loadExports` serve them;
    `vi.importActual` uses the original factory; `vi.mock`'s importer comes from a stack frame mapped through the
@@ -78,7 +80,12 @@ Per round, runner minus classic: svelte.dev −617 to −810 ms/file, nuxt −16
   `lazyImports`' every time (129.6 s against 120.0 s).
 - nuxt, inside the tests: no difference in total over the 12 pairs (−13 ms/file, 95% interval −56 to +30), but 73 of 306
   files are slower beyond the noise and 11 faster; the 73 add up to 19 ms/file. The main cause found is the first
-  stack trace in a file, which decodes the whole payload's source map (about 10 ms/file; `perf/rebased-2026-12/nuxt-test-time/`).
+  stack trace in a file, which decoded the whole payload's source map (about 10 ms/file; `perf/rebased-2026-12/nuxt-test-time/`).
+- That cause is mostly fixed on the Vitest side, after the numbers above (`perf/rebased-2026-12/payload-files/`, 12 rounds,
+  ± standard error): payloads go over as files and a stack frame decodes one line of the map. In the 75 stack-reading files with short
+  tests, the gap to classic in test time falls from +43 ± 11 to +8 ± 11 ms/file. The largest worker peaks 123 ± 15 MB lower. Load is
+  still 10.4 ± 3.3 ms/file behind `lazyImports` (16.1 ± 3.1 before), and wall time does not change beyond the noise
+  (−3.3 ± 2.2 s of 123 s). svelte.dev does not change.
 - nuxt, memory: the main process (Vite server plus Rolldown's dev engine) peaks ~60 MB higher
   under the runner (848 MB vs 784 classic, 791 `lazyImports`); the render cache accounts for ~38.5 MB by its own
   estimate (traced on an earlier build).
@@ -89,8 +96,8 @@ Per round, runner minus classic: svelte.dev −617 to −810 ms/file, nuxt −16
   - Skipped work, about +11 ms of import time: both get the same 47 modules per file, but `lazyImports` runs 30 of them
     and loads 61 native files; the runner runs 47 and loads 78.
   - The runner gets back about 8 ms, with less server time (−3.6 ms) and cheaper loading otherwise.
-  - Not built: handing payloads over as files and reading the map only for a stack trace, on the Vitest side. A local try
-    cut 6 ms/file of fetch wait; the load gain (11 ms) was within its noise.
+  - Built since: handing payloads over as files and reading the map only for a stack trace. It cuts 6.0 ± 1.2 ms/file of
+    waiting for code; the load gain (5.7 ± 4.1 ms) is within the noise (`perf/rebased-2026-12/payload-files/`).
 - Point to make in your own words: the gain scales with graph size per test file; nuxt's files are small.
 
 Earlier runs before the rebase (`perf/render-reuse/`, `perf/svelte.dev/`, `perf/nuxt/`) ranked load the same; machine
@@ -99,7 +106,7 @@ speed differed, so their numbers don't mix with these.
 Compatibility (Rolldown `61f68d34`, empty entry, release binding, top-level `this` left `undefined`; Vitest `test/unit`,
 Vite unit, vuejs/core; files failing under the runner that pass on classic): 97 at the first sweep → 10 now, none of
 them mocks (`bench-data/vitest-compat/pull-61f68d34/`). One of the 10, Vitest's `test/unit/test/top-level-this.test.ts`,
-passes when the harness turns on top-level `this` = `globalThis`. Mock fixture (last run on `e5bb04d4`): 10 files / 15
+passes when the harness turns on top-level `this` = `globalThis`. Mock fixture: 10 files / 15
 tests pass under the runner and classic.
 
 ## Alternative

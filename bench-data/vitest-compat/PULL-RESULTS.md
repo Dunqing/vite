@@ -97,3 +97,11 @@ the external itself still loads once per id.
 | ~~top-level `this`~~ (fixed)              | 1      | 0    | 0   | top-level-this: classic gives `globalThis`; payloads are strict, so `undefined` as in native ESM                                                                                                                                                               |
 | ~~TLA importers do not wait~~ (fixed)     | 1      | 0    | 0   | reset-modules-imports: `y` imports `x` while x's top-level await is pending; N does not wait (known limitation). Waiting naively would deadlock the test's first phase (`x` awaits `import('./y')`).                                                           |
 | ~~entry not in the graph~~ (fixed)        | 1      | 0    | 0   | mocking/automocking: `vi.importActual` of a module reached only through `import type`. The "Lazy entry module not found in cache" crash no longer occurs; the engine rejects it cleanly (`is not in the module graph`).                                        |
+
+## Payload files and line maps (2026-12-22, Rolldown `61f68d34`)
+
+The harness now sends payloads of 64 KB and more as temporary files and decodes one line of a payload's map per stack frame
+(`RMR_PAYLOAD_FILES=0`, `RMR_LINE_MAPS=0` turn them off). With `RMR_TOP_LEVEL_THIS=0` the same 10 files fail under N only
+as in `pull-61f68d34/` (8 Vitest, 2 Vite), and no test fails that passed there. Mock fixture: 10 files / 15 tests under C and N.
+Tests: `scripts-pull/tests/`. Timing, limits and the recommendation:
+`prototypes/rolldown-module-runner/upstream/perf/rebased-2026-12/payload-files/`.
