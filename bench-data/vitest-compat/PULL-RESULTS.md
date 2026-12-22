@@ -56,6 +56,10 @@ vue 185/0). N fails Vitest 9 of 225, Vite 4 of 86, vue 0 of 185: the same 9 N-on
 Vitest's `test/top-level-this.test.ts` (1 test; it passes with the option on and fails with it off when run alone).
 That is 10 N-only files; no file passes under N and fails under C. Data: `pull-tlt-off/`.
 
+Rebased onto rolldown main `7354b4bb` (2026-12-22, Rolldown `dbce81a2` release binding; Vite `833c1f0`, Vitest #12149
+`4e8041b`, scripts-pull and `RMR_TOP_LEVEL_THIS=0` as above, on a freshly set up `/home/user/w`): every test has the same
+result as in `pull-tlt-off/` on both sides, so the same 10 N-only files fail. Data: `pull-rebased/`.
+
 C: Vitest 224/1, Vite 84/2 (`http.spec.ts` IPv6 and create-vite's CLI, both also fail on N), vue 185/0. No file passes
 under N and fails under C. Data: `pull-baseline/` (C and N on `eec006d6`), `pull-fix3/` (N on `239acd86`; C.json is
 the baseline's). `pull-fix1/` is an intermediate build (before review fixes); its numbers match `pull-fix3/` except
