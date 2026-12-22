@@ -1,0 +1,11 @@
+ratio = side / mean(A, A2) in the same round, geometric mean [bootstrap 95%]; noise = A2/A, geometric mean and per-round range
+
+## elk cold  rounds=6
+  wall: base 13.47s | A2/A 0.966 (0.891-1.014) | B 0.903 [0.885,0.921] below both bases 6/6 | F 0.900 [0.869,0.944] below both bases 5/6
+  cpu: base 25.24s | A2/A 0.984 (0.940-1.031) | B 0.951 [0.937,0.968] below both bases 6/6 | F 0.954 [0.922,1.003] below both bases 5/6
+  results identical on all sides: True [1] ['53 passed (53)'] ['7 passed (7)']
+
+## svelte.dev cold  rounds=6
+  wall: base 10.40s | A2/A 1.052 (1.013-1.111) | B 0.867 [0.823,0.908] below both bases 6/6 | F 0.837 [0.814,0.856] below both bases 6/6
+  cpu: base 17.64s | A2/A 1.041 (1.000-1.065) | B 0.939 [0.899,0.979] below both bases 4/6 | F 0.902 [0.875,0.924] below both bases 6/6
+  results identical on all sides: True [1, 0, 0] ['3 failed | 34 passed (37)', '12 passed (12)', '51 passed (51)'] ['2 failed | 3 passed (5)', '1 passed (1)', '4 passed (4)']

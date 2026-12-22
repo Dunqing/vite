@@ -1,0 +1,33 @@
+diff --git a/packages/vite/src/module-runner/runner.ts b/packages/vite/src/module-runner/runner.ts
+index d803de4fe..62df18619 100644
+--- a/packages/vite/src/module-runner/runner.ts
++++ b/packages/vite/src/module-runner/runner.ts
+@@ -564,7 +564,7 @@ export class ModuleRunner {
+         continue
+       }
+       this.debug?.('[module runner] prefetching', url)
+-      imports.set(url, this.queuePrefetch(url, importer, load))
++      imports.set(url, this.queuePrefetch(url, importer, load, recheck))
+     }
+     this.drainPrefetches()
+     if (imports.size && !recheck) {
+@@ -597,6 +597,7 @@ export class ModuleRunner {
+     url: string,
+     importer: string,
+     load: ModuleLoad,
++    recheck: boolean,
+   ): Prefetch {
+     let resolve!: (mod: EvaluatedModuleNode | undefined) => void
+     const prefetch: Prefetch = {
+@@ -607,6 +608,11 @@ export class ModuleRunner {
+         prefetch.started = true
+         // the import settled before this started: nothing will take it
+         if (!load.prefetched || this.closed) return resolve(undefined)
++        // fetched by another import while this one waited for a slot; a second
++        // result could replace one that is about to be evaluated
++        if (!recheck && this.evaluatedModules.getModuleByUrl(url)?.meta) {
++          return resolve(undefined)
++        }
+         this.prefetching++
+         // on error, the import fetches the module again and reports it
+         this.cachedModule(url, importer, load)
