@@ -1,6 +1,11 @@
 export interface FetchFunctionOptions {
   cached?: boolean
   startOffset?: number
+  /**
+   * The runner fetches the module's `staticImports` ahead of evaluation,
+   * so the server doesn't need to pre-transform them.
+   */
+  prefetch?: boolean
 }
 
 export type FetchResult =
@@ -55,11 +60,22 @@ export interface ViteFetchResult {
    */
   invalidate: boolean
   /**
+   * The module's static imports, as passed to `__vite_ssr_import__`.
+   * The module runner fetches them ahead of evaluation.
+   */
+  staticImports?: string[]
+  /**
    * Original entry module ID in Rolldown's runtime.
    * Used to retrieve updated exports after HMR.
    * @experimental
    */
   rolldownModuleId?: string
+  /**
+   * The HMR generation of the output this chunk is from. The runner starts
+   * Rolldown's runtime at it.
+   * @experimental
+   */
+  rolldownGeneration?: number
 }
 
 export type InvokeSendData<

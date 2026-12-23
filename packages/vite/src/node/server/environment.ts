@@ -69,6 +69,18 @@ export class DevEnvironment extends BaseEnvironment {
    * @internal
    */
   _skipFsCheck: boolean
+  /**
+   * Set once a module runner that fetches static imports ahead of
+   * evaluation calls `fetchModule`. Pre-transforming imports is then skipped.
+   * @internal
+   */
+  _runnerPrefetches = false
+  /**
+   * @internal
+   */
+  get _preTransformRequests(): boolean {
+    return this.config.dev.preTransformRequests && !this._runnerPrefetches
+  }
 
   get pluginContainer(): EnvironmentPluginContainer<DevEnvironment> {
     if (!this._pluginContainer)
@@ -173,11 +185,11 @@ export class DevEnvironment extends BaseEnvironment {
             : { type: 'RegExp', source: builtin.source, flags: builtin.flags },
         )
       },
-      resetBundledDevClient: (oldClientId, newClientId) => {
+      resetBundledDevClient: async (oldClientId, newClientId) => {
         if (!this.bundledDev) {
           throw new Error('bundled dev is not enabled in this environment')
         }
-        return this.bundledDev.resetClient(oldClientId, newClientId)
+        await this.bundledDev.resetClient(oldClientId, newClientId)
       },
     })
 
@@ -447,6 +459,8 @@ function setupOnCrawlEnd(): CrawlEndFinder {
   let cancelled = false
   function cancel() {
     cancelled = true
+    clearTimeout(timeoutHandle)
+    onCrawlEndPromiseWithResolvers.resolve()
   }
 
   function registerRequestProcessing(
